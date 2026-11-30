@@ -1,7 +1,7 @@
 // ============ STATE & TEMPLATES ============
 const STORAGE_KEY = 'skfit_v1';
 
-// База шаблонов
+// База шаблонов (рекомендованные упражнения)
 const TRAINING_TEMPLATES = {
   "Грудь-бицепс": [
     "Жим штанги 45’", "Жим лежа", "Жим штанги =", "Сведение рук в тренажере", 
@@ -178,7 +178,7 @@ function viewTraining() {
         </div>
       </div>
       <h2 class="section-title">Упражнения</h2>
-      ${t.exercises.length === 0 ? '<p class="muted">Нет упражнений</p>' : t.exercises.map(e => `
+      ${t.exercises.length === 0 ? '<p class="muted">Нет упражнений. Добавь первое!</p>' : t.exercises.map(e => `
         <div class="list-item" onclick="openExercise('${e.id}')">
           <div class="list-item-main">
             <div class="list-item-title">${escapeHtml(e.name)}</div>
@@ -401,6 +401,7 @@ function handleAddTraining(ev) {
   if (title === 'custom') title = fd.get('customTitle').trim();
   if (!title) return;
 
+  // ТРЕНИРОВКА СОЗДАЕТСЯ ПУСТОЙ, БЕЗ АВТОЗАПОЛНЕНИЯ
   const newTraining = {
     id: uid(),
     title: title,
@@ -408,18 +409,6 @@ function handleAddTraining(ev) {
     bodyWeight: parseFloat(fd.get('bodyWeight')) || null,
     exercises: []
   };
-
-  // АВТОМАТИЧЕСКОЕ ЗАПОЛНЕНИЕ УПРАЖНЕНИЯМИ ИЗ ШАБЛОНА
-  const templateExercises = TRAINING_TEMPLATES[title];
-  if (templateExercises) {
-    templateExercises.forEach(exName => {
-      newTraining.exercises.push({
-        id: uid(),
-        name: exName,
-        sets: []
-      });
-    });
-  }
 
   state.trainings.push(newTraining);
   persist(); closeModal(); render();
@@ -443,32 +432,50 @@ function openAddExercise() {
   const t = getCurrentTraining();
   const currentExNames = t.exercises.map(e => e.name);
   
+  // Получаем рекомендованные упражнения из шаблона для этой тренировки
   let recommended = TRAINING_TEMPLATES[normalizeTitle(t.title)] || [];
   recommended = recommended.filter(r => !currentExNames.includes(r));
 
   const allNames = allExerciseNames().filter(n => !currentExNames.includes(n));
 
+  // Формируем выпадающий список рекомендованных упражнений
+  const recommendedOptions = recommended.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join('');
+
   openModal(`
     <h2>Добавить упражнение</h2>
     
-    ${recommended.length > 0 ? `
-      <label>Рекомендованные для «${escapeHtml(t.title)}»:</label>
-      <div class="chips">
-        ${recommended.map(r => `<button type="button" class="chip" onclick="quickAddExercise('${escapeHtml(r)}')">+ ${escapeHtml(r)}</button>`).join('')}
-      </div>
-    ` : ''}
-
     <form onsubmit="handleAddExercise(event)">
-      <label>Или введите вручную:</label>
+      ${recommended.length > 0 ? `
+        <label>Рекомендованные для «${escapeHtml(t.title)}»:</label>
+        <div style="display:flex; gap:8px; margin-bottom:16px; align-items:stretch;">
+          <select id="recommended-select" class="select" style="margin-bottom:0; flex:1;">
+            <option value="" disabled selected>Выберите из списка...</option>
+            ${recommendedOptions}
+          </select>
+          <button type="button" class="primary" style="width:auto; margin-top:0;" onclick="addSelectedExercise()">Добавить</button>
+        </div>
+        <p style="text-align:center; color:var(--fg-2); font-size:13px; margin:8px 0;">— или —</p>
+      ` : ''}
+
+      <label>Введите вручную:</label>
       <input name="name" required placeholder="Название упражнения" list="ex-sugg">
       <datalist id="ex-sugg">${allNames.map(n => `<option>${escapeHtml(n)}</option>`).join('')}</datalist>
+      
       <div class="modal-actions">
         <button type="button" onclick="closeModal()">Отмена</button>
-        <button type="submit" class="primary">Добавить</button>
+        <button type="submit" class="primary">Добавить вручную</button>
       </div>
     </form>
   `);
   setTimeout(() => $('input[name=name]')?.focus(), 100);
+}
+
+// Добавление выбранного из выпадающего списка упражнения
+function addSelectedExercise() {
+  const sel = $('#recommended-select');
+  if (sel && sel.value) {
+    quickAddExercise(sel.value);
+  }
 }
 
 function quickAddExercise(name) {
