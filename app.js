@@ -1,5 +1,39 @@
-// ============ STATE ============
+// ============ STATE & TEMPLATES ============
 const STORAGE_KEY = 'skfit_v1';
+
+// База шаблонов
+const TRAINING_TEMPLATES = {
+  "Грудь-бицепс": [
+    "Жим штанги 45’", "Жим лежа", "Жим штанги =", "Сведение рук в тренажере", 
+    "Жим сидя (тренажер)", "Жим гантелей в +3", "Z-штанга на бицепс сидя", 
+    "Бицепс сидя прямая рука вис", "Молоточки 2 руки", "Кручение предплечья"
+  ],
+  "Спина - трицепс": [
+    "Подтягивания", "Подтягивания сидя (уз)", "Тяга к груди сидя", 
+    "Тяга к груди тренажер поручно (8р)", "Тяга к груди доска поручно", 
+    "Станова", "Гиперэкстензия", "Французский", "Трицепс горизонтально доске", 
+    "Трицепс сидя гантеля", "Тяга вниз трицепс"
+  ],
+  "Грудь - плечи": [
+    "Жим лежа", "Жим гантелей +3", "Пуловер", "Жим штанги стоя", 
+    "Гантели стоя прямо", "Тренажер бабочка", "Тренажер плечи жим", 
+    "Бабочка стоя", "Z штанга тяга плечи"
+  ],
+  "Ноги - бицепс": [
+    "Присед", "Квадрицепс зад трнжр", "Квадрицес трнжр", "Икры", 
+    "Бицепс стоя прямой", "Молоточки сидя", "Бицепс сидя тренажер"
+  ],
+  "Спина - плечи": [
+    "Подтягивания", "Тяга к груди сидя", "Тяга к груди поручно", 
+    "Тяга стоя (спина/шраги)", "Гиперэкстензия", "Жим штанги стоя", 
+    "Гантели стоя прямо", "Тренажер бабочка", "Тренажер плечи жим", "Бабочка стоя"
+  ],
+  "Ноги - трицепс": [
+    "Присед", "Квадрицепс зад трнжр", "Квадрицес трнжр", "Икры", 
+    "Французский", "Трицепс сидя гантеля", "Тяга вниз трицепс"
+  ],
+  "Бег": ["Бег"]
+};
 
 const state = {
   trainings: [],
@@ -24,6 +58,10 @@ function formatDate(iso) {
 
 function escapeHtml(s) {
   return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function normalizeTitle(title) {
+  return title.replace(/\s+/g, ' ').trim();
 }
 
 // ============ STORAGE ============
@@ -272,29 +310,19 @@ function renderChart(points) {
 
 // ============ NAV ============
 function goHome() {
-  state.view = 'home';
-  state.currentTrainingId = null;
-  state.currentExerciseId = null;
-  render();
+  state.view = 'home'; state.currentTrainingId = null; state.currentExerciseId = null; render();
 }
 function openTraining(id) {
-  state.currentTrainingId = id;
-  state.view = 'training';
-  render();
+  state.currentTrainingId = id; state.view = 'training'; render();
 }
 function openExercise(id) {
-  state.currentExerciseId = id;
-  state.view = 'exercise';
-  render();
+  state.currentExerciseId = id; state.view = 'exercise'; render();
 }
 function backToTraining() {
-  state.view = 'training';
-  state.currentExerciseId = null;
-  render();
+  state.view = 'training'; state.currentExerciseId = null; render();
 }
 function showProgress() {
-  state.view = 'progress';
-  render();
+  state.view = 'progress'; render();
 }
 
 // ============ MODAL ============
@@ -322,43 +350,81 @@ function closeModal() { state.modal = null; renderModal(); }
 // ============ CRUD: Training ============
 function openAddTraining() {
   const today = new Date().toISOString().slice(0, 10);
+  const templateOptions = Object.keys(TRAINING_TEMPLATES).map(t => `<option value="${t}">${t}</option>`).join('');
+  
   openModal(`
     <h2>Новая тренировка</h2>
     <form onsubmit="handleAddTraining(event)">
-      <label>Название</label>
-      <input name="title" required placeholder="Грудь-бицепс" list="title-sugg">
-      <datalist id="title-sugg">
-        <option>Грудь-бицепс</option>
-        <option>Спина-трицепс</option>
-        <option>Грудь-плечи</option>
-        <option>Ноги-бицепс</option>
-        <option>Спина-плечи</option>
-        <option>Ноги-трицепс</option>
-      </datalist>
+      <label>Выберите шаблон (или введите свой)</label>
+      <select name="title" id="training-template-select" class="select" required>
+        <option value="" disabled selected>Выберите тип...</option>
+        ${templateOptions}
+        <option value="custom">Другое...</option>
+      </select>
+      
+      <input name="customTitle" id="custom-title-input" type="text" placeholder="Свое название" style="display:none; margin-bottom:16px;">
+
       <label>Дата</label>
       <input name="date" type="date" value="${today}" required>
       <label>Вес тела (кг)</label>
       <input name="bodyWeight" type="number" step="0.1" inputmode="decimal" placeholder="необязательно">
+      
       <div class="modal-actions">
         <button type="button" onclick="closeModal()">Отмена</button>
-        <button type="submit" class="primary">Сохранить</button>
+        <button type="submit" class="primary">Создать</button>
       </div>
     </form>
   `);
-  setTimeout(() => $('input[name=title]')?.focus(), 100);
+  
+  setTimeout(() => {
+    const sel = $('#training-template-select');
+    sel.addEventListener('change', (e) => {
+      const input = $('#custom-title-input');
+      if (e.target.value === 'custom') {
+        input.style.display = 'block';
+        input.value = '';
+        input.required = true;
+        input.focus();
+      } else {
+        input.style.display = 'none';
+        input.value = '';
+        input.required = false;
+      }
+    });
+  }, 100);
 }
+
 function handleAddTraining(ev) {
   ev.preventDefault();
   const fd = new FormData(ev.target);
-  state.trainings.push({
+  let title = fd.get('title');
+  if (title === 'custom') title = fd.get('customTitle').trim();
+  if (!title) return;
+
+  const newTraining = {
     id: uid(),
-    title: fd.get('title').trim(),
+    title: title,
     date: fd.get('date'),
     bodyWeight: parseFloat(fd.get('bodyWeight')) || null,
     exercises: []
-  });
+  };
+
+  // АВТОМАТИЧЕСКОЕ ЗАПОЛНЕНИЕ УПРАЖНЕНИЯМИ ИЗ ШАБЛОНА
+  const templateExercises = TRAINING_TEMPLATES[title];
+  if (templateExercises) {
+    templateExercises.forEach(exName => {
+      newTraining.exercises.push({
+        id: uid(),
+        name: exName,
+        sets: []
+      });
+    });
+  }
+
+  state.trainings.push(newTraining);
   persist(); closeModal(); render();
 }
+
 function deleteTraining(id) {
   if (!confirm('Удалить тренировку?')) return;
   state.trainings = state.trainings.filter(t => t.id !== id);
@@ -374,31 +440,60 @@ function updateTrainingTitle(id, v) {
 
 // ============ CRUD: Exercise ============
 function openAddExercise() {
-  const names = allExerciseNames();
+  const t = getCurrentTraining();
+  const currentExNames = t.exercises.map(e => e.name);
+  
+  let recommended = TRAINING_TEMPLATES[normalizeTitle(t.title)] || [];
+  recommended = recommended.filter(r => !currentExNames.includes(r));
+
+  const allNames = allExerciseNames().filter(n => !currentExNames.includes(n));
+
   openModal(`
-    <h2>Новое упражнение</h2>
+    <h2>Добавить упражнение</h2>
+    
+    ${recommended.length > 0 ? `
+      <label>Рекомендованные для «${escapeHtml(t.title)}»:</label>
+      <div class="chips">
+        ${recommended.map(r => `<button type="button" class="chip" onclick="quickAddExercise('${escapeHtml(r)}')">+ ${escapeHtml(r)}</button>`).join('')}
+      </div>
+    ` : ''}
+
     <form onsubmit="handleAddExercise(event)">
-      <label>Название</label>
-      <input name="name" required placeholder="Жим лёжа" list="ex-sugg">
-      <datalist id="ex-sugg">${names.map(n => `<option>${escapeHtml(n)}</option>`).join('')}</datalist>
+      <label>Или введите вручную:</label>
+      <input name="name" required placeholder="Название упражнения" list="ex-sugg">
+      <datalist id="ex-sugg">${allNames.map(n => `<option>${escapeHtml(n)}</option>`).join('')}</datalist>
       <div class="modal-actions">
         <button type="button" onclick="closeModal()">Отмена</button>
-        <button type="submit" class="primary">Сохранить</button>
+        <button type="submit" class="primary">Добавить</button>
       </div>
     </form>
   `);
   setTimeout(() => $('input[name=name]')?.focus(), 100);
 }
-function handleAddExercise(ev) {
-  ev.preventDefault();
-  const fd = new FormData(ev.target);
+
+function quickAddExercise(name) {
   getCurrentTraining().exercises.push({
     id: uid(),
-    name: fd.get('name').trim(),
+    name: name,
     sets: []
   });
   persist(); closeModal(); render();
 }
+
+function handleAddExercise(ev) {
+  ev.preventDefault();
+  const fd = new FormData(ev.target);
+  const name = fd.get('name').trim();
+  if (!name) return;
+  
+  getCurrentTraining().exercises.push({
+    id: uid(),
+    name: name,
+    sets: []
+  });
+  persist(); closeModal(); render();
+}
+
 function deleteExercise(id) {
   if (!confirm('Удалить упражнение?')) return;
   const t = getCurrentTraining();
