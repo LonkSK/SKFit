@@ -64,7 +64,9 @@ html, body {
   overflow: hidden;
   border-radius: 12px;
   margin-bottom: 8px;
-  background: var(--danger);
+  background: var(--bg); /* Черный фон вместо красного, чтобы не было просветов */
+  -webkit-mask-image: -webkit-radial-gradient(white, black); /* Фикс обрезки углов на iOS */
+  mask-image: radial-gradient(white, black);
 }
 .swipe-content {
   position: relative;
@@ -72,7 +74,7 @@ html, body {
   transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
   margin-bottom: 0;
   background: var(--bg-2);
-  border-radius: 12px; /* Исправление: скругляем карточку, чтобы красный не выглядывал */
+  border-radius: 12px;
 }
 .swipe-content.swiped {
   transform: translateX(-80px);
@@ -81,7 +83,7 @@ html, body {
   position: absolute;
   right: 0; top: 0; bottom: 0;
   width: 80px;
-  background: var(--danger);
+  background: var(--danger); /* Красный фон только у кнопки */
   color: #fff;
   border: none;
   font-size: 14px;
