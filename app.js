@@ -654,11 +654,27 @@ function renderModal() {
 }
 function openModal(content) { state.modal = content; renderModal(); }
 function closeModal() { state.modal = null; renderModal(); }
+function groupTemplatesByMuscle() {
+  const groups = {};
+  const order = [];
+  for (const title of Object.keys(TEMPLATES_BY_TITLE)) {
+    const group = title.split(' - ')[0].trim();
+    if (!groups[group]) { groups[group] = []; order.push(group); }
+    groups[group].push(title);
+  }
+  let html = '';
+  for (const g of order) {
+    html += `<optgroup label="${escapeHtml(g)}">`;
+    html += groups[g].map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+    html += `</optgroup>`;
+  }
+  return html;
+}
 
 function openAddTraining() {
   const today = new Date().toISOString().slice(0, 10);
-  const templateOptions = Object.keys(TEMPLATES_BY_TITLE).map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
-  
+  const templateOptions = groupTemplatesByMuscle();
+ 
   openModal(`
     <h2>Новая тренировка</h2>
     <form onsubmit="handleAddTraining(event)">
