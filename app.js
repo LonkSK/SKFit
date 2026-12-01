@@ -121,6 +121,7 @@ function viewHome() {
   const sorted = [...state.trainings].sort((a, b) => new Date(b.date) - new Date(a.date));
   return `
     <header class="header">
+      <div style="width:40px"></div> <!-- Заглушка для центрирования -->
       <h1>SKFit</h1>
       <div class="header-actions">
         <button class="icon-btn" onclick="showProgress()" aria-label="Прогресс">📈</button>
@@ -135,13 +136,16 @@ function viewHome() {
           <p class="muted">Нажми «+» или импортируй свой дневник в настройках</p>
         </div>
       ` : sorted.map(t => `
-        <div class="list-item" onclick="openTraining('${t.id}')">
-          <div class="list-item-main">
-            <div class="list-item-title">${escapeHtml(t.title)}</div>
-            <div class="list-item-sub">${formatDate(t.date)}${t.bodyWeight ? ` · ${t.bodyWeight} кг` : ''}</div>
-            <div class="list-item-sub">${t.exercises.length} упр. · ${t.exercises.reduce((s, e) => s + e.sets.length, 0)} подх.</div>
+        <div class="swipe-container">
+          <button class="delete-action" onclick="event.stopPropagation(); deleteTraining('${t.id}')">Удалить</button>
+          <div class="swipe-content list-item" onclick="handleListItemClick(event, 'openTraining', '${t.id}')">
+            <div class="list-item-main">
+              <div class="list-item-title">${escapeHtml(t.title)}</div>
+              <div class="list-item-sub">${formatDate(t.date)}${t.bodyWeight ? ` · ${t.bodyWeight} кг` : ''}</div>
+              <div class="list-item-sub">${t.exercises.length} упр. · ${t.exercises.reduce((s, e) => s + e.sets.length, 0)} подх.</div>
+            </div>
+            <div class="chevron">›</div>
           </div>
-          <div class="chevron">›</div>
         </div>
       `).join('')}
     </main>
@@ -156,7 +160,7 @@ function viewTraining() {
     <header class="header">
       <button class="icon-btn" onclick="goHome()">‹</button>
       <h1>${escapeHtml(t.title)}</h1>
-      <button class="icon-btn" onclick="deleteTraining('${t.id}')">🗑</button>
+      <div style="width:40px"></div>
     </header>
     <main class="content">
       <div class="info-card">
@@ -175,12 +179,15 @@ function viewTraining() {
       </div>
       <h2 class="section-title">Упражнения</h2>
       ${t.exercises.length === 0 ? '<p class="muted">Нет упражнений. Добавь первое!</p>' : t.exercises.map(e => `
-        <div class="list-item" onclick="openExercise('${e.id}')">
-          <div class="list-item-main">
-            <div class="list-item-title">${escapeHtml(e.name)}</div>
-            <div class="list-item-sub">${e.sets.length ? summarySets(e.sets) : 'нет подходов'}</div>
+        <div class="swipe-container">
+          <button class="delete-action" onclick="event.stopPropagation(); deleteExercise('${e.id}')">Удалить</button>
+          <div class="swipe-content list-item" onclick="handleListItemClick(event, 'openExercise', '${e.id}')">
+            <div class="list-item-main">
+              <div class="list-item-title">${escapeHtml(e.name)}</div>
+              <div class="list-item-sub">${e.sets.length ? summarySets(e.sets) : 'нет подходов'}</div>
+            </div>
+            <div class="chevron">›</div>
           </div>
-          <div class="chevron">›</div>
         </div>
       `).join('')}
       <button class="secondary" onclick="openAddExercise()">+ Добавить упражнение</button>
@@ -197,7 +204,7 @@ function viewExercise() {
     <header class="header">
       <button class="icon-btn" onclick="backToTraining()">‹</button>
       <h1>${escapeHtml(e.name)}</h1>
-      <button class="icon-btn" onclick="deleteExercise('${e.id}')">🗑</button>
+      <div style="width:40px"></div>
     </header>
     <main class="content">
       ${prev && prev.date !== t.date ? `
@@ -208,13 +215,15 @@ function viewExercise() {
       ` : ''}
       <h2 class="section-title">Подходы</h2>
       ${e.sets.length === 0 ? '<p class="muted">Нет подходов</p>' : e.sets.map((s, i) => `
-        <div class="list-item" onclick="editSet('${s.id}')">
-          <div class="set-index">${i + 1}</div>
-          <div class="list-item-main">
-            <div class="list-item-title">${setText(s)}</div>
-            ${s.notes ? `<div class="list-item-sub">${escapeHtml(s.notes)}</div>` : ''}
+        <div class="swipe-container">
+          <button class="delete-action" onclick="event.stopPropagation(); deleteSet('${s.id}')">Удалить</button>
+          <div class="swipe-content list-item" onclick="handleListItemClick(event, 'editSet', '${s.id}')">
+            <div class="set-index">${i + 1}</div>
+            <div class="list-item-main">
+              <div class="list-item-title">${setText(s)}</div>
+              ${s.notes ? `<div class="list-item-sub">${escapeHtml(s.notes)}</div>` : ''}
+            </div>
           </div>
-          <button class="icon-btn small danger" onclick="event.stopPropagation(); deleteSet('${s.id}')">✕</button>
         </div>
       `).join('')}
       <button class="secondary" onclick="openAddSet()">+ Добавить подход</button>
@@ -319,6 +328,75 @@ function backToTraining() {
 }
 function showProgress() {
   state.view = 'progress'; render();
+}
+
+// ============ GESTURES (СВАЙПЫ) ============
+let touchStartX = 0;
+let touchStartY = 0;
+let activeSwipeElement = null;
+let isEdgeSwipe = false;
+
+function initGestures() {
+  document.addEventListener('touchstart', e => {
+    const touch = e.touches[0];
+    touchStartX = touch.clientX;
+    touchStartY = touch.clientY;
+    
+    // Свайп от левого края (назад)
+    isEdgeSwipe = touch.clientX < 30;
+
+    // Свайп по карточке (удаление)
+    activeSwipeElement = e.target.closest('.swipe-content');
+    if (activeSwipeElement) {
+      document.querySelectorAll('.swipe-content.swiped').forEach(el => {
+        if (el !== activeSwipeElement) el.classList.remove('swiped');
+      });
+    }
+  }, { passive: true });
+
+  document.addEventListener('touchend', e => {
+    const touch = e.changedTouches[0];
+    const deltaX = touch.clientX - touchStartX;
+    const deltaY = Math.abs(touch.clientY - touchStartY);
+
+    // Обработка свайпа назад
+    if (isEdgeSwipe && deltaX > 60 && deltaY < 60) {
+      handleSwipeBack();
+    }
+
+    // Обработка свайпа удаления
+    if (activeSwipeElement && deltaY < 60) {
+      if (deltaX < -40) {
+        activeSwipeElement.classList.add('swiped');
+      } else if (deltaX > 40) {
+        activeSwipeElement.classList.remove('swiped');
+      }
+    }
+
+    isEdgeSwipe = false;
+    activeSwipeElement = null;
+  }, { passive: true });
+}
+
+function handleSwipeBack() {
+  if (state.modal) {
+    closeModal();
+  } else if (state.view === 'exercise') {
+    backToTraining();
+  } else if (state.view === 'training' || state.view === 'progress') {
+    goHome();
+  }
+}
+
+function handleListItemClick(ev, action, id) {
+  const content = ev.currentTarget;
+  if (content.classList.contains('swiped')) {
+    content.classList.remove('swiped');
+    return;
+  }
+  if (action === 'openTraining') openTraining(id);
+  else if (action === 'openExercise') openExercise(id);
+  else if (action === 'editSet') editSet(id);
 }
 
 // ============ MODAL ============
@@ -557,7 +635,6 @@ function handleSet(ev, editId) {
     Object.assign(e.sets.find(s => s.id === editId), data);
   } else {
     e.sets.push({ id: uid(), ...data });
-    // Запускаем таймер на 180 секунд (3 минуты)!
     startTimer(180); 
   }
   persist(); closeModal(); render();
@@ -799,5 +876,6 @@ function parseExerciseLine(line) {
 }
 
 // ============ INIT ============
+initGestures();
 load();
 render();
