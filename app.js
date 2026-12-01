@@ -81,7 +81,6 @@ function getWorkoutEmoji(title) {
   if (lower.includes('плечи')) parts.push(WORKOUT_ICONS['Плечи']);
   if (lower.includes('ноги') || lower.includes('присед')) parts.push(WORKOUT_ICONS['Ноги']);
   if (lower.includes('бег')) parts.push(WORKOUT_ICONS['Бег']);
-  
   if (parts.length === 0) return "🏋️";
   return parts.join('-');
 }
@@ -136,19 +135,46 @@ function summarySets(sets) {
 function getWeightDynamics() {
   const sorted = state.trainings
     .filter(t => t.bodyWeight)
-    .sort((a, b) => new Date(a.date) - new Date(b.date)); // От старых к новым
+    .sort((a, b) => new Date(a.date) - new Date(b.date)); 
   
   const last5 = sorted.slice(-5);
-  if (last5.length === 0) return { historyHtml: 'Нет данных', diffHtml: '' };
+  if (last5.length === 0) return { historyHtml: 'Нет данных', diffHtml: '—' };
   
   const historyHtml = last5.map(t => t.bodyWeight.toFixed(1)).join(' → ');
   const diff = last5.length >= 2 ? last5[last5.length - 1].bodyWeight - last5[0].bodyWeight : 0;
   
-  let diffHtml = '';
+  let diffHtml = '—';
   if (diff > 0) diffHtml = `<span class="trend-up">↑ +${diff.toFixed(1)} кг</span>`;
   else if (diff < 0) diffHtml = `<span class="trend-down">↓ ${Math.abs(diff).toFixed(1)} кг</span>`;
 
   return { historyHtml, diffHtml };
+}
+
+function getLatestPR() {
+  const maxWeights = {};
+  let latestPR = null;
+
+  const sorted = [...state.trainings].sort((a, b) => new Date(a.date) - new Date(b.date));
+
+  for (const t of sorted) {
+    for (const ex of t.exercises) {
+      let hasPR = false;
+      let bestInWorkout = 0;
+      for (const s of ex.sets) {
+        if (s.weight) {
+          if (!maxWeights[ex.name] || s.weight > maxWeights[ex.name]) {
+            maxWeights[ex.name] = s.weight;
+            hasPR = true;
+          }
+          if (s.weight > bestInWorkout) bestInWorkout = s.weight;
+        }
+      }
+      if (hasPR) {
+        latestPR = { name: ex.name, weight: bestInWorkout, date: t.date };
+      }
+    }
+  }
+  return latestPR;
 }
 
 function getHeatmap() {
@@ -159,24 +185,28 @@ function getHeatmap() {
   
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   
-  const activeDates = new Set();
+  const activeDates = {}; // day -> trainingId
   state.trainings.forEach(t => {
     const [y, m, dd] = t.date.split('-');
     if (parseInt(y) === year && parseInt(m) === month + 1) {
-      activeDates.add(parseInt(dd));
+      activeDates[parseInt(dd)] = t.id;
     }
   });
 
   let html = '<div class="heatmap-grid">';
   const firstDay = new Date(year, month, 1).getDay();
-  const offset = firstDay === 0 ? 6 : firstDay - 1; // Пн - первый
+  const offset = firstDay === 0 ? 6 : firstDay - 1;
   for (let i = 0; i < offset; i++) {
     html += '<div class="heatmap-cell" style="background:transparent"></div>';
   }
 
   for (let day = 1; day <= daysInMonth; day++) {
-    const isActive = activeDates.has(day);
-    html += `<div class="heatmap-cell ${isActive ? 'active' : ''}">${day}</div>`;
+    const isActive = activeDates[day];
+    if (isActive) {
+      html += `<div class="heatmap-cell active" onclick="openWorkoutPreview('${isActive}')">${day}</div>`;
+    } else {
+      html += `<div class="heatmap-cell">${day}</div>`;
+    }
   }
   html += '</div>';
 
@@ -184,7 +214,6 @@ function getHeatmap() {
     <div class="heatmap-card" id="calendar-card">
       <div class="calendar-header">
         <div class="stat-label">${monthNames[month]} ${year}</div>
-        <div class="calendar-arrows">‹ ›</div>
       </div>
       ${html}
     </div>
@@ -239,9 +268,15 @@ function render() {
 function viewHome() {
   const weightDyn = getWeightDynamics();
   const heatmap = getHeatmap();
+  const pr = getLatestPR();
   
   const sorted = [...state.trainings].sort((a, b) => new Date(b.date) - new Date(a.date));
   const recentHtml = renderTrainingList(sorted.slice(0, 3));
+
+  const prHtml = pr 
+    ? `<div class="stat-value" style="font-size:18px;">${escapeHtml(pr.name)}: ${pr.weight} кг</div>
+       <div class="stat-label" style="color:var(--fg-2); text-transform:none; margin-top:2px;">${formatShortDate(pr.date)}</div>`
+    : `<div class="stat-value" style="font-size:18px;">—</div><div class="stat-label">Нет данных</div>`;
 
   return `
     <header class="header">
@@ -261,7 +296,12 @@ function viewHome() {
           <div class="stat-label">Тренировок</div>
         </div>
         <div class="stat-card">
-          <div class="stat-value">${weightDyn.diffHtml || '—'}</div>
+          ${prHtml}
+        </div>
+        
+        <!-- Вес теперь на всю ширину -->
+        <div class="stat-card stat-card-full">
+          <div class="stat-value">${weightDyn.diffHtml}</div>
           <div class="stat-label">Динамика веса</div>
           <div class="weight-history">${weightDyn.historyHtml}</div>
         </div>
@@ -338,7 +378,7 @@ function viewTraining() {
   `;
 }
 
-// ... (viewExercise, viewProgress, renderChart, progressPoints остались без изменений) ...
+// ... (viewExercise, viewProgress, renderChart, progressPoints, NAV остались без изменений) ...
 
 function viewExercise() {
   const t = getCurrentTraining();
@@ -476,7 +516,7 @@ function backToTraining() {
 }
 function backToHomeOrAll() {
   state.currentTrainingId = null; state.currentExerciseId = null;
-  state.view = 'home'; // По умолчанию всегда на главную
+  state.view = 'home';
   render();
 }
 function showProgress() {
@@ -496,13 +536,7 @@ function initGestures() {
     touchStartX = touch.clientX;
     touchStartY = touch.clientY;
     
-    const calCard = e.target.closest('#calendar-card');
-    if (calCard) {
-      isCalendarSwipe = true;
-    } else {
-      isCalendarSwipe = false;
-    }
-
+    isCalendarSwipe = !!e.target.closest('#calendar-card');
     isEdgeSwipe = touch.clientX < 30;
 
     activeSwipeElement = e.target.closest('.swipe-content');
@@ -518,32 +552,23 @@ function initGestures() {
     const deltaX = touch.clientX - touchStartX;
     const deltaY = Math.abs(touch.clientY - touchStartY);
 
-    // Свайп календаря
     if (isCalendarSwipe && Math.abs(deltaX) > 40 && deltaY < 40) {
       const d = new Date(state.calendarDate);
-      if (deltaX < -40) {
-        d.setMonth(d.getMonth() + 1);
-      } else if (deltaX > 40) {
-        d.setMonth(d.getMonth() - 1);
-      }
+      if (deltaX < -40) d.setMonth(d.getMonth() + 1);
+      else if (deltaX > 40) d.setMonth(d.getMonth() - 1);
       state.calendarDate = d;
       render();
       isCalendarSwipe = false;
       return;
     }
 
-    // Свайп назад
     if (isEdgeSwipe && deltaX > 60 && deltaY < 60) {
       handleSwipeBack();
     }
 
-    // Свайп карточки (удаление)
     if (activeSwipeElement && deltaY < 60) {
-      if (deltaX < -40) {
-        activeSwipeElement.classList.add('swiped');
-      } else if (deltaX > 40) {
-        activeSwipeElement.classList.remove('swiped');
-      }
+      if (deltaX < -40) activeSwipeElement.classList.add('swiped');
+      else if (deltaX > 40) activeSwipeElement.classList.remove('swiped');
     }
 
     isEdgeSwipe = false;
@@ -574,9 +599,33 @@ function handleListItemClick(ev, action, id) {
   else if (action === 'editSet') editSet(id);
 }
 
-// ============ MODAL, CRUD, TIMER, SETTINGS, PARSER ============
-// (Этот блок абсолютно идентичен предыдущей версии, я не менял в нём ни строчки)
+// ============ WORKOUT PREVIEW (ИЗ КАЛЕНДАРЯ) ============
+function openWorkoutPreview(id) {
+  const t = state.trainings.find(x => x.id === id);
+  if (!t) return;
+  
+  const icon = getWorkoutEmoji(t.title);
+  const exercisesList = t.exercises.map(e => `<li>${escapeHtml(e.name)} (${e.sets.length} подх.)</li>`).join('');
 
+  // Оборачиваем всё в onclick, чтобы открыть полную тренировку
+  const content = `
+    <div onclick="closeModal(); openTraining('${t.id}');" style="cursor:pointer;">
+      <h2>${icon} ${escapeHtml(t.title)}</h2>
+      <p class="muted">${formatDate(t.date)} ${t.bodyWeight ? `· Вес: ${t.bodyWeight} кг` : ''}</p>
+      <div class="info-card" style="margin-top:16px;">
+        <div class="info-row" style="display:block;">
+          <ul style="margin:0; padding-left:20px; color:var(--fg);">
+            ${exercisesList || '<li>Нет упражнений</li>'}
+          </ul>
+        </div>
+      </div>
+      <p style="text-align:center; color:var(--accent); margin-top:24px; font-weight:600;">Нажмите, чтобы открыть полностью ›</p>
+    </div>
+  `;
+  openModal(content);
+}
+
+// ============ MODAL, CRUD, TIMER, SETTINGS, PARSER ============
 function renderModal() {
   let el = $('#modal-root');
   if (!el) { el = document.createElement('div'); el.id = 'modal-root'; document.body.appendChild(el); }
