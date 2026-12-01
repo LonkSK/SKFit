@@ -192,7 +192,6 @@ html, body {
 }
 .modal-actions button.primary { background: var(--accent); color: #fff; margin: 0; }
 
-/* Стили для быстрых кнопок-чипов */
 .chips {
   display: flex;
   flex-wrap: wrap;
