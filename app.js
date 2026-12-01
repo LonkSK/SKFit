@@ -142,9 +142,9 @@ function allExerciseNames() {
   for (const t of state.trainings) for (const e of t.exercises) s.add(e.name);
   return [...s].sort();
 }
-function getPreviousSetsForExercise(name) {
+function getPreviousSetsForExercise(name, excludeTrainingId) {
   const list = [...state.trainings]
-    .filter(t => t.exercises.some(e => e.name === name))
+    .filter(t => t.id !== excludeTrainingId && t.exercises.some(e => e.name === name))
     .sort((a, b) => new Date(b.date) - new Date(a.date));
   for (const t of list) {
     const ex = t.exercises.find(e => e.name === name);
@@ -152,6 +152,7 @@ function getPreviousSetsForExercise(name) {
   }
   return null;
 }
+
 
 function setText(s) {
   if (s.distance) return `${s.distance} м`;
@@ -877,21 +878,31 @@ function deleteExercise(id) {
 
 function openAddSet(existing) {
   const e = getCurrentExercise();
-  const prev = getPreviousSetsForExercise(e.name);
+  const t = getCurrentTraining();
+  const prev = getPreviousSetsForExercise(e.name, t.id);
   const s = existing || {};
   const isRunning = e.name === 'Бег';
+  const firstPrev = prev && prev.sets.length ? prev.sets[0] : null;
+  const weightVal = s.weight != null ? s.weight : (firstPrev && firstPrev.weight != null ? firstPrev.weight : '');
+  const repsVal = s.reps != null ? s.reps : (firstPrev && firstPrev.reps != null ? firstPrev.reps : '');
+  const distanceVal = s.distance != null ? s.distance : (firstPrev && firstPrev.distance != null ? firstPrev.distance : '');
   openModal(`
     <h2>${existing ? 'Изменить подход' : 'Новый подход'}</h2>
-    ${prev ? `<p class="muted">Прошлый раз: ${prev.sets.map(setText).join(', ')}</p>` : ''}
+    ${prev ? `<p class="muted">Прошлый раз (${formatShortDate(prev.date)}): ${prev.sets.map(setText).join(', ')}</p>` : ''}
     <form onsubmit="handleSet(event, '${existing ? existing.id : ''}')">
       ${isRunning ? `
         <label>Дистанция (м)</label>
-        <input name="distance" type="number" step="50" inputmode="numeric" value="${s.distance || ''}">
+        <input name="distance" type="number" step="50" inputmode="numeric" value="${distanceVal}">
       ` : `
         <label>Вес (кг)</label>
-        <input name="weight" type="number" step="0.5" inputmode="decimal" value="${s.weight || ''}">
+        <input name="weight" type="number" step="0.25" inputmode="decimal" value="${weightVal}">
+        <div style="display:flex; gap:6px; margin:-4px 0 12px;">
+          <button type="button" onclick="adjustWeight(1.25)" style="flex:1; padding:8px 0; border:none; border-radius:8px; background:var(--bg-3); color:var(--fg); font-size:13px;">+1,25</button>
+          <button type="button" onclick="adjustWeight(2.5)" style="flex:1; padding:8px 0; border:none; border-radius:8px; background:var(--bg-3); color:var(--fg); font-size:13px;">+2,5</button>
+          <button type="button" onclick="adjustWeight(5)" style="flex:1; padding:8px 0; border:none; border-radius:8px; background:var(--bg-3); color:var(--fg); font-size:13px;">+5</button>
+        </div>
         <label>Повторения</label>
-        <input name="reps" type="number" inputmode="numeric" value="${s.reps || ''}">
+        <input name="reps" type="number" inputmode="numeric" value="${repsVal}">
       `}
       <label>Заметка</label>
       <input name="notes" type="text" value="${escapeHtml(s.notes || '')}" placeholder="необязательно">
@@ -903,6 +914,14 @@ function openAddSet(existing) {
   `);
   setTimeout(() => $(isRunning ? 'input[name=distance]' : 'input[name=weight]')?.focus(), 100);
 }
+
+function adjustWeight(delta) {
+  const input = document.querySelector('#modal-root input[name=weight]');
+  if (!input) return;
+  const v = parseFloat(input.value) || 0;
+  input.value = Math.round((v + delta) * 100) / 100;
+}
+
 function handleSet(ev, editId) {
   ev.preventDefault(); const fd = new FormData(ev.target); const e = getCurrentExercise();
   const isRunning = e.name === 'Бег';
