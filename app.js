@@ -31,6 +31,10 @@ const TRAINING_TEMPLATES = {
   }
 };
 
+const WORKOUT_ICONS = {
+  "Грудь": "🍒", "Бицепс": "💪", "Спина": "🐢", "Трицепс": "🔱", "Плечи": "🦍", "Ноги": "🦵", "Бег": "🏃"
+};
+
 const state = {
   trainings: [],
   view: 'home',
@@ -52,12 +56,25 @@ function formatDate(iso) {
   return `${days[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
 }
 
+function formatShortDate(iso) {
+  const d = new Date(iso + 'T12:00:00');
+  const months = ['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
+  return `${d.getDate()} ${months[d.getMonth()]}`;
+}
+
 function escapeHtml(s) {
   return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
 function normalizeTitle(title) {
   return title.replace(/\s+/g, ' ').trim();
+}
+
+function getWorkoutIcon(title) {
+  for (const [key, icon] of Object.entries(WORKOUT_ICONS)) {
+    if (title.toLowerCase().includes(key.toLowerCase())) return icon;
+  }
+  return '🏋️';
 }
 
 // ============ STORAGE ============
@@ -106,6 +123,79 @@ function summarySets(sets) {
   return items.join(', ') + (sets.length > 3 ? '…' : '');
 }
 
+// ============ STATS & GROUPING ============
+function getStats() {
+  const total = state.trainings.length;
+  let currentWeight = null;
+  let previousWeight = null;
+  let weightDiff = 0;
+  let totalVolume = 0;
+
+  // Сортируем по дате убывания
+  const sorted = [...state.trainings].sort((a, b) => new Date(b.date) - new Date(a.date));
+
+  // Ищем текущий и предыдущий вес
+  for (const t of sorted) {
+    if (t.bodyWeight) {
+      if (currentWeight === null) {
+        currentWeight = t.bodyWeight;
+      } else if (previousWeight === null) {
+        previousWeight = t.bodyWeight;
+        break;
+      }
+    }
+  }
+  if (currentWeight !== null && previousWeight !== null) {
+    weightDiff = currentWeight - previousWeight;
+  }
+
+  // Считаем тоннаж за текущий месяц
+  const now = new Date();
+  const currentMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  
+  for (const t of state.trainings) {
+    if (t.date.startsWith(currentMonthStr)) {
+      for (const ex of t.exercises) {
+        for (const s of ex.sets) {
+          if (s.weight && s.reps) totalVolume += s.weight * s.reps;
+        }
+      }
+    }
+  }
+
+  return { total, currentWeight, weightDiff, totalVolume };
+}
+
+function getHeatmap() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  
+  const activeDates = new Set();
+  state.trainings.forEach(t => {
+    const [y, m, d] = t.date.split('-');
+    if (parseInt(y) === year && parseInt(m) === month + 1) {
+      activeDates.add(parseInt(d));
+    }
+  });
+
+  let html = '<div class="heatmap-grid">';
+  // Пустые ячейки для выравнивания первого дня
+  const firstDay = new Date(year, month, 1).getDay();
+  const offset = firstDay === 0 ? 6 : firstDay - 1; // Пн - первый
+  for (let i = 0; i < offset; i++) {
+    html += '<div class="heatmap-cell" style="background:transparent"></div>';
+  }
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const isActive = activeDates.has(d);
+    html += `<div class="heatmap-cell ${isActive ? 'active' : ''}">${d}</div>`;
+  }
+  html += '</div>';
+  return html;
+}
+
 // ============ RENDER ============
 function render() {
   const app = $('#app');
@@ -118,10 +208,58 @@ function render() {
 }
 
 function viewHome() {
+  const stats = getStats();
+  const heatmap = getHeatmap();
+  
+  // Группировка по месяцам
   const sorted = [...state.trainings].sort((a, b) => new Date(b.date) - new Date(a.date));
+  const grouped = {};
+  const monthNames = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+
+  sorted.forEach(t => {
+    const d = new Date(t.date + 'T12:00:00');
+    const key = `${monthNames[d.getMonth()]} ${d.getFullYear()}`;
+    if (!grouped[key]) grouped[key] = [];
+    grouped[key].push(t);
+  });
+
+  // Формируем список
+  let listHtml = '';
+  if (sorted.length === 0) {
+    listHtml = `
+      <div class="empty">
+        <div class="empty-icon">🏋️</div>
+        <p>Пока нет тренировок</p>
+        <p class="muted">Нажми «+» или импортируй свой дневник в настройках</p>
+      </div>`;
+  } else {
+    for (const [month, trainings] of Object.entries(grouped)) {
+      listHtml += `<div class="month-header">${month}</div>`;
+      listHtml += trainings.map(t => {
+        const icon = getWorkoutIcon(t.title);
+        return `
+          <div class="swipe-container">
+            <button class="delete-action" onclick="event.stopPropagation(); deleteTraining('${t.id}')">Удалить</button>
+            <div class="swipe-content list-item" onclick="handleListItemClick(event, 'openTraining', '${t.id}')">
+              <div class="list-item-main">
+                <div class="list-item-title"><span>${icon}</span> ${escapeHtml(t.title)}</div>
+                <div class="list-item-sub">${formatShortDate(t.date)}${t.bodyWeight ? ` · ${t.bodyWeight} кг` : ''} · ${t.exercises.length} упр.</div>
+              </div>
+              <div class="chevron">›</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  const weightTrend = stats.weightDiff > 0 ? `<span class="trend-up">↑ ${stats.weightDiff.toFixed(1)}</span>` 
+                    : stats.weightDiff < 0 ? `<span class="trend-down">↓ ${Math.abs(stats.weightDiff).toFixed(1)}</span>` 
+                    : '';
+
   return `
     <header class="header">
-      <div style="width:40px"></div> <!-- Заглушка для центрирования -->
+      <div style="width:40px"></div>
       <h1>SKFit</h1>
       <div class="header-actions">
         <button class="icon-btn" onclick="showProgress()" aria-label="Прогресс">📈</button>
@@ -129,25 +267,32 @@ function viewHome() {
       </div>
     </header>
     <main class="content">
-      ${sorted.length === 0 ? `
-        <div class="empty">
-          <div class="empty-icon">🏋️</div>
-          <p>Пока нет тренировок</p>
-          <p class="muted">Нажми «+» или импортируй свой дневник в настройках</p>
+      
+      <!-- ДАШБОРД -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-value">${stats.total}</div>
+          <div class="stat-label">Тренировок</div>
         </div>
-      ` : sorted.map(t => `
-        <div class="swipe-container">
-          <button class="delete-action" onclick="event.stopPropagation(); deleteTraining('${t.id}')">Удалить</button>
-          <div class="swipe-content list-item" onclick="handleListItemClick(event, 'openTraining', '${t.id}')">
-            <div class="list-item-main">
-              <div class="list-item-title">${escapeHtml(t.title)}</div>
-              <div class="list-item-sub">${formatDate(t.date)}${t.bodyWeight ? ` · ${t.bodyWeight} кг` : ''}</div>
-              <div class="list-item-sub">${t.exercises.length} упр. · ${t.exercises.reduce((s, e) => s + e.sets.length, 0)} подх.</div>
-            </div>
-            <div class="chevron">›</div>
-          </div>
+        <div class="stat-card">
+          <div class="stat-value">${stats.currentWeight ? stats.currentWeight + ' кг' : '—'}</div>
+          <div class="stat-label">Вес ${weightTrend}</div>
         </div>
-      `).join('')}
+        <div class="stat-card" style="grid-column: span 2;">
+          <div class="stat-value">${stats.totalVolume.toLocaleString('ru-RU')} кг</div>
+          <div class="stat-label">Тоннаж за этот месяц</div>
+        </div>
+      </div>
+
+      <!-- КАЛЕНДАРЬ -->
+      <div class="heatmap-card">
+        <div class="stat-label">Активность в этом месяце</div>
+        ${heatmap}
+      </div>
+
+      <!-- СПИСОК -->
+      ${listHtml}
+
     </main>
     <button class="fab" onclick="openAddTraining()">+</button>
   `;
@@ -341,11 +486,7 @@ function initGestures() {
     const touch = e.touches[0];
     touchStartX = touch.clientX;
     touchStartY = touch.clientY;
-    
-    // Свайп от левого края (назад)
     isEdgeSwipe = touch.clientX < 30;
-
-    // Свайп по карточке (удаление)
     activeSwipeElement = e.target.closest('.swipe-content');
     if (activeSwipeElement) {
       document.querySelectorAll('.swipe-content.swiped').forEach(el => {
@@ -359,12 +500,10 @@ function initGestures() {
     const deltaX = touch.clientX - touchStartX;
     const deltaY = Math.abs(touch.clientY - touchStartY);
 
-    // Обработка свайпа назад
     if (isEdgeSwipe && deltaX > 60 && deltaY < 60) {
       handleSwipeBack();
     }
 
-    // Обработка свайпа удаления
     if (activeSwipeElement && deltaY < 60) {
       if (deltaX < -40) {
         activeSwipeElement.classList.add('swiped');
@@ -372,7 +511,6 @@ function initGestures() {
         activeSwipeElement.classList.remove('swiped');
       }
     }
-
     isEdgeSwipe = false;
     activeSwipeElement = null;
   }, { passive: true });
