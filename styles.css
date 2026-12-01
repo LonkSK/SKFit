@@ -64,25 +64,34 @@ html, body {
   overflow: hidden;
   border-radius: 12px;
   margin-bottom: 8px;
-  background: var(--bg); 
+  background: var(--danger); 
+  -webkit-mask-image: -webkit-radial-gradient(white, black); 
+  mask-image: radial-gradient(white, black);
 }
+
 .swipe-content {
   position: relative;
   z-index: 2;
+  /* Анимируем только сдвиг, чтобы не было рывков */
   transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
   margin-bottom: 0;
   background: var(--bg-2);
-  border-radius: 12px;
-  
-  /* ЖЕЛЕЗНЫЙ ФИКС ДЛЯ SAFARI: */
-  box-shadow: 0 0 0 1px var(--bg-2); /* Перекрывает просветы на 1px */
+  border-radius: 12px; 
+  /* Фикс для левой стороны */
+  box-shadow: 0 0 0 1px var(--bg-2); 
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
-  transform: translateZ(0); /* Принудительное сглаживание без артефактов */
+  transform: translateZ(0); 
 }
+
 .swipe-content.swiped {
   transform: translateX(-80px) translateZ(0);
+  /* ПРИ СДВИГЕ: правая сторона становится ПРЯМОЙ, чтобы не было дырок */
+  border-radius: 12px 0 0 12px; 
+  /* Дополнительная тень справа, чтобы перекрыть стык */
+  box-shadow: 0 0 0 1px var(--bg-2), 1px 0 0 0 var(--bg-2); 
 }
+
 .delete-action {
   position: absolute;
   right: 0; top: 0; bottom: 0;
@@ -98,6 +107,7 @@ html, body {
   justify-content: center;
   z-index: 1;
   cursor: pointer;
+  border-radius: 0 12px 12px 0; /* Кнопка тоже повторяет форму контейнера */
 }
 
 .list-item {
