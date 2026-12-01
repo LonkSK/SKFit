@@ -439,7 +439,15 @@ function handleAddTraining(ev) {
   };
 
   state.trainings.push(newTraining);
-  persist(); closeModal(); render();
+  persist(); closeModal();
+
+  // АВТОМАТИЧЕСКИЙ ПЕРЕХОД К ТРЕНИРОВКЕ И ОКНУ ДОБАВЛЕНИЯ УПРАЖНЕНИЯ
+  state.currentTrainingId = newTraining.id;
+  state.view = 'training';
+  render();
+  
+  // Задержка, чтобы окно создания плавно закрылось, и открылось новое
+  setTimeout(() => openAddExercise(), 300);
 }
 
 function deleteTraining(id) {
@@ -460,16 +468,12 @@ function openAddExercise() {
   const t = getCurrentTraining();
   const currentExNames = t.exercises.map(e => e.name);
   
-  // Получаем объект с категориями для текущей тренировки
   const template = TRAINING_TEMPLATES[normalizeTitle(t.title)];
-  
   let recommendedOptionsHTML = '';
   
   if (template) {
     for (const [category, exercises] of Object.entries(template)) {
-      // Фильтруем те, которые уже добавлены
       const available = exercises.filter(ex => !currentExNames.includes(ex));
-      
       if (available.length > 0) {
         recommendedOptionsHTML += `<optgroup label="${escapeHtml(category)}">`;
         recommendedOptionsHTML += available.map(ex => `<option value="${escapeHtml(ex)}">${escapeHtml(ex)}</option>`).join('');
@@ -517,12 +521,21 @@ function addSelectedExercise() {
 }
 
 function quickAddExercise(name) {
-  getCurrentTraining().exercises.push({
+  const newExercise = {
     id: uid(),
     name: name,
     sets: []
-  });
-  persist(); closeModal(); render();
+  };
+  
+  getCurrentTraining().exercises.push(newExercise);
+  persist(); closeModal(); 
+  
+  // АВТОМАТИЧЕСКИЙ ПЕРЕХОД К ОКНУ ПОДХОДОВ
+  state.currentExerciseId = newExercise.id;
+  state.view = 'exercise';
+  render();
+  
+  setTimeout(() => openAddSet(), 300);
 }
 
 function handleAddExercise(ev) {
@@ -531,12 +544,7 @@ function handleAddExercise(ev) {
   const name = fd.get('name').trim();
   if (!name) return;
   
-  getCurrentTraining().exercises.push({
-    id: uid(),
-    name: name,
-    sets: []
-  });
-  persist(); closeModal(); render();
+  quickAddExercise(name); // Используем ту же функцию для сквозного перехода
 }
 
 function deleteExercise(id) {
