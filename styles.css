@@ -159,14 +159,14 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 22px;
-  font-weight: 600;
+  font-size: 18px;
+  font-weight: 300;
   color: var(--fg-2);
 }
 .heatmap-cell.active {
   background: var(--accent);
   color: #fff;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
   box-shadow: 0 2px 8px rgba(10,132,255,0.4);
 }
