@@ -58,35 +58,108 @@ html, body {
 
 .content { padding: 16px; padding-bottom: 120px; }
 
-/* --- СВАЙП ДЛЯ УДАЛЕНИЯ --- */
+/* --- НОВЫЙ ГЛАВНЫЙ ЭКРАН --- */
+
+/* Дашборд */
+.stats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.stat-card {
+  background: var(--bg-2);
+  padding: 16px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.stat-value {
+  font-size: 22px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.stat-label {
+  font-size: 12px;
+  color: var(--fg-2);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.trend-up { color: #32d74b; font-size: 14px; font-weight: 600; }
+.trend-down { color: #ff453a; font-size: 14px; font-weight: 600; }
+
+/* Тепловая карта (Календарь) */
+.heatmap-card {
+  background: var(--bg-2);
+  padding: 16px;
+  border-radius: 12px;
+  margin-bottom: 24px;
+}
+.heatmap-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  margin-top: 12px;
+}
+.heatmap-cell {
+  aspect-ratio: 1;
+  border-radius: 4px;
+  background: var(--bg-3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  color: var(--fg-2);
+}
+.heatmap-cell.active {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+/* Заголовки месяцев */
+.month-header {
+  font-size: 20px;
+  font-weight: 700;
+  margin: 24px 0 12px;
+}
+
+/* Плашки тренировок */
+.list-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 16px;
+  cursor: pointer;
+}
+.list-item-main { flex: 1; min-width: 0; }
+.list-item-title { font-weight: 600; margin-bottom: 2px; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 8px;}
+.list-item-sub { font-size: 13px; color: var(--fg-2); }
+.chevron { color: var(--fg-2); font-size: 22px; }
+
+/* --- СВАЙП ДЛЯ УДАЛЕНИЯ (БЕЗ ИЗМЕНЕНИЙ) --- */
 .swipe-container {
   position: relative;
   overflow: hidden;
   border-radius: 12px;
   margin-bottom: 8px;
-  background: var(--bg); /* Черный фон, чтобы артефакты не были красными */
-  /* Убрали mask-image, он вызывает глюки при скролле */
+  background: var(--bg); 
 }
-
 .swipe-content {
   position: relative;
   z-index: 2;
   transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
   background: var(--bg-2);
   border-radius: 12px; 
-  /* Убрали тяжелые хаки (translateZ, backface), чтобы Safari не тормозил */
 }
-
 .swipe-content.swiped {
   transform: translateX(-80px);
-  border-radius: 12px 0 0 12px; /* Правая сторона становится прямой, чтобы не было дырок */
+  border-radius: 12px 0 0 12px; 
 }
-
 .delete-action {
   position: absolute;
   right: 0; top: 0; bottom: 0;
   width: 80px;
-  background: var(--danger); /* Красный только тут */
+  background: var(--danger); 
   color: #fff;
   border: none;
   font-size: 14px;
@@ -97,19 +170,10 @@ html, body {
   justify-content: center;
   z-index: 1;
   cursor: pointer;
-  border-radius: 0 12px 12px 0; /* Скругляем правую часть кнопки */
+  border-radius: 0 12px 12px 0; 
 }
 
-.list-item {
-  display: flex; align-items: center; gap: 12px;
-  padding: 14px 16px;
-  cursor: pointer;
-}
-.list-item-main { flex: 1; min-width: 0; }
-.list-item-title { font-weight: 600; margin-bottom: 2px; overflow: hidden; text-overflow: ellipsis; }
-.list-item-sub { font-size: 13px; color: var(--fg-2); }
-.chevron { color: var(--fg-2); font-size: 22px; }
-
+/* Остальные стили */
 .set-index {
   width: 28px; height: 28px; border-radius: 50%;
   background: var(--bg-3);
@@ -136,7 +200,6 @@ html, body {
   font-size: 16px; text-align: right; flex: 1;
   outline: none; min-width: 0; font-family: inherit;
 }
-.info-row input[type=date] { -webkit-appearance: none; }
 
 .section-title {
   font-size: 13px; text-transform: uppercase; color: var(--fg-2);
@@ -229,28 +292,13 @@ html, body {
 }
 .modal-actions button.primary { background: var(--accent); color: #fff; margin: 0; }
 
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 16px;
-}
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 .chip {
-  background: var(--bg-3);
-  color: var(--accent);
-  border: 1px solid var(--border);
-  padding: 8px 12px;
-  border-radius: 20px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  font-family: inherit;
-  transition: background 0.15s;
+  background: var(--bg-3); color: var(--accent); border: 1px solid var(--border);
+  padding: 8px 12px; border-radius: 20px; font-size: 14px; font-weight: 500;
+  cursor: pointer; font-family: inherit; transition: background 0.15s;
 }
-.chip:active {
-  background: var(--accent);
-  color: #fff;
-}
+.chip:active { background: var(--accent); color: #fff; }
 
 /* --- ТАЙМЕР --- */
 #timer-overlay {
@@ -280,11 +328,8 @@ html, body {
 }
 
 .timer-oval.done {
-  border-color: #32d74b;
-  color: #32d74b;
-  font-size: 36px;
-  text-transform: uppercase;
-  letter-spacing: 1px;
+  border-color: #32d74b; color: #32d74b;
+  font-size: 36px; text-transform: uppercase; letter-spacing: 1px;
   box-shadow: 0 0 30px rgba(50, 215, 75, 0.3);
 }
 
@@ -293,8 +338,7 @@ html, body {
   padding: 16px; border-radius: 12px;
   background: var(--accent); color: #fff;
   font-size: 18px; font-weight: 600; border: none;
-  margin-bottom: 16px; cursor: pointer;
-  font-family: inherit;
+  margin-bottom: 16px; cursor: pointer; font-family: inherit;
 }
 .timer-btn-main:active { opacity: 0.8; }
 
@@ -302,6 +346,5 @@ html, body {
   width: 100%; max-width: 280px;
   padding: 16px; border-radius: 12px;
   background: transparent; color: var(--fg-2);
-  font-size: 16px; border: none; cursor: pointer;
-  font-family: inherit;
+  font-size: 16px; border: none; cursor: pointer; font-family: inherit;
 }
