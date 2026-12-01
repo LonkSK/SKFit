@@ -875,6 +875,10 @@ function deleteExercise(id) {
   const t = getCurrentTraining(); t.exercises = t.exercises.filter(e => e.id !== id);
   persist(); backToTraining();
 }
+function getLastSetOfCurrentExercise() {
+  const e = getCurrentExercise();
+  return e && e.sets.length ? e.sets[e.sets.length - 1] : null;
+}
 
 function openAddSet(existing) {
   const e = getCurrentExercise();
@@ -883,9 +887,11 @@ function openAddSet(existing) {
   const s = existing || {};
   const isRunning = e.name === 'Бег';
   const firstPrev = prev && prev.sets.length ? prev.sets[0] : null;
-  const weightVal = s.weight != null ? s.weight : (firstPrev && firstPrev.weight != null ? firstPrev.weight : '');
-  const repsVal = s.reps != null ? s.reps : (firstPrev && firstPrev.reps != null ? firstPrev.reps : '');
-  const distanceVal = s.distance != null ? s.distance : (firstPrev && firstPrev.distance != null ? firstPrev.distance : '');
+  const lastSet = existing ? null : getLastSetOfCurrentExercise();
+  const base = existing || lastSet || firstPrev || {};
+  const weightVal = base.weight != null ? base.weight : '';
+  const repsVal = base.reps != null ? base.reps : '';
+  const distanceVal = base.distance != null ? base.distance : '';
   openModal(`
     <h2>${existing ? 'Изменить подход' : 'Новый подход'}</h2>
     ${prev ? `<p class="muted">Прошлый раз (${formatShortDate(prev.date)}): ${prev.sets.map(setText).join(', ')}</p>` : ''}
@@ -896,7 +902,7 @@ function openAddSet(existing) {
       ` : `
         <label>Вес (кг)</label>
         <input name="weight" type="number" step="0.25" inputmode="decimal" value="${weightVal}">
-        <div style="display:flex; gap:6px; margin:-4px 0 12px;">
+        <div style="display:flex; gap:6px; margin:10px 0 14px;">
           <button type="button" onclick="adjustWeight(1.25)" style="flex:1; padding:8px 0; border:none; border-radius:8px; background:var(--bg-3); color:var(--fg); font-size:13px;">+1,25</button>
           <button type="button" onclick="adjustWeight(2.5)" style="flex:1; padding:8px 0; border:none; border-radius:8px; background:var(--bg-3); color:var(--fg); font-size:13px;">+2,5</button>
           <button type="button" onclick="adjustWeight(5)" style="flex:1; padding:8px 0; border:none; border-radius:8px; background:var(--bg-3); color:var(--fg); font-size:13px;">+5</button>
@@ -915,12 +921,6 @@ function openAddSet(existing) {
   setTimeout(() => $(isRunning ? 'input[name=distance]' : 'input[name=weight]')?.focus(), 100);
 }
 
-function adjustWeight(delta) {
-  const input = document.querySelector('#modal-root input[name=weight]');
-  if (!input) return;
-  const v = parseFloat(input.value) || 0;
-  input.value = Math.round((v + delta) * 100) / 100;
-}
 
 function handleSet(ev, editId) {
   ev.preventDefault(); const fd = new FormData(ev.target); const e = getCurrentExercise();
