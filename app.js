@@ -153,7 +153,6 @@ function getPreviousSetsForExercise(name, excludeTrainingId) {
   return null;
 }
 
-
 function setText(s) {
   if (s.distance) return `${s.distance} м`;
   if (s.weight && s.reps) return `${s.weight} кг × ${s.reps}`;
@@ -875,6 +874,7 @@ function deleteExercise(id) {
   const t = getCurrentTraining(); t.exercises = t.exercises.filter(e => e.id !== id);
   persist(); backToTraining();
 }
+
 function getLastSetOfCurrentExercise() {
   const e = getCurrentExercise();
   return e && e.sets.length ? e.sets[e.sets.length - 1] : null;
@@ -903,9 +903,9 @@ function openAddSet(existing) {
         <label>Вес (кг)</label>
         <input name="weight" type="number" step="0.25" inputmode="decimal" value="${weightVal}">
         <div style="display:flex; gap:6px; margin:10px 0 14px;">
-          <button type="button" onclick="adjustWeight(1.25)" style="flex:1; padding:8px 0; border:none; border-radius:8px; background:var(--bg-3); color:var(--fg); font-size:13px;">+1,25</button>
-          <button type="button" onclick="adjustWeight(2.5)" style="flex:1; padding:8px 0; border:none; border-radius:8px; background:var(--bg-3); color:var(--fg); font-size:13px;">+2,5</button>
-          <button type="button" onclick="adjustWeight(5)" style="flex:1; padding:8px 0; border:none; border-radius:8px; background:var(--bg-3); color:var(--fg); font-size:13px;">+5</button>
+          <button type="button" onclick="bump(this,1.25)" style="flex:1; padding:8px 0; border:none; border-radius:8px; background:var(--bg-3); color:var(--fg); font-size:13px;">+1,25</button>
+          <button type="button" onclick="bump(this,2.5)" style="flex:1; padding:8px 0; border:none; border-radius:8px; background:var(--bg-3); color:var(--fg); font-size:13px;">+2,5</button>
+          <button type="button" onclick="bump(this,5)" style="flex:1; padding:8px 0; border:none; border-radius:8px; background:var(--bg-3); color:var(--fg); font-size:13px;">+5</button>
         </div>
         <label>Повторения</label>
         <input name="reps" type="number" inputmode="numeric" value="${repsVal}">
@@ -921,13 +921,16 @@ function openAddSet(existing) {
   setTimeout(() => $(isRunning ? 'input[name=distance]' : 'input[name=weight]')?.focus(), 100);
 }
 
+function bump(btn, delta) {
+  const input = btn.closest('form').querySelector('input[name=weight]');
+  if (!input) return;
+  const v = parseFloat(input.value) || 0;
+  input.value = Math.round((v + delta) * 100) / 100;
+}
 
 function handleSet(ev, editId) {
   ev.preventDefault(); const fd = new FormData(ev.target); const e = getCurrentExercise();
-  const isRunning = e.name === 'Бег';
-  const data = isRunning
-    ? { weight: null, reps: null, distance: parseFloat(fd.get('distance')) || null, notes: fd.get('notes').trim() || null }
-    : { weight: parseFloat(fd.get('weight')) || null, reps: parseInt(fd.get('reps')) || null, distance: null, notes: fd.get('notes').trim() || null };
+  const data = { weight: parseFloat(fd.get('weight')) || null, reps: parseInt(fd.get('reps')) || null, distance: parseFloat(fd.get('distance')) || null, notes: fd.get('notes').trim() || null };
   if (editId) Object.assign(e.sets.find(s => s.id === editId), data);
   else { e.sets.push({ id: uid(), ...data }); startTimer(180); }
   persist(); closeModal(); render();
