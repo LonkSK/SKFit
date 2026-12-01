@@ -64,9 +64,7 @@ html, body {
   overflow: hidden;
   border-radius: 12px;
   margin-bottom: 8px;
-  background: var(--bg); /* Черный фон вместо красного, чтобы не было просветов */
-  -webkit-mask-image: -webkit-radial-gradient(white, black); /* Фикс обрезки углов на iOS */
-  mask-image: radial-gradient(white, black);
+  background: var(--bg); 
 }
 .swipe-content {
   position: relative;
@@ -75,15 +73,21 @@ html, body {
   margin-bottom: 0;
   background: var(--bg-2);
   border-radius: 12px;
+  
+  /* ЖЕЛЕЗНЫЙ ФИКС ДЛЯ SAFARI: */
+  box-shadow: 0 0 0 1px var(--bg-2); /* Перекрывает просветы на 1px */
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  transform: translateZ(0); /* Принудительное сглаживание без артефактов */
 }
 .swipe-content.swiped {
-  transform: translateX(-80px);
+  transform: translateX(-80px) translateZ(0);
 }
 .delete-action {
   position: absolute;
   right: 0; top: 0; bottom: 0;
   width: 80px;
-  background: var(--danger); /* Красный фон только у кнопки */
+  background: var(--danger);
   color: #fff;
   border: none;
   font-size: 14px;
