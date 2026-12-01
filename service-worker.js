@@ -1,4 +1,4 @@
-const CACHE = 'skfit-v3';
+const CACHE = 'skfit-v4';
 const FILES = ['./', './index.html', './styles.css', './app.js', './manifest.json'];
 
 self.addEventListener('install', e => {
