@@ -72,6 +72,7 @@ html, body {
   transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
   margin-bottom: 0;
   background: var(--bg-2);
+  border-radius: 12px; /* Исправление: скругляем карточку, чтобы красный не выглядывал */
 }
 .swipe-content.swiped {
   transform: translateX(-80px);
