@@ -879,16 +879,20 @@ function openAddSet(existing) {
   const e = getCurrentExercise();
   const prev = getPreviousSetsForExercise(e.name);
   const s = existing || {};
+  const isRunning = e.name === 'Бег';
   openModal(`
     <h2>${existing ? 'Изменить подход' : 'Новый подход'}</h2>
     ${prev ? `<p class="muted">Прошлый раз: ${prev.sets.map(setText).join(', ')}</p>` : ''}
     <form onsubmit="handleSet(event, '${existing ? existing.id : ''}')">
-      <label>Вес (кг)</label>
-      <input name="weight" type="number" step="0.5" inputmode="decimal" value="${s.weight || ''}">
-      <label>Повторения</label>
-      <input name="reps" type="number" inputmode="numeric" value="${s.reps || ''}">
-      <label>Или дистанция (м) — для бега</label>
-      <input name="distance" type="number" step="50" inputmode="numeric" value="${s.distance || ''}">
+      ${isRunning ? `
+        <label>Дистанция (м)</label>
+        <input name="distance" type="number" step="50" inputmode="numeric" value="${s.distance || ''}">
+      ` : `
+        <label>Вес (кг)</label>
+        <input name="weight" type="number" step="0.5" inputmode="decimal" value="${s.weight || ''}">
+        <label>Повторения</label>
+        <input name="reps" type="number" inputmode="numeric" value="${s.reps || ''}">
+      `}
       <label>Заметка</label>
       <input name="notes" type="text" value="${escapeHtml(s.notes || '')}" placeholder="необязательно">
       <div class="modal-actions">
@@ -897,11 +901,14 @@ function openAddSet(existing) {
       </div>
     </form>
   `);
-  setTimeout(() => $('input[name=weight]')?.focus(), 100);
+  setTimeout(() => $(isRunning ? 'input[name=distance]' : 'input[name=weight]')?.focus(), 100);
 }
 function handleSet(ev, editId) {
   ev.preventDefault(); const fd = new FormData(ev.target); const e = getCurrentExercise();
-  const data = { weight: parseFloat(fd.get('weight')) || null, reps: parseInt(fd.get('reps')) || null, distance: parseFloat(fd.get('distance')) || null, notes: fd.get('notes').trim() || null };
+  const isRunning = e.name === 'Бег';
+  const data = isRunning
+    ? { weight: null, reps: null, distance: parseFloat(fd.get('distance')) || null, notes: fd.get('notes').trim() || null }
+    : { weight: parseFloat(fd.get('weight')) || null, reps: parseInt(fd.get('reps')) || null, distance: null, notes: fd.get('notes').trim() || null };
   if (editId) Object.assign(e.sets.find(s => s.id === editId), data);
   else { e.sets.push({ id: uid(), ...data }); startTimer(180); }
   persist(); closeModal(); render();
