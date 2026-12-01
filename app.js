@@ -357,3 +357,576 @@ function viewTraining() {
           <input type="number" step="0.1" inputmode="decimal" value="${t.bodyWeight || ''}" placeholder="кг" onchange="updateTrainingWeight('${t.id}', this.value)">
         </div>
         <div class="info-row">
+          <span>Название</span>
+          <input type="text" value="${escapeHtml(t.title)}" onchange="updateTrainingTitle('${t.id}', this.value)">
+        </div>
+      </div>
+      <h2 class="section-title">Упражнения</h2>
+      ${t.exercises.length === 0 ? '<p class="muted">Нет упражнений. Добавь первое!</p>' : t.exercises.map(e => `
+        <div class="swipe-container">
+          <button class="delete-action" onclick="event.stopPropagation(); deleteExercise('${e.id}')">Удалить</button>
+          <div class="swipe-content list-item" onclick="handleListItemClick(event, 'openExercise', '${e.id}')">
+            <div class="list-item-main">
+              <div class="list-item-title">${escapeHtml(e.name)}</div>
+              <div class="list-item-sub">${e.sets.length ? summarySets(e.sets) : 'нет подходов'}</div>
+            </div>
+            <div class="chevron">›</div>
+          </div>
+        </div>
+      `).join('')}
+      <button class="secondary" onclick="openAddExercise()">+ Добавить упражнение</button>
+    </main>
+  `;
+}
+
+function viewExercise() {
+  const t = getCurrentTraining();
+  const e = getCurrentExercise();
+  if (!t || !e) { state.view = 'home'; return viewHome(); }
+  const prev = getPreviousSetsForExercise(e.name);
+  return `
+    <header class="header">
+      <button class="icon-btn" onclick="backToTraining()">‹</button>
+      <h1>${escapeHtml(e.name)}</h1>
+      <div style="width:40px"></div>
+    </header>
+    <main class="content">
+      ${prev && prev.date !== t.date ? `
+        <div class="info-card">
+          <div class="info-row"><span>Прошлый раз · ${formatDate(prev.date)}</span></div>
+          <div class="info-row" style="font-size:13px;color:var(--fg-2)">${prev.sets.map(setText).join(' · ')}</div>
+        </div>
+      ` : ''}
+      <h2 class="section-title">Подходы</h2>
+      ${e.sets.length === 0 ? '<p class="muted">Нет подходов</p>' : e.sets.map((s, i) => `
+        <div class="swipe-container">
+          <button class="delete-action" onclick="event.stopPropagation(); deleteSet('${s.id}')">Удалить</button>
+          <div class="swipe-content list-item" onclick="handleListItemClick(event, 'editSet', '${s.id}')">
+            <div class="set-index">${i + 1}</div>
+            <div class="list-item-main">
+              <div class="list-item-title">${setText(s)}</div>
+              ${s.notes ? `<div class="list-item-sub">${escapeHtml(s.notes)}</div>` : ''}
+            </div>
+          </div>
+        </div>
+      `).join('')}
+      <button class="secondary" onclick="openAddSet()">+ Добавить подход</button>
+    </main>
+  `;
+}
+
+function viewProgress() {
+  const names = allExerciseNames();
+  if (names.length === 0) {
+    return `
+      <header class="header">
+        <button class="icon-btn" onclick="goHome()">‹</button>
+        <h1>Прогресс</h1>
+        <div style="width:40px"></div>
+      </header>
+      <main class="content"><p class="muted">Нет данных</p></main>
+    `;
+  }
+  const selected = state.progressExercise && names.includes(state.progressExercise)
+    ? state.progressExercise : names[0];
+  const points = progressPoints(selected);
+  const sortedHistory = [...points].reverse();
+  return `
+    <header class="header">
+      <button class="icon-btn" onclick="goHome()">‹</button>
+      <h1>Прогресс</h1>
+      <div style="width:40px"></div>
+    </header>
+    <main class="content">
+      <select class="select" onchange="state.progressExercise = this.value; render();">
+        ${names.map(n => `<option ${n === selected ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('')}
+      </select>
+      ${points.length < 2 ? '<p class="muted">Недостаточно данных для графика</p>' : renderChart(points)}
+      <h2 class="section-title">История (макс. вес)</h2>
+      ${sortedHistory.map(p => `
+        <div class="list-item">
+          <div class="list-item-main">
+            <div class="list-item-title">${p.maxWeight} кг</div>
+            <div class="list-item-sub">${formatDate(p.date)}</div>
+          </div>
+        </div>
+      `).join('')}
+    </main>
+  `;
+}
+
+function progressPoints(name) {
+  const pts = [];
+  for (const t of state.trainings) {
+    const ex = t.exercises.find(e => e.name === name);
+    if (!ex) continue;
+    const weights = ex.sets.map(s => s.weight || 0).filter(w => w > 0);
+    if (!weights.length) continue;
+    pts.push({ date: t.date, maxWeight: Math.max(...weights) });
+  }
+  return pts.sort((a, b) => new Date(a.date) - new Date(b.date));
+}
+
+function renderChart(points) {
+  const W = 320, H = 180, pad = 34;
+  const xs = points.map(p => new Date(p.date + 'T12:00:00').getTime());
+  const ys = points.map(p => p.maxWeight);
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
+  const minY = Math.min(...ys), maxY = Math.max(...ys);
+  const rangeX = maxX - minX || 1;
+  const rangeY = maxY - minY || 1;
+  const px = x => pad + ((x - minX) / rangeX) * (W - 2 * pad);
+  const py = y => H - pad - ((y - minY) / rangeY) * (H - 2 * pad);
+  const d = points.map((p, i) => {
+    const x = px(new Date(p.date + 'T12:00:00').getTime());
+    const y = py(p.maxWeight);
+    return `${i === 0 ? 'M' : 'L'}${x},${y}`;
+  }).join(' ');
+  const dots = points.map(p =>
+    `<circle cx="${px(new Date(p.date + 'T12:00:00').getTime())}" cy="${py(p.maxWeight)}" r="3.5" fill="#0a84ff"/>`
+  ).join('');
+  return `
+    <svg viewBox="0 0 ${W} ${H}" class="chart">
+      <line x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}" stroke="#444"/>
+      <line x1="${pad}" y1="${pad}" x2="${pad}" y2="${H - pad}" stroke="#444"/>
+      <path d="${d}" stroke="#0a84ff" stroke-width="2" fill="none"/>
+      ${dots}
+      <text x="${pad}" y="${pad - 8}" fill="#aaa" font-size="10">${maxY} кг</text>
+      <text x="${pad}" y="${H - pad + 14}" fill="#aaa" font-size="10">${minY} кг</text>
+    </svg>
+  `;
+}
+
+// ============ NAV ============
+function goHome() {
+  state.view = 'home'; state.currentTrainingId = null; state.currentExerciseId = null; render();
+}
+function openAllTrainings() {
+  state.view = 'all'; render();
+}
+function openTraining(id) {
+  state.currentTrainingId = id; state.view = 'training'; render();
+}
+function openExercise(id) {
+  state.currentExerciseId = id; state.view = 'exercise'; render();
+}
+function backToTraining() {
+  state.view = 'training'; state.currentExerciseId = null; render();
+}
+function backToHomeOrAll() {
+  state.currentTrainingId = null; state.currentExerciseId = null;
+  state.view = 'home';
+  render();
+}
+function showProgress() {
+  state.view = 'progress'; render();
+}
+
+// ============ GESTURES (СВАЙПЫ) ============
+let touchStartX = 0;
+let touchStartY = 0;
+let activeSwipeElement = null;
+let isEdgeSwipe = false;
+let isCalendarSwipe = false;
+
+function initGestures() {
+  document.addEventListener('touchstart', e => {
+    const touch = e.touches[0];
+    touchStartX = touch.clientX;
+    touchStartY = touch.clientY;
+    
+    isCalendarSwipe = !!e.target.closest('#calendar-card');
+    isEdgeSwipe = touch.clientX < 30;
+
+    activeSwipeElement = e.target.closest('.swipe-content');
+    if (activeSwipeElement) {
+      document.querySelectorAll('.swipe-content.swiped').forEach(el => {
+        if (el !== activeSwipeElement) el.classList.remove('swiped');
+      });
+    }
+  }, { passive: true });
+
+  document.addEventListener('touchend', e => {
+    const touch = e.changedTouches[0];
+    const deltaX = touch.clientX - touchStartX;
+    const deltaY = Math.abs(touch.clientY - touchStartY);
+
+    if (isCalendarSwipe && Math.abs(deltaX) > 40 && deltaY < 40) {
+      const d = new Date(state.calendarDate);
+      if (deltaX < -40) d.setMonth(d.getMonth() + 1);
+      else if (deltaX > 40) d.setMonth(d.getMonth() - 1);
+      state.calendarDate = d;
+      render();
+      isCalendarSwipe = false;
+      return;
+    }
+
+    if (isEdgeSwipe && deltaX > 60 && deltaY < 60) {
+      handleSwipeBack();
+    }
+
+    if (activeSwipeElement && deltaY < 60) {
+      if (deltaX < -40) activeSwipeElement.classList.add('swiped');
+      else if (deltaX > 40) activeSwipeElement.classList.remove('swiped');
+    }
+
+    isEdgeSwipe = false;
+    activeSwipeElement = null;
+  }, { passive: true });
+}
+
+function handleSwipeBack() {
+  if (state.modal) {
+    closeModal();
+  } else if (state.view === 'exercise') {
+    backToTraining();
+  } else if (state.view === 'training') {
+    backToHomeOrAll();
+  } else if (state.view === 'progress' || state.view === 'all') {
+    goHome();
+  }
+}
+
+function handleListItemClick(ev, action, id) {
+  const content = ev.currentTarget;
+  if (content.classList.contains('swiped')) {
+    content.classList.remove('swiped');
+    return;
+  }
+  if (action === 'openTraining') openTraining(id);
+  else if (action === 'openExercise') openExercise(id);
+  else if (action === 'editSet') editSet(id);
+}
+
+// ============ WORKOUT PREVIEW (ИЗ КАЛЕНДАРЯ) ============
+function openWorkoutPreview(id) {
+  const t = state.trainings.find(x => x.id === id);
+  if (!t) return;
+  
+  const exercisesList = t.exercises.map(e => `<li>${escapeHtml(e.name)} (${e.sets.length} подх.)</li>`).join('');
+
+  const content = `
+    <div onclick="closeModal(); openTraining('${t.id}');" style="cursor:pointer;">
+      <h2>${escapeHtml(t.title)}</h2>
+      <p class="muted">${formatDate(t.date)} ${t.bodyWeight ? `· Вес: ${t.bodyWeight} кг` : ''}</p>
+      <div class="info-card" style="margin-top:16px;">
+        <div class="info-row" style="display:block;">
+          <ul style="margin:0; padding-left:20px; color:var(--fg);">
+            ${exercisesList || '<li>Нет упражнений</li>'}
+          </ul>
+        </div>
+      </div>
+      <p style="text-align:center; color:var(--accent); margin-top:24px; font-weight:600;">Нажмите, чтобы открыть полностью ›</p>
+    </div>
+  `;
+  openModal(content);
+}
+
+// ============ MODAL, CRUD, TIMER, SETTINGS, PARSER ============
+function renderModal() {
+  let el = $('#modal-root');
+  if (!el) { el = document.createElement('div'); el.id = 'modal-root'; document.body.appendChild(el); }
+  if (!state.modal) { el.innerHTML = ''; el.classList.remove('open'); return; }
+  el.innerHTML = `<div class="modal-backdrop" onclick="closeModal()"></div><div class="modal-sheet">${state.modal}</div>`;
+  el.classList.add('open');
+}
+function openModal(content) { state.modal = content; renderModal(); }
+function closeModal() { state.modal = null; renderModal(); }
+
+function openAddTraining() {
+  const today = new Date().toISOString().slice(0, 10);
+  const templateOptions = Object.keys(TRAINING_TEMPLATES).map(t => `<option value="${t}">${t}</option>`).join('');
+  
+  openModal(`
+    <h2>Новая тренировка</h2>
+    <form onsubmit="handleAddTraining(event)">
+      <label>Выберите шаблон (или введите свой)</label>
+      <select name="title" id="training-template-select" class="select" required>
+        <option value="" disabled selected>Выберите тип...</option>
+        ${templateOptions}
+        <option value="custom">Другое...</option>
+      </select>
+      <input name="customTitle" id="custom-title-input" type="text" placeholder="Свое название" style="display:none; margin-bottom:16px;">
+      <label>Дата</label>
+      <input name="date" type="date" value="${today}" required>
+      <label>Вес тела (кг)</label>
+      <input name="bodyWeight" type="number" step="0.1" inputmode="decimal" placeholder="необязательно">
+      <div class="modal-actions">
+        <button type="button" onclick="closeModal()">Отмена</button>
+        <button type="submit" class="primary">Создать</button>
+      </div>
+    </form>
+  `);
+  setTimeout(() => {
+    const sel = $('#training-template-select');
+    sel.addEventListener('change', (e) => {
+      const input = $('#custom-title-input');
+      if (e.target.value === 'custom') {
+        input.style.display = 'block'; input.value = ''; input.required = true; input.focus();
+      } else {
+        input.style.display = 'none'; input.value = ''; input.required = false;
+      }
+    });
+  }, 100);
+}
+
+function handleAddTraining(ev) {
+  ev.preventDefault();
+  const fd = new FormData(ev.target);
+  let title = fd.get('title');
+  if (title === 'custom') title = fd.get('customTitle').trim();
+  if (!title) return;
+
+  const newTraining = {
+    id: uid(), title: title, date: fd.get('date'),
+    bodyWeight: parseFloat(fd.get('bodyWeight')) || null, exercises: []
+  };
+
+  state.trainings.push(newTraining);
+  persist(); closeModal();
+
+  state.currentTrainingId = newTraining.id;
+  state.view = 'training'; render();
+  setTimeout(() => openAddExercise(), 300);
+}
+
+function deleteTraining(id) {
+  if (!confirm('Удалить тренировку?')) return;
+  state.trainings = state.trainings.filter(t => t.id !== id);
+  persist(); 
+  if (state.trainings.length === 0 || state.currentTrainingId === id) goHome();
+  else render();
+}
+function updateTrainingDate(id, v) { const t = state.trainings.find(t => t.id === id); if (t) { t.date = v; persist(); render(); } }
+function updateTrainingWeight(id, v) { const t = state.trainings.find(t => t.id === id); if (t) { t.bodyWeight = parseFloat(v) || null; persist(); render(); } }
+function updateTrainingTitle(id, v) { const t = state.trainings.find(x => x.id === id); if (t && v.trim()) { t.title = v.trim(); persist(); render(); } }
+
+function openAddExercise() {
+  const t = getCurrentTraining();
+  const currentExNames = t.exercises.map(e => e.name);
+  const template = TRAINING_TEMPLATES[normalizeTitle(t.title)];
+  let recommendedOptionsHTML = '';
+  
+  if (template) {
+    for (const [category, exercises] of Object.entries(template)) {
+      const available = exercises.filter(ex => !currentExNames.includes(ex));
+      if (available.length > 0) {
+        recommendedOptionsHTML += `<optgroup label="${escapeHtml(category)}">`;
+        recommendedOptionsHTML += available.map(ex => `<option value="${escapeHtml(ex)}">${escapeHtml(ex)}</option>`).join('');
+        recommendedOptionsHTML += `</optgroup>`;
+      }
+    }
+  }
+  const allNames = allExerciseNames().filter(n => !currentExNames.includes(n));
+  openModal(`
+    <h2>Добавить упражнение</h2>
+    <form onsubmit="handleAddExercise(event)">
+      ${recommendedOptionsHTML ? `
+        <label>Рекомендованные для «${escapeHtml(t.title)}»:</label>
+        <div style="display:flex; gap:8px; margin-bottom:16px; align-items:stretch;">
+          <select id="recommended-select" class="select" style="margin-bottom:0; flex:1;">
+            <option value="" disabled selected>Выберите из списка...</option>
+            ${recommendedOptionsHTML}
+          </select>
+          <button type="button" class="primary" style="width:auto; margin-top:0;" onclick="addSelectedExercise()">Добавить</button>
+        </div>
+        <p style="text-align:center; color:var(--fg-2); font-size:13px; margin:8px 0;">— или —</p>
+      ` : ''}
+      <label>Введите вручную:</label>
+      <input name="name" required placeholder="Название упражнения" list="ex-sugg">
+      <datalist id="ex-sugg">${allNames.map(n => `<option>${escapeHtml(n)}</option>`).join('')}</datalist>
+      <div class="modal-actions">
+        <button type="button" onclick="closeModal()">Отмена</button>
+        <button type="submit" class="primary">Добавить вручную</button>
+      </div>
+    </form>
+  `);
+  setTimeout(() => $('input[name=name]')?.focus(), 100);
+}
+
+function addSelectedExercise() { const sel = $('#recommended-select'); if (sel && sel.value) quickAddExercise(sel.value); }
+function quickAddExercise(name) {
+  const newExercise = { id: uid(), name: name, sets: [] };
+  getCurrentTraining().exercises.push(newExercise);
+  persist(); closeModal(); 
+  state.currentExerciseId = newExercise.id; state.view = 'exercise'; render();
+  setTimeout(() => openAddSet(), 300);
+}
+function handleAddExercise(ev) {
+  ev.preventDefault(); const fd = new FormData(ev.target); const name = fd.get('name').trim(); if (!name) return;
+  quickAddExercise(name);
+}
+function deleteExercise(id) {
+  if (!confirm('Удалить упражнение?')) return;
+  const t = getCurrentTraining(); t.exercises = t.exercises.filter(e => e.id !== id);
+  persist(); backToTraining();
+}
+
+function openAddSet(existing) {
+  const e = getCurrentExercise();
+  const prev = getPreviousSetsForExercise(e.name);
+  const s = existing || {};
+  openModal(`
+    <h2>${existing ? 'Изменить подход' : 'Новый подход'}</h2>
+    ${prev ? `<p class="muted">Прошлый раз: ${prev.sets.map(setText).join(', ')}</p>` : ''}
+    <form onsubmit="handleSet(event, '${existing ? existing.id : ''}')">
+      <label>Вес (кг)</label>
+      <input name="weight" type="number" step="0.5" inputmode="decimal" value="${s.weight || ''}">
+      <label>Повторения</label>
+      <input name="reps" type="number" inputmode="numeric" value="${s.reps || ''}">
+      <label>Или дистанция (м) — для бега</label>
+      <input name="distance" type="number" step="50" inputmode="numeric" value="${s.distance || ''}">
+      <label>Заметка</label>
+      <input name="notes" type="text" value="${escapeHtml(s.notes || '')}" placeholder="необязательно">
+      <div class="modal-actions">
+        <button type="button" onclick="closeModal()">Отмена</button>
+        <button type="submit" class="primary">Сохранить</button>
+      </div>
+    </form>
+  `);
+  setTimeout(() => $('input[name=weight]')?.focus(), 100);
+}
+function handleSet(ev, editId) {
+  ev.preventDefault(); const fd = new FormData(ev.target); const e = getCurrentExercise();
+  const data = { weight: parseFloat(fd.get('weight')) || null, reps: parseInt(fd.get('reps')) || null, distance: parseFloat(fd.get('distance')) || null, notes: fd.get('notes').trim() || null };
+  if (editId) Object.assign(e.sets.find(s => s.id === editId), data);
+  else { e.sets.push({ id: uid(), ...data }); startTimer(180); }
+  persist(); closeModal(); render();
+}
+function editSet(id) { const e = getCurrentExercise(); const s = e.sets.find(x => x.id === id); if (s) openAddSet(s); }
+function deleteSet(id) { const e = getCurrentExercise(); e.sets = e.sets.filter(s => s.id !== id); persist(); render(); }
+
+function startTimer(seconds) {
+  if (state.timer.intervalId) clearInterval(state.timer.intervalId);
+  state.timer = { total: seconds, remaining: seconds, running: true,
+    intervalId: setInterval(() => {
+      state.timer.remaining--;
+      if (state.timer.remaining <= 0) {
+        clearInterval(state.timer.intervalId); state.timer.running = false; state.timer.intervalId = null;
+        try {
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const osc = ctx.createOscillator(); osc.connect(ctx.destination); osc.frequency.value = 880; osc.start(); osc.stop(ctx.currentTime + 0.3);
+        } catch (_) {}
+      }
+      renderTimer();
+    }, 1000)
+  };
+  renderTimer();
+}
+function stopTimer() { if (state.timer.intervalId) clearInterval(state.timer.intervalId); state.timer = { remaining: 0, total: 0, running: false, intervalId: null }; renderTimer(); }
+function renderTimer() {
+  let el = $('#timer-overlay'); if (!el) { el = document.createElement('div'); el.id = 'timer-overlay'; document.body.appendChild(el); }
+  if (!state.timer.running && state.timer.remaining <= 0 && state.timer.total === 0) { el.innerHTML = ''; el.classList.remove('open'); return; }
+  let displayText = ''; let ovalClass = 'timer-oval';
+  if (state.timer.remaining > 0) {
+    const m = Math.floor(state.timer.remaining / 60); const s = state.timer.remaining % 60;
+    displayText = `${m}:${String(s).padStart(2,'0')}`;
+  } else { displayText = 'Работаем'; ovalClass += ' done'; }
+  el.innerHTML = `<div class="${ovalClass}">${displayText}</div><button class="timer-btn-main" onclick="nextSetFromTimer()">Следующий подход</button><button class="timer-btn-secondary" onclick="stopTimer()">Пропустить отдых</button>`;
+  el.classList.add('open');
+}
+function nextSetFromTimer() { stopTimer(); openAddSet(); }
+
+function openSettings() {
+  openModal(`
+    <h2>Настройки</h2>
+    <button class="secondary" onclick="openImportFromText()">Импорт из текста (дневник)</button>
+    <button class="secondary" onclick="exportData()">Экспорт в JSON</button>
+    <button class="secondary" onclick="document.getElementById('imp-file').click()">Импорт из JSON</button>
+    <input id="imp-file" type="file" accept=".json,application/json" style="display:none" onchange="importData(this)">
+    <hr style="border:none;border-top:1px solid var(--border);margin:16px 0">
+    <p class="muted">Всего тренировок: ${state.trainings.length}</p>
+    <button class="secondary danger" onclick="clearAll()">Удалить все данные</button>
+    <div class="modal-actions"><button onclick="closeModal()">Закрыть</button></div>
+  `);
+}
+function exportData() {
+  const blob = new Blob([JSON.stringify({ trainings: state.trainings, version: 1 }, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `skfit-${new Date().toISOString().slice(0,10)}.json`; a.click(); URL.revokeObjectURL(url);
+}
+function importData(input) {
+  const f = input.files[0]; if (!f) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result); if (!data.trainings) throw new Error('нет поля trainings');
+      if (!confirm('Заменить текущие данные?')) return;
+      state.trainings = data.trainings; persist(); closeModal(); render();
+      alert('Импортировано тренировок: ' + state.trainings.length);
+    } catch (err) { alert('Ошибка: ' + err.message); }
+  };
+  reader.readAsText(f);
+}
+function clearAll() { if (!confirm('Удалить ВСЕ данные? Необратимо.')) return; state.trainings = []; persist(); closeModal(); goHome(); }
+
+function openImportFromText() {
+  openModal(`
+    <h2>Импорт из текста</h2>
+    <p class="muted" style="font-size:13px">Вставь свой дневник в формате:<br><code style="font-size:11px;color:#aaa">14.10 вес - 86,4<br><br>Грудь-бицепс<br>Жим лежа 40/60/60/60*8</code></p>
+    <form onsubmit="event.preventDefault(); doImportFromText();">
+      <textarea id="import-text" style="width:100%;height:200px;background:var(--bg-3);color:var(--fg);border:none;border-radius:10px;padding:12px;font-family:monospace;font-size:13px" placeholder="Вставь сюда..."></textarea>
+      <div class="modal-actions">
+        <button type="button" onclick="closeModal()">Отмена</button>
+        <button type="submit" class="primary">Импортировать</button>
+      </div>
+    </form>
+  `);
+}
+function doImportFromText() {
+  const text = $('#import-text').value; const parsed = parseTrainingText(text);
+  if (!parsed.length) { alert('Не удалось распознать тренировки'); return; }
+  if (!confirm(`Найдено ${parsed.length} тренировок. Добавить их к текущим?`)) return;
+  state.trainings.push(...parsed); persist(); closeModal(); render(); alert(`Добавлено тренировок: ${parsed.length}`);
+}
+
+function parseTrainingText(text) {
+  const trainings = []; const lines = text.split('\n').map(l => l.trim()); let i = 0; const year = new Date().getFullYear();
+  while (i < lines.length) {
+    const line = lines[i]; const m = line.match(/^(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?\s+вес\s*[-–]\s*([\d,\.]+)/i);
+    if (!m) { i++; continue; }
+    const [, day, month, yr, wStr] = m;
+    const y = yr ? (yr.length === 2 ? 2000 + +yr : +yr) : year;
+    const date = `${y}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+    const bodyWeight = parseFloat(wStr.replace(',', '.')); i++;
+    while (i < lines.length && !lines[i]) i++;
+    if (i >= lines.length) break;
+    const title = lines[i]; i++;
+    const exercises = [];
+    while (i < lines.length) {
+      const L = lines[i]; if (!L) { i++; continue; }
+      if (/^\d{1,2}\.\d{1,2}.*вес\s*[-–]/i.test(L)) break;
+      const ex = parseExerciseLine(L); if (ex) exercises.push(ex); i++;
+    }
+    trainings.push({ id: uid(), date, bodyWeight, title, exercises });
+  }
+  return trainings;
+}
+
+function parseExerciseLine(line) {
+  let m = line.match(/^Бег\s+([\d\/]+)/i);
+  if (m) {
+    const dists = m[1].split('/').map(d => parseInt(d)).filter(d => d);
+    return { id: uid(), name: 'Бег', sets: dists.map(d => ({ id: uid(), weight: null, reps: null, distance: d, notes: null })) };
+  }
+  m = line.match(/^(.+?)\s+([\d,\.\/]+)\*([\d\/]+)(?:\s+(.+))?$/);
+  if (m) {
+    const name = m[1].trim(); const weights = m[2].split('/').map(w => parseFloat(w.replace(',', '.'))).filter(w => !isNaN(w)); const reps = m[3].split('/').map(r => parseInt(r)).filter(r => !isNaN(r)); const sets = [];
+    if (weights.length === reps.length) { for (let k = 0; k < weights.length; k++) sets.push({ id: uid(), weight: weights[k], reps: reps[k], distance: null, notes: null }); } 
+    else if (reps.length === 1) { for (const w of weights) sets.push({ id: uid(), weight: w, reps: reps[0], distance: null, notes: null }); } 
+    else { return null; }
+    return { id: uid(), name, sets };
+  }
+  m = line.match(/^(.+?)\s+(\d+)\/(\d+)(?:\s+(.+))?$/);
+  if (m) {
+    return { id: uid(), name: m[1].trim(), sets: [ { id: uid(), weight: null, reps: parseInt(m[2]), distance: null, notes: null }, { id: uid(), weight: null, reps: parseInt(m[3]), distance: null, notes: null } ] };
+  }
+  m = line.match(/^(.+?)\s+\/\*\d*$/);
+  if (m) return { id: uid(), name: m[1].trim(), sets: [] };
+  if (/^[А-Яа-яЁёA-Za-z0-9\s\-]+$/.test(line) && line.length < 60) return { id: uid(), name: line.trim(), sets: [] };
+  return null;
+}
+
+// ============ INIT ============
+initGestures();
+load();
+render();
