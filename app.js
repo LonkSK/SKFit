@@ -54,7 +54,7 @@ const state = {
   view: 'home',
   currentTrainingId: null,
   currentExerciseId: null,
-  timer: { remaining: 0, total: 0, running: false, intervalId: null },
+  timer: { deadline: null, total: 0, intervalId: null },
   progressExercise: null,
   modal: null,
   calendarDate: new Date(),
@@ -839,36 +839,89 @@ function handleSet(ev, editId) {
 function editSet(id) { const e = getCurrentExercise(); const s = e.sets.find(x => x.id === id); if (s) openAddSet(s); }
 function deleteSet(id) { const e = getCurrentExercise(); e.sets = e.sets.filter(s => s.id !== id); persist(); render(); }
 
+const TIMER_KEY = 'skfit_timer_v1';
+
+function saveTimerState() {
+  try {
+    if (state.timer.deadline) {
+      localStorage.setItem(TIMER_KEY, JSON.stringify({ deadline: state.timer.deadline, total: state.timer.total }));
+    } else {
+      localStorage.removeItem(TIMER_KEY);
+    }
+  } catch (e) {}
+}
+
+function getTimerRemaining() {
+  if (!state.timer.deadline) return 0;
+  return Math.max(0, Math.ceil((state.timer.deadline - Date.now()) / 1000));
+}
+
+function playBeep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator(); osc.connect(ctx.destination); osc.frequency.value = 880; osc.start(); osc.stop(ctx.currentTime + 0.3);
+  } catch (_) {}
+}
+
 function startTimer(seconds) {
   if (state.timer.intervalId) clearInterval(state.timer.intervalId);
-  state.timer = { total: seconds, remaining: seconds, running: true,
-    intervalId: setInterval(() => {
-      state.timer.remaining--;
-      if (state.timer.remaining <= 0) {
-        clearInterval(state.timer.intervalId); state.timer.running = false; state.timer.intervalId = null;
-        try {
-          const ctx = new (window.AudioContext || window.webkitAudioContext)();
-          const osc = ctx.createOscillator(); osc.connect(ctx.destination); osc.frequency.value = 880; osc.start(); osc.stop(ctx.currentTime + 0.3);
-        } catch (_) {}
-      }
-      renderTimer();
-    }, 1000)
-  };
+  state.timer = { deadline: Date.now() + seconds * 1000, total: seconds, intervalId: null };
+  saveTimerState();
+  startTimerTicker();
   renderTimer();
 }
-function stopTimer() { if (state.timer.intervalId) clearInterval(state.timer.intervalId); state.timer = { remaining: 0, total: 0, running: false, intervalId: null }; renderTimer(); }
+
+function startTimerTicker() {
+  if (state.timer.intervalId) clearInterval(state.timer.intervalId);
+  state.timer.intervalId = setInterval(() => {
+    if (getTimerRemaining() <= 0) {
+      clearInterval(state.timer.intervalId);
+      state.timer.intervalId = null;
+      playBeep();
+      renderTimer();
+    } else {
+      renderTimer();
+    }
+  }, 1000);
+}
+
+function stopTimer() {
+  if (state.timer.intervalId) clearInterval(state.timer.intervalId);
+  state.timer = { deadline: null, total: 0, intervalId: null };
+  saveTimerState();
+  renderTimer();
+}
+
+function restoreTimer() {
+  try {
+    const raw = localStorage.getItem(TIMER_KEY);
+    if (!raw) return;
+    const t = JSON.parse(raw);
+    if (t.deadline && t.deadline > Date.now()) {
+      state.timer = { deadline: t.deadline, total: t.total, intervalId: null };
+      startTimerTicker();
+      renderTimer();
+    } else {
+      localStorage.removeItem(TIMER_KEY);
+    }
+  } catch (e) {}
+}
+
 function renderTimer() {
   let el = $('#timer-overlay'); if (!el) { el = document.createElement('div'); el.id = 'timer-overlay'; document.body.appendChild(el); }
-  if (!state.timer.running && state.timer.remaining <= 0 && state.timer.total === 0) { el.innerHTML = ''; el.classList.remove('open'); return; }
+  if (!state.timer.deadline) { el.innerHTML = ''; el.classList.remove('open'); return; }
+  const remaining = getTimerRemaining();
   let displayText = ''; let ovalClass = 'timer-oval';
-  if (state.timer.remaining > 0) {
-    const m = Math.floor(state.timer.remaining / 60); const s = state.timer.remaining % 60;
+  if (remaining > 0) {
+    const m = Math.floor(remaining / 60); const s = remaining % 60;
     displayText = `${m}:${String(s).padStart(2,'0')}`;
   } else { displayText = 'Работаем'; ovalClass += ' done'; }
   el.innerHTML = `<div class="${ovalClass}">${displayText}</div><button class="timer-btn-main" onclick="nextSetFromTimer()">Следующий подход</button><button class="timer-btn-secondary" onclick="stopTimer()">Пропустить отдых</button>`;
   el.classList.add('open');
 }
+
 function nextSetFromTimer() { stopTimer(); openAddSet(); }
+
 
 function openSettings() {
   openModal(`
@@ -972,4 +1025,8 @@ function parseExerciseLine(line) {
 // ============ INIT ============
 initGestures();
 load();
+restoreTimer();
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && state.timer.deadline) renderTimer();
+});
 render();
