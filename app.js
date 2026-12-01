@@ -31,10 +31,6 @@ const TRAINING_TEMPLATES = {
   }
 };
 
-const WORKOUT_ICONS = {
-  "Грудь": "🍒", "Бицепс": "💪", "Спина": "🐢", "Трицепс": "🔱", "Плечи": "🦍", "Ноги": "🦵", "Бег": "🏃"
-};
-
 const state = {
   trainings: [],
   view: 'home',
@@ -69,20 +65,6 @@ function escapeHtml(s) {
 
 function normalizeTitle(title) {
   return title.replace(/\s+/g, ' ').trim();
-}
-
-function getWorkoutEmoji(title) {
-  let parts = [];
-  const lower = title.toLowerCase();
-  if (lower.includes('грудь')) parts.push(WORKOUT_ICONS['Грудь']);
-  if (lower.includes('бицепс')) parts.push(WORKOUT_ICONS['Бицепс']);
-  if (lower.includes('спина')) parts.push(WORKOUT_ICONS['Спина']);
-  if (lower.includes('трицепс')) parts.push(WORKOUT_ICONS['Трицепс']);
-  if (lower.includes('плечи')) parts.push(WORKOUT_ICONS['Плечи']);
-  if (lower.includes('ноги') || lower.includes('присед')) parts.push(WORKOUT_ICONS['Ноги']);
-  if (lower.includes('бег')) parts.push(WORKOUT_ICONS['Бег']);
-  if (parts.length === 0) return "🏋️";
-  return parts.join('-');
 }
 
 // ============ STORAGE ============
@@ -182,9 +164,13 @@ function getHeatmap() {
   const year = d.getFullYear();
   const month = d.getMonth();
   const monthNames = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
-  
+
+  const now = new Date();
+  const isCurrentMonth = now.getFullYear() === year && now.getMonth() === month;
+  const todayDay = now.getDate();
+
   const daysInMonth = new Date(year, month + 1, 0).getDate();
-  
+
   const activeDates = {}; // day -> trainingId
   state.trainings.forEach(t => {
     const [y, m, dd] = t.date.split('-');
@@ -202,22 +188,30 @@ function getHeatmap() {
 
   for (let day = 1; day <= daysInMonth; day++) {
     const isActive = activeDates[day];
-    if (isActive) {
-      html += `<div class="heatmap-cell active" onclick="openWorkoutPreview('${isActive}')">${day}</div>`;
-    } else {
-      html += `<div class="heatmap-cell">${day}</div>`;
-    }
+    const isToday = isCurrentMonth && day === todayDay;
+    let cls = 'heatmap-cell';
+    if (isActive) cls += ' active';
+    if (isToday) cls += ' today';
+    const onClick = isActive ? ` onclick="openWorkoutPreview('${isActive}')"` : '';
+    html += `<div class="${cls}"${onClick}>${day}</div>`;
   }
   html += '</div>';
 
   return `
     <div class="heatmap-card" id="calendar-card">
       <div class="calendar-header">
-        <div class="stat-label">${monthNames[month]} ${year}</div>
+        <button class="calendar-today-btn" style="visibility:${isCurrentMonth ? 'hidden' : 'visible'}" onclick="goToTodayMonth()">Сегодня</button>
+        <div class="calendar-month">${monthNames[month]}</div>
+        <div class="calendar-year">${year}</div>
       </div>
       ${html}
     </div>
   `;
+}
+
+function goToTodayMonth() {
+  state.calendarDate = new Date();
+  render();
 }
 
 function renderTrainingList(sorted) {
@@ -235,13 +229,12 @@ function renderTrainingList(sorted) {
   for (const [month, trainings] of Object.entries(grouped)) {
     listHtml += `<div class="month-header">${month}</div>`;
     listHtml += trainings.map(t => {
-      const icon = getWorkoutEmoji(t.title);
       return `
         <div class="swipe-container">
           <button class="delete-action" onclick="event.stopPropagation(); deleteTraining('${t.id}')">Удалить</button>
           <div class="swipe-content list-item" onclick="handleListItemClick(event, 'openTraining', '${t.id}')">
             <div class="list-item-main">
-              <div class="list-item-title"><span>${icon}</span> ${escapeHtml(t.title)}</div>
+              <div class="list-item-title">${escapeHtml(t.title)}</div>
               <div class="list-item-sub">${formatShortDate(t.date)}${t.bodyWeight ? ` · ${t.bodyWeight} кг` : ''} · ${t.exercises.length} упр.</div>
             </div>
             <div class="chevron">›</div>
@@ -274,24 +267,29 @@ function viewHome() {
   const recentHtml = renderTrainingList(sorted.slice(0, 3));
 
   const prHtml = pr 
-    ? `<div class="stat-value" style="font-size:18px;">${escapeHtml(pr.name)}: ${pr.weight} кг</div>
-       <div class="stat-label" style="color:var(--fg-2); text-transform:none; margin-top:2px;">${formatShortDate(pr.date)}</div>`
-    : `<div class="stat-value" style="font-size:18px;">—</div><div class="stat-label">Нет данных</div>`;
+    ? `<div class="pr-name">${escapeHtml(pr.name)}</div>
+       <div class="stat-value">${pr.weight} кг</div>
+       <div class="pr-date">${formatShortDate(pr.date)}</div>`
+    : `<div class="stat-value">—</div><div class="stat-label">Нет данных</div>`;
 
   return `
     <header class="header">
       <div style="width:40px"></div>
       <h1>SKFit</h1>
       <div class="header-actions">
-        <button class="icon-btn" onclick="showProgress()" aria-label="Прогресс">📈</button>
-        <button class="icon-btn" onclick="openSettings()" aria-label="Настройки">⚙️</button>
+        <button class="icon-btn" onclick="showProgress()" aria-label="Прогресс">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V13M10 20V6M16 20V10M2 20h20"/></svg>
+        </button>
+        <button class="icon-btn" onclick="openSettings()" aria-label="Настройки">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7h5M14 7h7M3 17h9M18 17h3"/><circle cx="10" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>
+        </button>
       </div>
     </header>
     <main class="content">
       
       <!-- ДАШБОРД -->
       <div class="stats-grid">
-        <div class="stat-card" onclick="openAllTrainings()">
+        <div class="stat-card stat-card-count" onclick="openAllTrainings()">
           <div class="stat-value">${state.trainings.length}</div>
           <div class="stat-label">Тренировок</div>
         </div>
@@ -377,8 +375,6 @@ function viewTraining() {
     </main>
   `;
 }
-
-// ... (viewExercise, viewProgress, renderChart, progressPoints, NAV остались без изменений) ...
 
 function viewExercise() {
   const t = getCurrentTraining();
@@ -604,13 +600,12 @@ function openWorkoutPreview(id) {
   const t = state.trainings.find(x => x.id === id);
   if (!t) return;
   
-  const icon = getWorkoutEmoji(t.title);
   const exercisesList = t.exercises.map(e => `<li>${escapeHtml(e.name)} (${e.sets.length} подх.)</li>`).join('');
 
   // Оборачиваем всё в onclick, чтобы открыть полную тренировку
   const content = `
     <div onclick="closeModal(); openTraining('${t.id}');" style="cursor:pointer;">
-      <h2>${icon} ${escapeHtml(t.title)}</h2>
+      <h2>${escapeHtml(t.title)}</h2>
       <p class="muted">${formatDate(t.date)} ${t.bodyWeight ? `· Вес: ${t.bodyWeight} кг` : ''}</p>
       <div class="info-card" style="margin-top:16px;">
         <div class="info-row" style="display:block;">
@@ -833,13 +828,13 @@ function nextSetFromTimer() { stopTimer(); openAddSet(); }
 function openSettings() {
   openModal(`
     <h2>Настройки</h2>
-    <button class="secondary" onclick="openImportFromText()">📝 Импорт из текста (дневник)</button>
-    <button class="secondary" onclick="exportData()">📤 Экспорт в JSON</button>
-    <button class="secondary" onclick="document.getElementById('imp-file').click()">📥 Импорт из JSON</button>
+    <button class="secondary" onclick="openImportFromText()">Импорт из текста (дневник)</button>
+    <button class="secondary" onclick="exportData()">Экспорт в JSON</button>
+    <button class="secondary" onclick="document.getElementById('imp-file').click()">Импорт из JSON</button>
     <input id="imp-file" type="file" accept=".json,application/json" style="display:none" onchange="importData(this)">
     <hr style="border:none;border-top:1px solid var(--border);margin:16px 0">
     <p class="muted">Всего тренировок: ${state.trainings.length}</p>
-    <button class="secondary danger" onclick="clearAll()">🗑 Удалить все данные</button>
+    <button class="secondary danger" onclick="clearAll()">Удалить все данные</button>
     <div class="modal-actions"><button onclick="closeModal()">Закрыть</button></div>
   `);
 }
