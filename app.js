@@ -1,63 +1,30 @@
 // ============ STATE & TEMPLATES ============
 const STORAGE_KEY = 'skfit_v1';
 
-// Новая структура шаблонов с разбивкой по мышечным группам
 const TRAINING_TEMPLATES = {
   "Грудь-бицепс": {
-    "Грудь": [
-      "Жим штанги 45’", "Жим лежа", "Жим штанги =", "Сведение рук в тренажере", 
-      "Жим сидя (тренажер)", "Жим гантелей в +3", "Пуловер"
-    ],
-    "Бицепс": [
-      "Z-штанга на бицепс сидя", "Бицепс сидя прямая рука вис", 
-      "Молоточки 2 руки", "Кручение предплечья", "Бицепс стоя прямой", "Молоточки сидя"
-    ]
+    "Грудь": ["Жим штанги 45’", "Жим лежа", "Жим штанги =", "Сведение рук в тренажере", "Жим сидя (тренажер)", "Жим гантелей в +3", "Пуловер"],
+    "Бицепс": ["Z-штанга на бицепс сидя", "Бицепс сидя прямая рука вис", "Молоточки 2 руки", "Кручение предплечья", "Бицепс стоя прямой", "Молоточки сидя"]
   },
   "Спина - трицепс": {
-    "Спина": [
-      "Подтягивания", "Подтягивания сидя (уз)", "Тяга к груди сидя", 
-      "Тяга к груди тренажер поручно (8р)", "Тяга к груди доска поручно", 
-      "Станова", "Гиперэкстензия"
-    ],
-    "Трицепс": [
-      "Французский", "Трицепс горизонтально доске", 
-      "Трицепс сидя гантеля", "Тяга вниз трицепс"
-    ]
+    "Спина": ["Подтягивания", "Подтягивания сидя (уз)", "Тяга к груди сидя", "Тяга к груди тренажер поручно (8р)", "Тяга к груди доска поручно", "Станова", "Гиперэкстензия"],
+    "Трицепс": ["Французский", "Трицепс горизонтально доске", "Трицепс сидя гантеля", "Тяга вниз трицепс"]
   },
   "Грудь - плечи": {
-    "Грудь": [
-      "Жим лежа", "Жим гантелей +3", "Пуловер", "Сведение рук в тренажере"
-    ],
-    "Плечи": [
-      "Жим штанги стоя", "Гантели стоя прямо", "Тренажер бабочка", 
-      "Тренажер плечи жим", "Бабочка стоя", "Z штанга тяга плечи"
-    ]
+    "Грудь": ["Жим лежа", "Жим гантелей +3", "Пуловер", "Сведение рук в тренажере"],
+    "Плечи": ["Жим штанги стоя", "Гантели стоя прямо", "Тренажер бабочка", "Тренажер плечи жим", "Бабочка стоя", "Z штанга тяга плечи"]
   },
   "Ноги - бицепс": {
-    "Ноги": [
-      "Присед", "Квадрицепс зад трнжр", "Квадрицес трнжр", "Икры"
-    ],
-    "Бицепс": [
-      "Бицепс стоя прямой", "Молоточки сидя", "Бицепс сидя тренажер"
-    ]
+    "Ноги": ["Присед", "Квадрицепс зад трнжр", "Квадрицес трнжр", "Икры"],
+    "Бицепс": ["Бицепс стоя прямой", "Молоточки сидя", "Бицепс сидя тренажер"]
   },
   "Спина - плечи": {
-    "Спина": [
-      "Подтягивания", "Тяга к груди сидя", "Тяга к груди поручно", 
-      "Тяга стоя (спина/шраги)", "Гиперэкстензия"
-    ],
-    "Плечи": [
-      "Жим штанги стоя", "Гантели стоя прямо", "Тренажер бабочка", 
-      "Тренажер плечи жим", "Бабочка стоя"
-    ]
+    "Спина": ["Подтягивания", "Тяга к груди сидя", "Тяга к груди поручно", "Тяга стоя (спина/шраги)", "Гиперэкстензия"],
+    "Плечи": ["Жим штанги стоя", "Гантели стоя прямо", "Тренажер бабочка", "Тренажер плечи жим", "Бабочка стоя"]
   },
   "Ноги - трицепс": {
-    "Ноги": [
-      "Присед", "Квадрицепс зад трнжр", "Квадрицес трнжр", "Икры"
-    ],
-    "Трицепс": [
-      "Французский", "Трицепс сидя гантеля", "Тяга вниз трицепс"
-    ]
+    "Ноги": ["Присед", "Квадрицепс зад трнжр", "Квадрицес трнжр", "Икры"],
+    "Трицепс": ["Французский", "Трицепс сидя гантеля", "Тяга вниз трицепс"]
   },
   "Бег": {
     "Кардио": ["Бег"]
@@ -281,7 +248,7 @@ function viewProgress() {
       <select class="select" onchange="state.progressExercise = this.value; render();">
         ${names.map(n => `<option ${n === selected ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('')}
       </select>
-      ${points.length < 2 ? '<p class="muted">Недостаточно данных для графика (нужно ≥2 тренировки с этим упражнением)</p>' : renderChart(points)}
+      ${points.length < 2 ? '<p class="muted">Недостаточно данных для графика</p>' : renderChart(points)}
       <h2 class="section-title">История (макс. вес)</h2>
       ${sortedHistory.map(p => `
         <div class="list-item">
@@ -441,12 +408,10 @@ function handleAddTraining(ev) {
   state.trainings.push(newTraining);
   persist(); closeModal();
 
-  // АВТОМАТИЧЕСКИЙ ПЕРЕХОД К ТРЕНИРОВКЕ И ОКНУ ДОБАВЛЕНИЯ УПРАЖНЕНИЯ
   state.currentTrainingId = newTraining.id;
   state.view = 'training';
   render();
   
-  // Задержка, чтобы окно создания плавно закрылось, и открылось новое
   setTimeout(() => openAddExercise(), 300);
 }
 
@@ -530,7 +495,6 @@ function quickAddExercise(name) {
   getCurrentTraining().exercises.push(newExercise);
   persist(); closeModal(); 
   
-  // АВТОМАТИЧЕСКИЙ ПЕРЕХОД К ОКНУ ПОДХОДОВ
   state.currentExerciseId = newExercise.id;
   state.view = 'exercise';
   render();
@@ -544,7 +508,7 @@ function handleAddExercise(ev) {
   const name = fd.get('name').trim();
   if (!name) return;
   
-  quickAddExercise(name); // Используем ту же функцию для сквозного перехода
+  quickAddExercise(name);
 }
 
 function deleteExercise(id) {
@@ -593,7 +557,8 @@ function handleSet(ev, editId) {
     Object.assign(e.sets.find(s => s.id === editId), data);
   } else {
     e.sets.push({ id: uid(), ...data });
-    startTimer(90);
+    // Запускаем таймер на 180 секунд (3 минуты)!
+    startTimer(180); 
   }
   persist(); closeModal(); render();
 }
@@ -633,27 +598,48 @@ function startTimer(seconds) {
   };
   renderTimer();
 }
+
 function stopTimer() {
   if (state.timer.intervalId) clearInterval(state.timer.intervalId);
   state.timer = { remaining: 0, total: 0, running: false, intervalId: null };
   renderTimer();
 }
+
 function renderTimer() {
-  let el = $('#timer-bar');
-  if (!el) { el = document.createElement('div'); el.id = 'timer-bar'; document.body.appendChild(el); }
-  if (!state.timer.running && state.timer.remaining <= 0) {
+  let el = $('#timer-overlay');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'timer-overlay';
+    document.body.appendChild(el);
+  }
+  
+  if (!state.timer.running && state.timer.remaining <= 0 && state.timer.total === 0) {
     el.innerHTML = ''; el.classList.remove('open'); return;
   }
-  const m = Math.floor(state.timer.remaining / 60);
-  const s = state.timer.remaining % 60;
+  
+  let displayText = '';
+  let ovalClass = 'timer-oval';
+  
+  if (state.timer.remaining > 0) {
+    const m = Math.floor(state.timer.remaining / 60);
+    const s = state.timer.remaining % 60;
+    displayText = `${m}:${String(s).padStart(2,'0')}`;
+  } else {
+    displayText = 'Работаем';
+    ovalClass += ' done';
+  }
+  
   el.innerHTML = `
-    <span>⏱ ${m}:${String(s).padStart(2,'0')}</span>
-    <div style="display:flex;gap:8px">
-      <button onclick="startTimer(90)">+90с</button>
-      <button onclick="stopTimer()">✕</button>
-    </div>
+    <div class="${ovalClass}">${displayText}</div>
+    <button class="timer-btn-main" onclick="nextSetFromTimer()">Следующий подход</button>
+    <button class="timer-btn-secondary" onclick="stopTimer()">Пропустить отдых</button>
   `;
   el.classList.add('open');
+}
+
+function nextSetFromTimer() {
+  stopTimer();
+  openAddSet(); 
 }
 
 // ============ SETTINGS & IMPORT ============
