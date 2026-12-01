@@ -1,35 +1,64 @@
 // ============ STATE & TEMPLATES ============
 const STORAGE_KEY = 'skfit_v1';
 
-const TRAINING_TEMPLATES = {
-  "Грудь-бицепс": {
-    "Грудь": ["Жим штанги 45’", "Жим лежа", "Жим штанги =", "Сведение рук в тренажере", "Жим сидя (тренажер)", "Жим гантелей в +3", "Пуловер"],
-    "Бицепс": ["Z-штанга на бицепс сидя", "Бицепс сидя прямая рука вис", "Молоточки 2 руки", "Кручение предплечья", "Бицепс стоя прямой", "Молоточки сидя"]
-  },
-  "Спина - трицепс": {
-    "Спина": ["Подтягивания", "Подтягивания сидя (уз)", "Тяга к груди сидя", "Тяга к груди тренажер поручно (8р)", "Тяга к груди доска поручно", "Станова", "Гиперэкстензия"],
-    "Трицепс": ["Французский", "Трицепс горизонтально доске", "Трицепс сидя гантеля", "Тяга вниз трицепс"]
-  },
-  "Грудь - плечи": {
-    "Грудь": ["Жим лежа", "Жим гантелей +3", "Пуловер", "Сведение рук в тренажере"],
-    "Плечи": ["Жим штанги стоя", "Гантели стоя прямо", "Тренажер бабочка", "Тренажер плечи жим", "Бабочка стоя", "Z штанга тяга плечи"]
-  },
-  "Ноги - бицепс": {
-    "Ноги": ["Присед", "Квадрицепс зад трнжр", "Квадрицес трнжр", "Икры"],
-    "Бицепс": ["Бицепс стоя прямой", "Молоточки сидя", "Бицепс сидя тренажер"]
-  },
-  "Спина - плечи": {
-    "Спина": ["Подтягивания", "Тяга к груди сидя", "Тяга к груди поручно", "Тяга стоя (спина/шраги)", "Гиперэкстензия"],
-    "Плечи": ["Жим штанги стоя", "Гантели стоя прямо", "Тренажер бабочка", "Тренажер плечи жим", "Бабочка стоя"]
-  },
-  "Ноги - трицепс": {
-    "Ноги": ["Присед", "Квадрицепс зад трнжр", "Квадрицес трнжр", "Икры"],
-    "Трицепс": ["Французский", "Трицепс сидя гантеля", "Тяга вниз трицепс"]
-  },
-  "Бег": {
-    "Кардио": ["Бег"]
-  }
+const exercisesByGroup = {
+  "Грудь": [
+    "Жим от груди сидя в тренажере",
+    "Жим штанги 0°",
+    "Жим штанги 45°",
+    "Пуловер",
+    "Развод гантелей лёжа на доске",
+    "Сведение рук перед собой сидя в тренажере"
+  ],
+  "Бицепс": [
+    "Бицепс сидя в тренажере",
+    "Гантели на бицепс сидя на скамье из виса",
+    "Молоточки сидя",
+    "Молоточки стоя",
+    "Z-штанга на бицепс сидя",
+    "Z-штанга на бицепс стоя"
+  ],
+  "Спина": [
+    "Гиперэкстензия",
+    "Подтягивания",
+    "Становая",
+    "Тяга к груди сидя",
+    "Тяга штанги к поясу стоя",
+    "Шраги"
+  ],
+  "Трицепс": [
+    "Жим гантели сидя на скамье трицепс вверх",
+    "Трицепс стоя на четвереньках на доске гантеля",
+    "Тяга вниз на тренажере трицепс",
+    "Французский жим"
+  ],
+  "Плечи": [
+    "Бабочка стоя",
+    "Жим гантелей сидя",
+    "Жим штанги стоя",
+    "Подъем гантели перед собой на прямой руке",
+    "Подъем Z-штанги перед собой тяга плечи"
+  ],
+  "Ноги": [
+    "Выпады с гантелями",
+    "Задний квадрицепс в тренажере",
+    "Икры",
+    "Передний квадрицепс в тренажере",
+    "Присед"
+  ],
+  "Пресс": [
+    "Планка",
+    "Пресс"
+  ]
 };
+
+// Упражнения, предлагаемые в каждой тренировке независимо от типа
+const universalExercises = {
+  "Кардио": ["Бег", "Пресс", "Скакалка"]
+};
+
+// Типы тренировок, доступные при создании
+const TRAINING_TYPES = ["Грудь - Бицепс", "Спина - Трицепс", "Грудь - Плечи", "Ноги - Бицепс", "Спина - Плечи", "Ноги - Трицепс"];
 
 // Единый формат названий: пробелы нормализованы, тире всегда " - ",
 // каждая часть начинается с большой буквы
@@ -43,10 +72,10 @@ function formatTitle(title) {
     .join(' - ');
 }
 
-// Шаблоны, доступные по нормализованному названию
+// Типы тренировок, доступные по нормализованному названию
 const TEMPLATES_BY_TITLE = {};
-for (const key of Object.keys(TRAINING_TEMPLATES)) {
-  TEMPLATES_BY_TITLE[formatTitle(key)] = TRAINING_TEMPLATES[key];
+for (const t of TRAINING_TYPES) {
+  TEMPLATES_BY_TITLE[formatTitle(t)] = true;
 }
 
 const state = {
@@ -321,7 +350,7 @@ function viewHome() {
         <div class="stat-card">
           ${prHtml}
         </div>
-        
+
         <!-- Динамика веса -->
         <div class="stat-card stat-card-full weight-card">
           <div class="stat-label weight-label">Динамика веса</div>
@@ -644,7 +673,7 @@ function openWorkoutPreview(id) {
   openModal(content);
 }
 
-// ============ MODAL, CRUD, TIMER, SETTINGS, PARSER ============
+// ============ MODAL ============
 function renderModal() {
   let el = $('#modal-root');
   if (!el) { el = document.createElement('div'); el.id = 'modal-root'; document.body.appendChild(el); }
@@ -654,6 +683,8 @@ function renderModal() {
 }
 function openModal(content) { state.modal = content; renderModal(); }
 function closeModal() { state.modal = null; renderModal(); }
+
+// Группировка типов тренировок по первой (главной) группе мышц
 function groupTemplatesByMuscle() {
   const groups = {};
   const order = [];
@@ -674,7 +705,7 @@ function groupTemplatesByMuscle() {
 function openAddTraining() {
   const today = new Date().toISOString().slice(0, 10);
   const templateOptions = groupTemplatesByMuscle();
- 
+  
   openModal(`
     <h2>Новая тренировка</h2>
     <form onsubmit="handleAddTraining(event)">
@@ -744,22 +775,61 @@ function updateTrainingTitle(id, v) {
   if (t && formatted) { t.title = formatted; persist(); render(); }
 }
 
+// Свои упражнения, добавленные вручную в тренировках этого же типа.
+// Известными считаются упражнения из групп словаря плюс универсальные (Кардио)
+function getCustomExercisesForTitle(title) {
+  const t = formatTitle(title);
+  const known = new Set();
+  for (const part of t.split(' - ')) {
+    const list = exercisesByGroup[part.trim()];
+    if (list) for (const n of list) known.add(n);
+  }
+  for (const list of Object.values(universalExercises)) {
+    for (const n of list) known.add(n);
+  }
+  const current = new Set(getCurrentTraining().exercises.map(e => e.name));
+  const custom = new Set();
+  for (const tr of state.trainings) {
+    if (formatTitle(tr.title) !== t) continue;
+    for (const ex of tr.exercises) {
+      if (!known.has(ex.name) && !current.has(ex.name)) custom.add(ex.name);
+    }
+  }
+  return [...custom].sort();
+}
+
 function openAddExercise() {
   const t = getCurrentTraining();
   const currentExNames = t.exercises.map(e => e.name);
-  const template = TEMPLATES_BY_TITLE[formatTitle(t.title)];
   let recommendedOptionsHTML = '';
-  
-  if (template) {
-    for (const [category, exercises] of Object.entries(template)) {
-      const available = exercises.filter(ex => !currentExNames.includes(ex));
-      if (available.length > 0) {
-        recommendedOptionsHTML += `<optgroup label="${escapeHtml(category)}">`;
-        recommendedOptionsHTML += available.map(ex => `<option value="${escapeHtml(ex)}">${escapeHtml(ex)}</option>`).join('');
-        recommendedOptionsHTML += `</optgroup>`;
-      }
+
+  const customExercises = getCustomExercisesForTitle(t.title);
+  if (customExercises.length) {
+    recommendedOptionsHTML += `<optgroup label="Свои">`;
+    recommendedOptionsHTML += customExercises.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+    recommendedOptionsHTML += `</optgroup>`;
+  }
+
+  for (const g of t.title.split(' - ')) {
+    const exercises = exercisesByGroup[g.trim()];
+    if (!exercises) continue;
+    const available = exercises.filter(ex => !currentExNames.includes(ex));
+    if (available.length > 0) {
+      recommendedOptionsHTML += `<optgroup label="${escapeHtml(g.trim())}">`;
+      recommendedOptionsHTML += available.map(ex => `<option value="${escapeHtml(ex)}">${escapeHtml(ex)}</option>`).join('');
+      recommendedOptionsHTML += `</optgroup>`;
     }
   }
+
+  for (const [g, exercises] of Object.entries(universalExercises)) {
+    const available = exercises.filter(ex => !currentExNames.includes(ex));
+    if (available.length > 0) {
+      recommendedOptionsHTML += `<optgroup label="${escapeHtml(g)}">`;
+      recommendedOptionsHTML += available.map(ex => `<option value="${escapeHtml(ex)}">${escapeHtml(ex)}</option>`).join('');
+      recommendedOptionsHTML += `</optgroup>`;
+    }
+  }
+
   const allNames = allExerciseNames().filter(n => !currentExNames.includes(n));
   openModal(`
     <h2>Добавить упражнение</h2>
@@ -839,6 +909,7 @@ function handleSet(ev, editId) {
 function editSet(id) { const e = getCurrentExercise(); const s = e.sets.find(x => x.id === id); if (s) openAddSet(s); }
 function deleteSet(id) { const e = getCurrentExercise(); e.sets = e.sets.filter(s => s.id !== id); persist(); render(); }
 
+// ============ ТАЙМЕР (от дедлайна, переживает блокировку и перезагрузку) ============
 const TIMER_KEY = 'skfit_timer_v1';
 
 function saveTimerState() {
@@ -919,10 +990,9 @@ function renderTimer() {
   el.innerHTML = `<div class="${ovalClass}">${displayText}</div><button class="timer-btn-main" onclick="nextSetFromTimer()">Следующий подход</button><button class="timer-btn-secondary" onclick="stopTimer()">Пропустить отдых</button>`;
   el.classList.add('open');
 }
-
 function nextSetFromTimer() { stopTimer(); openAddSet(); }
 
-
+// ============ SETTINGS, IMPORT/EXPORT ============
 function openSettings() {
   openModal(`
     <h2>Настройки</h2>
