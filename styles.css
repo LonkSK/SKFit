@@ -64,39 +64,29 @@ html, body {
   overflow: hidden;
   border-radius: 12px;
   margin-bottom: 8px;
-  background: var(--danger); 
-  -webkit-mask-image: -webkit-radial-gradient(white, black); 
-  mask-image: radial-gradient(white, black);
+  background: var(--bg); /* Черный фон, чтобы артефакты не были красными */
+  /* Убрали mask-image, он вызывает глюки при скролле */
 }
 
 .swipe-content {
   position: relative;
   z-index: 2;
-  /* Анимируем только сдвиг, чтобы не было рывков */
   transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
-  margin-bottom: 0;
   background: var(--bg-2);
   border-radius: 12px; 
-  /* Фикс для левой стороны */
-  box-shadow: 0 0 0 1px var(--bg-2); 
-  -webkit-backface-visibility: hidden;
-  backface-visibility: hidden;
-  transform: translateZ(0); 
+  /* Убрали тяжелые хаки (translateZ, backface), чтобы Safari не тормозил */
 }
 
 .swipe-content.swiped {
-  transform: translateX(-80px) translateZ(0);
-  /* ПРИ СДВИГЕ: правая сторона становится ПРЯМОЙ, чтобы не было дырок */
-  border-radius: 12px 0 0 12px; 
-  /* Дополнительная тень справа, чтобы перекрыть стык */
-  box-shadow: 0 0 0 1px var(--bg-2), 1px 0 0 0 var(--bg-2); 
+  transform: translateX(-80px);
+  border-radius: 12px 0 0 12px; /* Правая сторона становится прямой, чтобы не было дырок */
 }
 
 .delete-action {
   position: absolute;
   right: 0; top: 0; bottom: 0;
   width: 80px;
-  background: var(--danger);
+  background: var(--danger); /* Красный только тут */
   color: #fff;
   border: none;
   font-size: 14px;
@@ -107,7 +97,7 @@ html, body {
   justify-content: center;
   z-index: 1;
   cursor: pointer;
-  border-radius: 0 12px 12px 0; /* Кнопка тоже повторяет форму контейнера */
+  border-radius: 0 12px 12px 0; /* Скругляем правую часть кнопки */
 }
 
 .list-item {
