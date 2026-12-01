@@ -166,7 +166,7 @@ html, body {
 .heatmap-cell.active {
   background: var(--accent);
   color: #fff;
-  font-weight: 1000;
+  font-weight: 800;
   cursor: pointer;
   box-shadow: 0 2px 8px rgba(10,132,255,0.4);
 }
