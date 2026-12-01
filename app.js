@@ -31,6 +31,24 @@ const TRAINING_TEMPLATES = {
   }
 };
 
+// Единый формат названий: пробелы нормализованы, тире всегда " - ",
+// каждая часть начинается с большой буквы
+function formatTitle(title) {
+  return String(title || '')
+    .replace(/\s+/g, ' ').trim()
+    .replace(/\s*[-–—]\s*/g, ' - ')
+    .split(' - ')
+    .map(part => part.trim() ? part.trim().charAt(0).toUpperCase() + part.trim().slice(1) : '')
+    .filter(Boolean)
+    .join(' - ');
+}
+
+// Шаблоны, доступные по нормализованному названию
+const TEMPLATES_BY_TITLE = {};
+for (const key of Object.keys(TRAINING_TEMPLATES)) {
+  TEMPLATES_BY_TITLE[formatTitle(key)] = TRAINING_TEMPLATES[key];
+}
+
 const state = {
   trainings: [],
   view: 'home',
@@ -63,15 +81,19 @@ function escapeHtml(s) {
   return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
-function normalizeTitle(title) {
-  return title.replace(/\s+/g, ' ').trim();
-}
-
 // ============ STORAGE ============
 function load() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) state.trainings = JSON.parse(raw).trainings || [];
+    if (raw) {
+      state.trainings = JSON.parse(raw).trainings || [];
+      let changed = false;
+      state.trainings.forEach(t => {
+        const formatted = formatTitle(t.title);
+        if (formatted !== t.title) { t.title = formatted; changed = true; }
+      });
+      if (changed) persist();
+    }
   } catch (e) { console.error('load error', e); }
 }
 function persist() {
@@ -635,7 +657,7 @@ function closeModal() { state.modal = null; renderModal(); }
 
 function openAddTraining() {
   const today = new Date().toISOString().slice(0, 10);
-  const templateOptions = Object.keys(TRAINING_TEMPLATES).map(t => `<option value="${t}">${t}</option>`).join('');
+  const templateOptions = Object.keys(TEMPLATES_BY_TITLE).map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
   
   openModal(`
     <h2>Новая тренировка</h2>
@@ -675,6 +697,7 @@ function handleAddTraining(ev) {
   const fd = new FormData(ev.target);
   let title = fd.get('title');
   if (title === 'custom') title = fd.get('customTitle').trim();
+  title = formatTitle(title);
   if (!title) return;
 
   const newTraining = {
@@ -699,12 +722,16 @@ function deleteTraining(id) {
 }
 function updateTrainingDate(id, v) { const t = state.trainings.find(t => t.id === id); if (t) { t.date = v; persist(); render(); } }
 function updateTrainingWeight(id, v) { const t = state.trainings.find(t => t.id === id); if (t) { t.bodyWeight = parseFloat(v) || null; persist(); render(); } }
-function updateTrainingTitle(id, v) { const t = state.trainings.find(x => x.id === id); if (t && v.trim()) { t.title = v.trim(); persist(); render(); } }
+function updateTrainingTitle(id, v) {
+  const t = state.trainings.find(x => x.id === id);
+  const formatted = formatTitle(v);
+  if (t && formatted) { t.title = formatted; persist(); render(); }
+}
 
 function openAddExercise() {
   const t = getCurrentTraining();
   const currentExNames = t.exercises.map(e => e.name);
-  const template = TRAINING_TEMPLATES[normalizeTitle(t.title)];
+  const template = TEMPLATES_BY_TITLE[formatTitle(t.title)];
   let recommendedOptionsHTML = '';
   
   if (template) {
@@ -897,7 +924,7 @@ function parseTrainingText(text) {
       if (/^\d{1,2}\.\d{1,2}.*вес\s*[-–]/i.test(L)) break;
       const ex = parseExerciseLine(L); if (ex) exercises.push(ex); i++;
     }
-    trainings.push({ id: uid(), date, bodyWeight, title, exercises });
+    trainings.push({ id: uid(), date, bodyWeight, title: formatTitle(title), exercises });
   }
   return trainings;
 }
