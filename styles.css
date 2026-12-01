@@ -75,6 +75,9 @@ html, body {
   cursor: pointer;
 }
 .stat-card:active { background: var(--bg-3); }
+.stat-card-full {
+  grid-column: span 2;
+}
 .stat-value {
   font-size: 22px;
   font-weight: 700;
@@ -89,10 +92,9 @@ html, body {
 .trend-up { color: #ff453a; font-size: 14px; font-weight: 600; }
 .trend-down { color: #32d74b; font-size: 14px; font-weight: 600; }
 .weight-history {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--fg-2);
   margin-top: 4px;
-  line-height: 1.2;
   word-break: break-word;
 }
 
@@ -115,7 +117,6 @@ html, body {
   color: var(--fg);
   text-transform: none;
 }
-.calendar-arrows { color: var(--fg-2); font-size: 18px; }
 .heatmap-grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -135,6 +136,12 @@ html, body {
   background: var(--accent);
   color: #fff;
   font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(10,132,255,0.4);
+}
+.heatmap-cell.active:active {
+  opacity: 0.7;
+  transform: scale(0.95);
 }
 
 .month-header {
@@ -190,7 +197,7 @@ html, body {
   border-radius: 0 12px 12px 0; 
 }
 
-/* Остальное без изменений */
+/* Остальное */
 .set-index {
   width: 28px; height: 28px; border-radius: 50%;
   background: var(--bg-3);
