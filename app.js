@@ -446,8 +446,12 @@ function viewAuth() {
   return `
     <style>
       #auth-email:focus, #auth-password:focus { border-color:#2f81f7 !important; background:#1e1e20 !important; }
+      html, body { overscroll-behavior: none; }
+      #auth-email, #auth-password, .primary, .secondary { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+      .primary:active, .secondary:active { transform: scale(0.97); filter: brightness(0.8); }
+      .primary, .secondary { transition: transform 0.08s ease, filter 0.08s ease; }
     </style>
-    <div style="min-height:100dvh;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px">
+    <div style="position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px;overflow:hidden">
       <div style="width:100%;max-width:340px">
         <h1 style="text-align:center;margin-bottom:6px">SKFit</h1>
         <p class="muted" style="text-align:center;margin-bottom:28px">Войдите, чтобы синхронизировать тренировки между устройствами</p>
