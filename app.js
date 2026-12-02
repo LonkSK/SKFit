@@ -128,6 +128,38 @@ function escapeHtml(s) {
   document.head.appendChild(s);
 })();
 
+// ============ ПЛАВНОЕ УДАЛЕНИЕ СТРОК ============
+// Строка уезжает влево за красную панель, затем схлопывается по высоте,
+// остальные строки плавно подтягиваются вверх. Работает для всех свайп-списков.
+(function () {
+  const s = document.createElement('style');
+  s.id = 'swipe-remove-anim';
+  s.textContent = `
+    .swipe-container { transition: height .26s cubic-bezier(0.2,0.8,0.2,1), margin-bottom .26s cubic-bezier(0.2,0.8,0.2,1), opacity .24s ease; }
+    .swipe-container.removing { pointer-events: none; }
+    .swipe-container.removing .swipe-content {
+      transform: translateX(-110%) !important;
+      opacity: 0;
+      transition: transform .2s cubic-bezier(0.4,0,1,1), opacity .2s ease;
+    }
+    .swipe-container.removing .delete-action { opacity: 0; transition: opacity .2s ease; }
+  `;
+  document.head.appendChild(s);
+})();
+
+function animateRemove(container, after) {
+  if (!container || !container.classList) { after(); return; }
+  container.style.height = container.offsetHeight + 'px';
+  container.style.overflow = 'hidden';
+  container.classList.add('removing');
+  setTimeout(() => {
+    container.style.height = '0px';
+    container.style.marginBottom = '0px';
+    container.style.opacity = '0';
+  }, 210);
+  setTimeout(after, 470);
+}
+
 // ============ AUTH + STORAGE (Supabase) ============
 const SUPABASE_URL = 'https://lndhlbcqmyglckulqpik.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_D5O2wazuuM4F1OwjOpbKaA_Ne0G62K5';
@@ -444,7 +476,7 @@ function renderTrainingList(sorted) {
     listHtml += trainings.map(t => {
       return `
         <div class="swipe-container">
-          <button class="delete-action" onclick="event.stopPropagation(); deleteTraining('${t.id}')">Удалить</button>
+          <button class="delete-action" onclick="event.stopPropagation(); deleteTraining('${t.id}', this.closest('.swipe-container'))">Удалить</button>
           <div class="swipe-content list-item" onclick="handleListItemClick(event, 'openTraining', '${t.id}')">
             <div class="list-item-main">
               <div class="list-item-title">${escapeHtml(t.title)}</div>
@@ -598,7 +630,7 @@ function viewTraining() {
       <h2 class="section-title">Упражнения</h2>
       ${t.exercises.length === 0 ? '<p class="muted">Нет упражнений. Добавь первое!</p>' : t.exercises.map(e => `
         <div class="swipe-container">
-          <button class="delete-action" onclick="event.stopPropagation(); deleteExercise('${e.id}')">Удалить</button>
+          <button class="delete-action" onclick="event.stopPropagation(); deleteExercise('${e.id}', this.closest('.swipe-container'))">Удалить</button>
           <div class="swipe-content list-item" onclick="handleListItemClick(event, 'openExercise', '${e.id}')">
             <div class="list-item-main">
               <div class="list-item-title">${escapeHtml(e.name)}</div>
@@ -634,7 +666,7 @@ function viewExercise() {
       <h2 class="section-title">Подходы</h2>
       ${e.sets.length === 0 ? '<p class="muted">Нет подходов</p>' : e.sets.map((s, i) => `
         <div class="swipe-container">
-          <button class="delete-action" onclick="event.stopPropagation(); deleteSet('${s.id}')">Удалить</button>
+          <button class="delete-action" onclick="event.stopPropagation(); deleteSet('${s.id}', this.closest('.swipe-container'))">Удалить</button>
           <div class="swipe-content list-item" onclick="handleListItemClick(event, 'editSet', '${s.id}')">
             <div class="set-index">${i + 1}</div>
             <div class="list-item-main">
@@ -943,12 +975,14 @@ function handleAddTraining(ev) {
   setTimeout(() => openAddExercise(), 300);
 }
 
-function deleteTraining(id) {
+function deleteTraining(id, el) {
   if (!confirm('Удалить тренировку?')) return;
-  state.trainings = state.trainings.filter(t => t.id !== id);
-  persist(); 
-  if (state.trainings.length === 0 || state.currentTrainingId === id) goHome();
-  else render();
+  animateRemove(el, () => {
+    state.trainings = state.trainings.filter(t => t.id !== id);
+    persist();
+    if (state.trainings.length === 0 || state.currentTrainingId === id) goHome();
+    else render();
+  });
 }
 function updateTrainingDate(id, v) { const t = state.trainings.find(t => t.id === id); if (t) { t.date = v; persist(); render(); } }
 function updateTrainingWeight(id, v) { const t = state.trainings.find(t => t.id === id); if (t) { t.bodyWeight = parseFloat(v) || null; persist(); render(); } }
@@ -1052,10 +1086,13 @@ function handleAddExercise(ev) {
   ev.preventDefault(); const fd = new FormData(ev.target); const name = fd.get('name').trim(); if (!name) return;
   quickAddExercise(name);
 }
-function deleteExercise(id) {
+function deleteExercise(id, el) {
   if (!confirm('Удалить упражнение?')) return;
-  const t = getCurrentTraining(); t.exercises = t.exercises.filter(e => e.id !== id);
-  persist(); backToTraining();
+  animateRemove(el, () => {
+    const t = getCurrentTraining();
+    if (t) t.exercises = t.exercises.filter(e => e.id !== id);
+    persist(); backToTraining();
+  });
 }
 
 function getLastSetOfCurrentExercise() {
@@ -1119,7 +1156,13 @@ function handleSet(ev, editId) {
   persist(); closeModal(); render();
 }
 function editSet(id) { const e = getCurrentExercise(); const s = e.sets.find(x => x.id === id); if (s) openAddSet(s); }
-function deleteSet(id) { const e = getCurrentExercise(); e.sets = e.sets.filter(s => s.id !== id); persist(); render(); }
+function deleteSet(id, el) {
+  animateRemove(el, () => {
+    const e = getCurrentExercise();
+    if (e) e.sets = e.sets.filter(s => s.id !== id);
+    persist(); render();
+  });
+}
 
 // ============ ТАЙМЕР (от дедлайна, переживает блокировку и перезагрузку) ============
 const TIMER_KEY = 'skfit_timer_v1';
