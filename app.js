@@ -447,7 +447,7 @@ function viewAuth() {
     <style>
       #auth-email:focus, #auth-password:focus { border-color:#2f81f7 !important; background:#1e1e20 !important; }
     </style>
-    <div style="min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px">
+    <div style="min-height:100dvh;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px">
       <div style="width:100%;max-width:340px">
         <h1 style="text-align:center;margin-bottom:6px">SKFit</h1>
         <p class="muted" style="text-align:center;margin-bottom:28px">Войдите, чтобы синхронизировать тренировки между устройствами</p>
@@ -465,7 +465,8 @@ function viewAuth() {
 function render() {
   const app = $('#app');
   if (!authReady) { app.innerHTML = '<p class="muted" style="padding:24px">Загрузка…</p>'; return; }
-  if (!currentUser) { app.innerHTML = viewAuth(); return; }
+  if (!currentUser) { document.body.style.overflow = 'hidden'; app.innerHTML = viewAuth(); return; }
+  document.body.style.overflow = '';
   if (state.view === 'home') app.innerHTML = viewHome();
   else if (state.view === 'all') app.innerHTML = viewAllTrainings();
   else if (state.view === 'training') app.innerHTML = viewTraining();
