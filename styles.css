@@ -1,5 +1,15 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
+/* --- ГЛОБАЛЬНЫЙ ОТКЛИК КНОПОК ---
+   Нажатие утапливает и притемняет кнопку, возврат плавный.
+   Правило действует на все кнопки, включая будущие. */
+button {
+  touch-action: manipulation;
+  transition: transform .08s ease, filter .08s ease, opacity .08s ease !important;
+}
+button:active:not(:disabled) { transform: scale(0.97); filter: brightness(0.8); }
+button:disabled { opacity: .5; transform: none; filter: none; }
+
 :root {
   --bg: #000;
   --bg-2: #1c1c1e;
@@ -74,8 +84,9 @@ html, body {
   flex-direction: column;
   justify-content: space-between;
   cursor: pointer;
+  transition: background .15s ease, transform .08s ease;
 }
-.stat-card:active { background: var(--bg-3); }
+.stat-card:active { background: var(--bg-3); transform: scale(0.98); }
 .stat-card-full {
   grid-column: span 2;
 }
@@ -270,8 +281,8 @@ html, body {
 .modal-actions button { flex: 1; padding: 14px; border-radius: 10px; border: none; font-size: 16px; font-weight: 600; font-family: inherit; background: var(--bg-3); color: var(--fg); cursor: pointer; }
 .modal-actions button.primary { background: var(--accent); color: #fff; margin: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-.chip { background: var(--bg-3); color: var(--accent); border: 1px solid var(--border); padding: 8px 12px; border-radius: 20px; font-size: 14px; font-weight: 500; cursor: pointer; font-family: inherit; transition: background 0.15s; }
-.chip:active { background: var(--accent); color: #fff; }
+.chip { background: var(--bg-3); color: var(--accent); border: 1px solid var(--border); padding: 8px 12px; border-radius: 20px; font-size: 14px; font-weight: 500; cursor: pointer; font-family: inherit; transition: background 0.15s, transform 0.08s; }
+.chip:active { background: var(--accent); color: #fff; transform: scale(0.96); filter: none; }
 
 /* --- ТАЙМЕР --- */
 #timer-overlay { position: fixed; inset: 0; z-index: 200; background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
