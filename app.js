@@ -110,10 +110,11 @@ function escapeHtml(s) {
   return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
-// ============ STORAGE (localStorage + синхронизация Supabase) ============
+// ============ AUTH + STORAGE (Supabase) ============
 const SUPABASE_URL = 'https://lndhlbcqmyglckulqpik.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_D5O2wazuuM4F1OwjOpbKaA_Ne0G62K5';
-const STATE_ID = 'default';
+const MIGRATION_ID = 'default';
+const MIGRATION_MARKER = 'skfit_migrated_v1';
 
 let sb = null;
 try {
@@ -122,7 +123,12 @@ try {
   }
 } catch (e) { console.error('supabase init error', e); }
 
+let currentUser = null;
+let authReady = false;
 let cloudSyncTimer = null;
+
+// Кэш в localStorage — свой на каждый аккаунт
+function cacheKey() { return currentUser ? `skfit_v1_${currentUser.id}` : STORAGE_KEY; }
 
 function normalizeTitles() {
   let changed = false;
@@ -133,22 +139,35 @@ function normalizeTitles() {
   if (changed) persistLocal();
 }
 
-// При старте: мгновенно открываемся на локальном кэше, затем подтягиваем облако
-function load() {
+async function initAuth() {
+  if (!sb) { authReady = true; render(); return; }
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const { data } = await sb.auth.getSession();
+    if (data && data.session && data.session.user) {
+      currentUser = data.session.user;
+      loadLocal();
+      render();
+      syncFromCloud();
+    }
+  } catch (e) { console.error('auth check error', e); }
+  authReady = true;
+  render();
+}
+
+function loadLocal() {
+  try {
+    const raw = localStorage.getItem(cacheKey());
     if (raw) {
       state.trainings = JSON.parse(raw).trainings || [];
       normalizeTitles();
     }
   } catch (e) { console.error('load error', e); }
-  syncFromCloud();
 }
 
 // Локальный кэш: работает мгновенно и офлайн
 function persistLocal() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ trainings: state.trainings, version: 1 }));
+    localStorage.setItem(cacheKey(), JSON.stringify({ trainings: state.trainings, version: 1 }));
   } catch (e) { console.error('save error', e); }
 }
 
@@ -160,10 +179,10 @@ function persist() {
 }
 
 async function syncFromCloud() {
-  if (!sb) return;
+  if (!sb || !currentUser) return;
   try {
-    const { data, error } = await sb.from('app_state')
-      .select('data').eq('id', STATE_ID).maybeSingle();
+    const { data, error } = await sb.from('user_state')
+      .select('data').eq('user_id', currentUser.id).maybeSingle();
     if (error) throw error;
     if (data && data.data && Array.isArray(data.data.trainings)) {
       // облако — источник истины при старте
@@ -174,6 +193,8 @@ async function syncFromCloud() {
     } else if (state.trainings.length) {
       // в облаке пусто — выгружаем локальные данные
       pushToCloud();
+    } else {
+      await migrateFromShared();
     }
   } catch (e) {
     console.error('cloud sync error', e);
@@ -181,18 +202,76 @@ async function syncFromCloud() {
   }
 }
 
-async function pushToCloud() {
-  if (!sb) return;
+// Одноразовая миграция: переносим общие данные из старой таблицы app_state в аккаунт
+async function migrateFromShared() {
+  if (!sb || !currentUser) return;
+  if (localStorage.getItem(MIGRATION_MARKER)) return;
   try {
-    await sb.from('app_state').upsert({
-      id: STATE_ID,
+    const { data, error } = await sb.from('app_state')
+      .select('data').eq('id', MIGRATION_ID).maybeSingle();
+    localStorage.setItem(MIGRATION_MARKER, '1'); // в любом случае больше не спрашиваем
+    if (error) return;
+    if (data && data.data && Array.isArray(data.data.trainings) && data.data.trainings.length) {
+      if (!confirm(`Найдены общие данные (${data.data.trainings.length} тренировок). Перенести их в этот аккаунт?`)) return;
+      state.trainings = data.data.trainings;
+      normalizeTitles();
+      persistLocal();
+      await pushToCloud();
+      render();
+    }
+  } catch (e) { console.error('migration error', e); }
+}
+
+async function pushToCloud() {
+  if (!sb || !currentUser) return;
+  try {
+    await sb.from('user_state').upsert({
+      user_id: currentUser.id,
       data: { trainings: state.trainings, version: 1 },
       updated_at: new Date().toISOString()
     });
   } catch (e) { console.error('cloud push error', e); }
 }
 
-// ============ DATA HELPERS ============
+async function signUp() {
+  if (!sb) return alert('Библиотека Supabase не загрузилась');
+  const email = $('#auth-email').value.trim();
+  const password = $('#auth-password').value;
+  if (!email || !password) return alert('Заполните почту и пароль');
+  if (password.length < 6) return alert('Пароль — минимум 6 символов');
+  const { error } = await sb.auth.signUp({ email, password });
+  if (error) return alert('Ошибка регистрации: ' + error.message);
+  // если подтверждение почты выключено, сессия уже создана — входим сразу
+  await signIn();
+}
+
+async function signIn() {
+  if (!sb) return alert('Библиотека Supabase не загрузилась');
+  const email = $('#auth-email').value.trim();
+  const password = $('#auth-password').value;
+  if (!email || !password) return alert('Заполните почту и пароль');
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) return alert('Ошибка входа: ' + error.message);
+  const { data } = await sb.auth.getSession();
+  currentUser = data.session.user;
+  state.trainings = [];
+  state.view = 'home';
+  loadLocal();
+  render();
+  syncFromCloud();
+}
+
+async function signOut() {
+  if (!sb) return;
+  try { await sb.auth.signOut(); } catch (e) { console.error('signout error', e); }
+  currentUser = null;
+  state.trainings = [];
+  state.view = 'home';
+  closeModal();
+  render();
+}
+
+// ============ DATA HELPERS ============// ============ DATA HELPERS ============
 function getCurrentTraining() { return state.trainings.find(t => t.id === state.currentTrainingId); }
 function getCurrentExercise() {
   const t = getCurrentTraining();
@@ -362,8 +441,27 @@ function renderTrainingList(sorted) {
 }
 
 // ============ RENDER ============
+function viewAuth() {
+  return `
+    <div style="min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:24px">
+      <h1 style="text-align:center;margin-bottom:6px">SKFit</h1>
+      <p class="muted" style="text-align:center;margin-bottom:24px">Войдите, чтобы синхронизировать тренировки между устройствами</p>
+      <label>Почта</label>
+      <input id="auth-email" type="email" inputmode="email" autocapitalize="none" autocomplete="username">
+      <label>Пароль</label>
+      <input id="auth-password" type="password" autocomplete="current-password">
+      <div style="display:flex;gap:10px;margin-top:16px">
+        <button class="primary" style="flex:1" onclick="signIn()">Войти</button>
+        <button class="secondary" style="flex:1" onclick="signUp()">Создать аккаунт</button>
+      </div>
+    </div>
+  `;
+}
+
 function render() {
   const app = $('#app');
+  if (!authReady) { app.innerHTML = '<p class="muted" style="padding:24px">Загрузка…</p>'; return; }
+  if (!currentUser) { app.innerHTML = viewAuth(); return; }
   if (state.view === 'home') app.innerHTML = viewHome();
   else if (state.view === 'all') app.innerHTML = viewAllTrainings();
   else if (state.view === 'training') app.innerHTML = viewTraining();
@@ -1092,6 +1190,8 @@ function openSettings() {
     <input id="imp-file" type="file" accept=".json,application/json" style="display:none" onchange="importData(this)">
     <hr style="border:none;border-top:1px solid var(--border);margin:16px 0">
     <p class="muted">Всего тренировок: ${state.trainings.length}</p>
+    <p class="muted">Аккаунт: ${escapeHtml(currentUser ? currentUser.email : '—')}</p>
+    <button class="secondary" onclick="signOut()">Выйти из аккаунта</button>
     <button class="secondary danger" onclick="clearAll()">Удалить все данные</button>
     <div class="modal-actions"><button onclick="closeModal()">Закрыть</button></div>
   `);
@@ -1184,9 +1284,12 @@ function parseExerciseLine(line) {
 
 // ============ INIT ============
 initGestures();
-load();
+initAuth();
 restoreTimer();
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && state.timer.deadline) renderTimer();
+  if (!document.hidden) {
+    if (state.timer.deadline) renderTimer();
+    if (currentUser) syncFromCloud(); // подтягиваем облако при возврате в приложение
+  }
 });
 render();
