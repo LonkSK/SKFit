@@ -444,16 +444,18 @@ function renderTrainingList(sorted) {
 // ============ RENDER ============
 function viewAuth() {
   return `
-    <div style="min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:24px">
-      <h1 style="text-align:center;margin-bottom:6px">SKFit</h1>
-      <p class="muted" style="text-align:center;margin-bottom:24px">Войдите, чтобы синхронизировать тренировки между устройствами</p>
-      <label>Почта</label>
-      <input id="auth-email" type="email" inputmode="email" autocapitalize="none" autocomplete="username">
-      <label>Пароль</label>
-      <input id="auth-password" type="password" autocomplete="current-password">
-      <div style="display:flex;gap:10px;margin-top:16px">
-        <button class="primary" style="flex:1" onclick="signIn()">Войти</button>
-        <button class="secondary" style="flex:1" onclick="signUp()">Создать аккаунт</button>
+    <div style="min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px">
+      <div style="width:100%;max-width:340px">
+        <h1 style="text-align:center;margin-bottom:6px">SKFit</h1>
+        <p class="muted" style="text-align:center;margin-bottom:24px">Войдите, чтобы синхронизировать тренировки между устройствами</p>
+        <label>Почта</label>
+        <input id="auth-email" type="email" inputmode="email" autocapitalize="none" autocomplete="username">
+        <label>Пароль</label>
+        <input id="auth-password" type="password" autocomplete="current-password">
+        <div style="display:flex;flex-direction:column;gap:10px;margin-top:16px">
+          <button class="primary" onclick="signIn()">Войти</button>
+          <button class="secondary" onclick="signUp()">Создать аккаунт</button>
+        </div>
       </div>
     </div>
   `;
