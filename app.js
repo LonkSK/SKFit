@@ -1,12 +1,26 @@
 // ============ STATE & TEMPLATES ============
 const STORAGE_KEY = 'skfit_v1';
 
-// Инициализация Supabase (твои ключи)
+// Вставь сюда свой Publishable key со скриншота
 const SUPABASE_URL = 'https://lndhlbcqmyglckulqpik.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_D5O2wazuuM4F1OwjOpbKaA_Ne0G62K5';
-const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const SUPABASE_ANON_KEY = 'sb_publishable_D5O2wazuuM4F1OwjOpbKaA_Ne0G62K5'; 
+
+let supabase = null;
 let currentUser = null;
 
+// Инициализация с защитой от ошибок
+try {
+  if (window.supabase) {
+    supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  } else {
+    document.getElementById('app').innerHTML = '<div style="padding:20px;color:#ff453a;text-align:center;">Не удалось загрузить библиотеку Supabase. Проверьте интернет-соединение и обновите страницу.</div>';
+  }
+} catch (e) {
+  console.error("Ошибка инициализации Supabase:", e);
+  document.getElementById('app').innerHTML = '<div style="padding:20px;color:#ff453a;text-align:center;">Ошибка ключа Supabase. Проверьте ключ в app.js.</div>';
+}
+
+// Дальше идет твой старый код (exercisesByGroup, state и т.д.)
 const exercisesByGroup = {
   "Грудь": ["Жим от груди сидя в тренажере", "Жим штанги 0°", "Жим штанги 45°", "Пуловер", "Развод гантелей лёжа на доске", "Сведение рук перед собой сидя в тренажере"],
   "Бицепс": ["Бицепс сидя в тренажере", "Гантели на бицепс сидя на скамье из виса", "Молоточки сидя", "Молоточки стоя", "Z-штанга на бицепс сидя", "Z-штанга на бицепс стоя"],
