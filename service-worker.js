@@ -1,4 +1,4 @@
-const CACHE = 'skfit-v21';
+const CACHE = 'skfit-v22';
 const SUPABASE_HOST = 'lndhlbcqmyglckulqpik.supabase.co';
 
 const FILES = [
