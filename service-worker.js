@@ -33,8 +33,9 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith((async () => {
     try {
-      // 1. пробуем сеть — она всегда в приоритете
-      const fresh = await fetch(req);
+      // 1. пробуем сеть — она всегда в приоритете; cache: 'reload'
+      // обходит 10-минутный HTTP-кэш GitHub Pages, правки подхватываются сразу
+      const fresh = await fetch(req, { cache: sameOrigin ? 'reload' : 'default' });
       if (fresh && fresh.ok) {
         const cache = await caches.open(CACHE);
         cache.put(req, fresh.clone());
