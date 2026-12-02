@@ -143,6 +143,8 @@ function escapeHtml(s) {
       transition: transform .2s cubic-bezier(0.4,0,1,1), opacity .2s ease;
     }
     .swipe-container.removing .delete-action { opacity: 0; transition: opacity .2s ease; }
+    /* во время перетаскивания пальцем плавность отключена — плашка следует за пальцем 1:1 */
+    .swipe-content.dragging { transition: none !important; }
   `;
   document.head.appendChild(s);
 })();
@@ -796,6 +798,8 @@ let isEdgeSwipe = false;
 let isCalendarSwipe = false;
 
 function initGestures() {
+  let dragStarted = false, dragBase = 0;
+  let suppressClickUntil = 0;
   document.addEventListener('touchstart', e => {
     const touch = e.touches[0];
     touchStartX = touch.clientX;
@@ -809,8 +813,30 @@ function initGestures() {
       document.querySelectorAll('.swipe-content.swiped').forEach(el => {
         if (el !== activeSwipeElement) el.classList.remove('swiped');
       });
+      dragBase = activeSwipeElement.classList.contains('swiped') ? -80 : 0;
     }
   }, { passive: true });
+
+  document.addEventListener('touchmove', e => {
+    if (!activeSwipeElement) return;
+    const touch = e.touches[0];
+    const dx = touch.clientX - touchStartX;
+    const dy = touch.clientY - touchStartY;
+    if (!dragStarted) {
+      // берём строку в перетаскивание только при явном горизонтальном жесте
+      if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+        dragStarted = true;
+        activeSwipeElement.classList.add('dragging');
+      }
+    }
+    if (dragStarted) {
+      e.preventDefault();
+      let x = dragBase + dx;
+      if (x > 0) x = x * 0.3;                      // сопротивление при попытке увести вправо
+      if (x < -80) x = -80 + (x + 80) * 0.3;       // сопротивление дальше полного открытия
+      activeSwipeElement.style.transform = `translateX(${x}px)`;
+    }
+  }, { passive: false });
 
   document.addEventListener('touchend', e => {
     const touch = e.changedTouches[0];
@@ -831,13 +857,23 @@ function initGestures() {
       handleSwipeBack();
     }
 
-    if (activeSwipeElement && deltaY < 60) {
+    if (dragStarted && activeSwipeElement) {
+      const el = activeSwipeElement;
+      el.classList.remove('dragging');
+      el.style.transform = '';
+      const totalX = dragBase + deltaX;
+      if (totalX < -40) el.classList.add('swiped');
+      else el.classList.remove('swiped');
+      suppressClickUntil = Date.now() + 400; // тап после перетаскивания не открывает строку
+    } else if (activeSwipeElement && deltaY < 60) {
+      // быстрый флик без перетаскивания — прежнее пороговое поведение
       if (deltaX < -40) activeSwipeElement.classList.add('swiped');
       else if (deltaX > 40) activeSwipeElement.classList.remove('swiped');
     }
 
     isEdgeSwipe = false;
     activeSwipeElement = null;
+    dragStarted = false;
   }, { passive: true });
 }
 
@@ -854,6 +890,7 @@ function handleSwipeBack() {
 }
 
 function handleListItemClick(ev, action, id) {
+  if (Date.now() < suppressClickUntil) return;
   const content = ev.currentTarget;
   if (content.classList.contains('swiped')) {
     content.classList.remove('swiped');
@@ -1089,8 +1126,7 @@ function handleAddExercise(ev) {
 function deleteExercise(id, el) {
   if (!confirm('Удалить упражнение?')) return;
   animateRemove(el, () => {
-    const t = getCurrentTraining();
-    if (t) t.exercises = t.exercises.filter(e => e.id !== id);
+    const t = getCurrentTraining(); if (t) t.exercises = t.exercises.filter(e => e.id !== id);
     persist(); backToTraining();
   });
 }
