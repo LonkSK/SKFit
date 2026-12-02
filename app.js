@@ -110,6 +110,24 @@ function escapeHtml(s) {
   return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
+// ============ ГЛОБАЛЬНЫЙ ОТКЛИК КНОПОК ============
+// Одно правило на все кнопки приложения: нажатие чуть утапливает
+// и притемняет кнопку, возврат плавный. Работает и для будущих кнопок.
+(function () {
+  const s = document.createElement('style');
+  s.id = 'global-button-press';
+  s.textContent = `
+    button {
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      transition: transform .08s ease, filter .08s ease, opacity .08s ease !important;
+    }
+    button:active { transform: scale(0.97); filter: brightness(0.8); }
+    button:disabled { opacity: .5; transform: none; filter: none; }
+  `;
+  document.head.appendChild(s);
+})();
+
 // ============ AUTH + STORAGE (Supabase) ============
 const SUPABASE_URL = 'https://lndhlbcqmyglckulqpik.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_D5O2wazuuM4F1OwjOpbKaA_Ne0G62K5';
@@ -447,11 +465,8 @@ function viewAuth() {
     <style>
       #auth-email:focus, #auth-password:focus { border-color:#2f81f7 !important; background:#1e1e20 !important; }
       html, body { overscroll-behavior: none; }
-      #auth-email, #auth-password, .primary, .secondary { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-      .primary:active, .secondary:active { transform: scale(0.97); filter: brightness(0.8); }
-      .primary, .secondary { transition: transform 0.08s ease, filter 0.08s ease; }
     </style>
-    <div style="position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px;overflow:hidden">
+    <div style="position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px">
       <div style="width:100%;max-width:340px">
         <h1 style="text-align:center;margin-bottom:6px">SKFit</h1>
         <p class="muted" style="text-align:center;margin-bottom:28px">Войдите, чтобы синхронизировать тренировки между устройствами</p>
