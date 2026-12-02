@@ -110,25 +110,86 @@ function escapeHtml(s) {
   return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
-// ============ STORAGE ============
+// ============ STORAGE (localStorage + синхронизация Supabase) ============
+const SUPABASE_URL = 'https://lndhlbcqmyglckulqpik.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_D5O2wazuuM4F1OwjOpbKaA_Ne0G62K5';
+const STATE_ID = 'default';
+
+let sb = null;
+try {
+  if (typeof supabase !== 'undefined') {
+    sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  }
+} catch (e) { console.error('supabase init error', e); }
+
+let cloudSyncTimer = null;
+
+function normalizeTitles() {
+  let changed = false;
+  state.trainings.forEach(t => {
+    const formatted = formatTitle(t.title);
+    if (formatted !== t.title) { t.title = formatted; changed = true; }
+  });
+  if (changed) persistLocal();
+}
+
+// При старте: мгновенно открываемся на локальном кэше, затем подтягиваем облако
 function load() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       state.trainings = JSON.parse(raw).trainings || [];
-      let changed = false;
-      state.trainings.forEach(t => {
-        const formatted = formatTitle(t.title);
-        if (formatted !== t.title) { t.title = formatted; changed = true; }
-      });
-      if (changed) persist();
+      normalizeTitles();
     }
   } catch (e) { console.error('load error', e); }
+  syncFromCloud();
 }
-function persist() {
+
+// Локальный кэш: работает мгновенно и офлайн
+function persistLocal() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ trainings: state.trainings, version: 1 }));
   } catch (e) { console.error('save error', e); }
+}
+
+// persist вызывается из всех мест изменения данных
+function persist() {
+  persistLocal();
+  clearTimeout(cloudSyncTimer);
+  cloudSyncTimer = setTimeout(pushToCloud, 1500); // дебаунс: не спамим базу на каждое нажатие
+}
+
+async function syncFromCloud() {
+  if (!sb) return;
+  try {
+    const { data, error } = await sb.from('app_state')
+      .select('data').eq('id', STATE_ID).maybeSingle();
+    if (error) throw error;
+    if (data && data.data && Array.isArray(data.data.trainings)) {
+      // облако — источник истины при старте
+      state.trainings = data.data.trainings;
+      normalizeTitles();
+      persistLocal();
+      render();
+    } else if (state.trainings.length) {
+      // в облаке пусто — выгружаем локальные данные
+      pushToCloud();
+    }
+  } catch (e) {
+    console.error('cloud sync error', e);
+    // офлайн или ошибка сети — приложение продолжает работать на localStorage
+  }
+}
+
+async function pushToCloud() {
+  if (!sb) return;
+  try {
+    await sb.from('app_state').upsert({
+      id: STATE_ID,
+      data: { trainings: state.trainings, version: 1 },
+      updated_at: new Date().toISOString()
+    });
+  } catch (e) { console.error('cloud push error', e); }
 }
 
 // ============ DATA HELPERS ============
