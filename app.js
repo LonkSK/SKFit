@@ -227,6 +227,7 @@ async function pushToCloud() {
   try {
     await sb.from('user_state').upsert({
       user_id: currentUser.id,
+      email: currentUser.email || null,
       data: { trainings: state.trainings, version: 1 },
       updated_at: new Date().toISOString()
     });
@@ -271,7 +272,7 @@ async function signOut() {
   render();
 }
 
-// ============ DATA HELPERS ============// ============ DATA HELPERS ============
+// ============ DATA HELPERS ============
 function getCurrentTraining() { return state.trainings.find(t => t.id === state.currentTrainingId); }
 function getCurrentExercise() {
   const t = getCurrentTraining();
