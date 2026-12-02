@@ -1,53 +1,55 @@
-const CACHE = 'skfit-v22';
-const SUPABASE_HOST = 'lndhlbcqmyglckulqpik.supabase.co';
+// SKFit service worker: сетевая стратегия "сеть первая" + автообновление.
+// Версии кэша больше не нужны: файлы обновляются из сети при каждом открытии,
+// офлайн используется сохранённая копия.
 
-const FILES = [
-  './',
-  './index.html',
-  './styles.css',
-  './app.js',
-  './manifest.json',
-  './icon-180.png',
-  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'
-];
+const CACHE = 'skfit-runtime';
 
-self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(async c => {
-    // кэшируем поштучно: один отсутствующий файл не ломает остальные
-    await Promise.all(FILES.map(f => c.add(f).catch(() => {})));
-  }));
+self.addEventListener('install', () => {
+  // новый service worker вступает в силу сразу, без ожидания закрытия вкладок
   self.skipWaiting();
 });
 
-self.addEventListener('activate', e => {
-  e.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
-    )
-  );
-  self.clients.claim();
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    // вычищаем старые кэши со старыми версиями (skfit-v22, v23, ...)
+    const names = await caches.keys();
+    await Promise.all(names
+      .filter(n => n.startsWith('skfit') && n !== CACHE)
+      .map(n => caches.delete(n)));
+    // новый SW сразу берёт управление всеми вкладками
+    await self.clients.claim();
+  })());
 });
 
-self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
-  const url = new URL(e.request.url);
-  // запросы к базе данных — всегда напрямую в сеть, без кэша и перехвата
-  if (url.hostname === SUPABASE_HOST) return;
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return; // POST-запросы (вход, синхронизация) не трогаем
 
-  e.respondWith(
-    (async () => {
-      try {
-        const resp = await fetch(e.request);
-        if (resp && (resp.status === 200 || resp.type === 'opaque')) {
-          const clone = resp.clone();
-          caches.open(CACHE).then(c => c.put(e.request, clone));
-        }
-        return resp;
-      } catch (err) {
-        const cached = await caches.match(e.request);
-        if (cached) return cached;
-        throw err;
+  const url = new URL(req.url);
+  const sameOrigin = url.origin === self.location.origin;
+  const isCdn = url.hostname.includes('jsdelivr') || url.hostname.includes('unpkg');
+  // запросы к API Supabase НЕ кэшируем — там живые данные и авторизация
+  if (!sameOrigin && !isCdn) return;
+
+  event.respondWith((async () => {
+    try {
+      // 1. пробуем сеть — она всегда в приоритете
+      const fresh = await fetch(req);
+      if (fresh && fresh.ok) {
+        const cache = await caches.open(CACHE);
+        cache.put(req, fresh.clone());
       }
-    })()
-  );
+      return fresh;
+    } catch (err) {
+      // 2. сеть недоступна — отдаём сохранённую копию
+      const cached = await caches.match(req);
+      if (cached) return cached;
+      // 3. для навигации — хотя бы index.html из кэша
+      if (req.mode === 'navigate') {
+        const index = await caches.match('index.html');
+        if (index) return index;
+      }
+      throw err;
+    }
+  })());
 });
