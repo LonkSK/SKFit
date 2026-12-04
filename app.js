@@ -426,16 +426,9 @@ function getHeatmap() {
     }
   });
 
+  let html = '<div class="heatmap-grid">';
   const firstDay = new Date(year, month, 1).getDay();
   const offset = firstDay === 0 ? 6 : firstDay - 1;
-
-  // Строка дней недели над сеткой
-  const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
-  let html = '<div class="calendar-weekdays">';
-  html += weekdays.map(w => `<div class="calendar-weekday">${w}</div>`).join('');
-  html += '</div>';
-
-  html += '<div class="heatmap-grid">';
   for (let i = 0; i < offset; i++) {
     html += '<div class="heatmap-cell" style="background:transparent"></div>';
   }
@@ -456,6 +449,9 @@ function getHeatmap() {
       <div class="calendar-header">
         <div class="calendar-title">${monthNames[month]} ${year}</div>
         <button class="calendar-today-btn" style="visibility:${isCurrentMonth ? 'hidden' : 'visible'}" onclick="goToTodayMonth()">Сегодня</button>
+      </div>
+      <div class="calendar-weekdays">
+        <div>Пн</div><div>Вт</div><div>Ср</div><div>Чт</div><div>Пт</div><div>Сб</div><div>Вс</div>
       </div>
       ${html}
     </div>
@@ -802,10 +798,10 @@ let touchStartY = 0;
 let activeSwipeElement = null;
 let isEdgeSwipe = false;
 let isCalendarSwipe = false;
+let suppressClickUntil = 0;
 
 function initGestures() {
   let dragStarted = false, dragBase = 0;
-  let suppressClickUntil = 0;
   document.addEventListener('touchstart', e => {
     const touch = e.touches[0];
     touchStartX = touch.clientX;
