@@ -8,6 +8,9 @@
   "lang": "ru",
   "background_color": "#000000",
   "theme_color": "#000000",
+  "id": "/SKFit/",
+  "description": "Дневник тренировок: упражнения, подходы, прогресс и таймер отдыха",
+  "categories": ["sports", "fitness", "health"],
   "icons": [
     {
       "src": "icon-192.png",
