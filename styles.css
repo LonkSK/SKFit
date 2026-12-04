@@ -142,51 +142,41 @@ html, body {
 /* --- КАЛЕНДАРЬ --- */
 .heatmap-card {
   background: var(--bg-2);
-  padding: 12px 16px;
+  padding: 12px;
   border-radius: 12px;
   margin-bottom: 24px;
 }
-/* Месяц и год — слева одной строкой, «Сегодня» — справа */
 .calendar-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 10px;
 }
-.calendar-title {
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.2px;
-}
+.calendar-title { font-size: 18px; font-weight: 700; }
 .calendar-today-btn {
   background: none;
   border: 1.5px solid var(--accent);
   color: var(--accent);
+  font-size: 18px; font-weight: 600; font-family: inherit;
+  padding: 4px 14px;
   border-radius: 999px;
-  font-size: 18px;
-  font-weight: 700;
-  font-family: inherit;
-  line-height: 1.4;
-  padding: 1px 14px;
   cursor: pointer;
-  flex-shrink: 0;
 }
-/* Строка дней недели над сеткой */
 .calendar-weekdays {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   gap: 4px;
-  margin-bottom: 6px;
+  margin-top: 10px;
   font-size: 10px;
   font-weight: 600;
+  text-transform: uppercase;
   color: var(--fg-2);
   text-align: center;
-  text-transform: uppercase;
 }
 .heatmap-grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   gap: 4px;
+  margin-top: 8px;
 }
 .heatmap-cell {
   aspect-ratio: 1;
@@ -242,16 +232,22 @@ html, body {
 .swipe-content {
   position: relative;
   z-index: 2;
-  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.15s ease;
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), filter .15s ease;
   background: var(--bg-2);
   border-radius: 12px;
 }
-/* Нажатие плашки: фон плавно темнеет, как у карточек дашборда.
-   transform не трогаем — он занят свайпом. */
-.swipe-content.list-item:active { background: var(--bg-3); }
 .swipe-content.swiped {
   transform: translateX(-80px);
   border-radius: 12px 0 0 12px;
+}
+/* Анимация нажатия плашки — как у всех кнопок приложения:
+   нажатие утапливает (scale 0.97) и притемняет, возврат плавный.
+   Пока плашка открыта свайпом или перетаскивается пальцем,
+   эффект нажатия отключён, чтобы не конфликтовать со смещением. */
+.swipe-content.list-item:not(.swiped):not(.dragging):active {
+  transform: scale(0.97);
+  filter: brightness(0.8);
+  transition: transform .08s ease, filter .08s ease;
 }
 .delete-action {
   position: absolute;
