@@ -1,12 +1,38 @@
-// SKFit service worker: сетевая стратегия "сеть первая" + автообновление.
-// Версии кэша больше не нужны: файлы обновляются из сети при каждом открытии,
-// офлайн используется сохранённая копия.
+// SKFit service worker: прекэш при установке + стратегия "сеть первая".
+// Все файлы приложения заранее складываются в кэш при установке worker'а,
+// поэтому офлайн всегда есть полный комплект: HTML, стили, скрипт, иконки.
+// Обновления подхватываются сразу: при каждом онлайн-запросе приоритет у сети.
 
 const CACHE = 'skfit-runtime';
 
-self.addEventListener('install', () => {
-  // новый service worker вступает в силу сразу, без ожидания закрытия вкладок
-  self.skipWaiting();
+// Полный комплект файлов приложения + библиотека Supabase с CDN
+// (без неё офлайн не восстановится сессия из localStorage).
+// Каждый файл кэшируется отдельной операцией: если чего-то нет на сервере,
+// установка не падает и не оставляет кэш пустым.
+const PRECACHE = [
+  './',
+  './index.html',
+  './styles.css',
+  './app.js',
+  './manifest.json',
+  './icon-192.png',
+  './icon-512.png',
+  './icon-180.png',
+  './icon-192-maskable.png',
+  './icon-512-maskable.png',
+  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await Promise.all(PRECACHE.map(async (url) => {
+      try { await cache.add(url); }
+      catch (e) { console.warn('precache skip:', url, e); }
+    }));
+    // новый service worker вступает в силу сразу, без ожидания закрытия вкладок
+    self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', (event) => {
