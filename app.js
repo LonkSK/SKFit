@@ -110,24 +110,6 @@ function escapeHtml(s) {
   return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
-// ============ ГЛОБАЛЬНЫЙ ОТКЛИК КНОПОК ============
-// Одно правило на все кнопки приложения: нажатие чуть утапливает
-// и притемняет кнопку, возврат плавный. Работает и для будущих кнопок.
-(function () {
-  const s = document.createElement('style');
-  s.id = 'global-button-press';
-  s.textContent = `
-    button {
-      -webkit-tap-highlight-color: transparent;
-      touch-action: manipulation;
-      transition: transform .08s ease, filter .08s ease, opacity .08s ease !important;
-    }
-    button:active { transform: scale(0.97); filter: brightness(0.8); }
-    button:disabled { opacity: .5; transform: none; filter: none; }
-  `;
-  document.head.appendChild(s);
-})();
-
 // ============ ПЛАВНОЕ УДАЛЕНИЕ СТРОК ============
 // Строка уезжает влево за красную панель, затем схлопывается по высоте,
 // остальные строки плавно подтягиваются вверх. Работает для всех свайп-списков.
@@ -796,10 +778,10 @@ let touchStartY = 0;
 let activeSwipeElement = null;
 let isEdgeSwipe = false;
 let isCalendarSwipe = false;
+let suppressClickUntil = 0; // тап после перетаскивания не открывает строку
 
 function initGestures() {
   let dragStarted = false, dragBase = 0;
-  let suppressClickUntil = 0;
   document.addEventListener('touchstart', e => {
     const touch = e.touches[0];
     touchStartX = touch.clientX;
