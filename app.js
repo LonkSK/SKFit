@@ -426,16 +426,16 @@ function getHeatmap() {
     }
   });
 
-  // Строка дней недели
+  const firstDay = new Date(year, month, 1).getDay();
+  const offset = firstDay === 0 ? 6 : firstDay - 1;
+
+  // Строка дней недели над сеткой
+  const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
   let html = '<div class="calendar-weekdays">';
-  for (const wd of ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']) {
-    html += `<div>${wd}</div>`;
-  }
+  html += weekdays.map(w => `<div class="calendar-weekday">${w}</div>`).join('');
   html += '</div>';
 
   html += '<div class="heatmap-grid">';
-  const firstDay = new Date(year, month, 1).getDay();
-  const offset = firstDay === 0 ? 6 : firstDay - 1;
   for (let i = 0; i < offset; i++) {
     html += '<div class="heatmap-cell" style="background:transparent"></div>';
   }
@@ -454,9 +454,8 @@ function getHeatmap() {
   return `
     <div class="heatmap-card" id="calendar-card">
       <div class="calendar-header">
+        <div class="calendar-title">${monthNames[month]} ${year}</div>
         <button class="calendar-today-btn" style="visibility:${isCurrentMonth ? 'hidden' : 'visible'}" onclick="goToTodayMonth()">Сегодня</button>
-        <div class="calendar-month-year">${monthNames[month]} ${year}</div>
-        <div class="calendar-header-spacer"></div>
       </div>
       ${html}
     </div>
