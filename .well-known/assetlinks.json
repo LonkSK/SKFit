@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.lonksk.skfit",
+        "sha256_cert_fingerprints": ["FE:49:E7:D6:C2:CC:14:0B:A5:9B:80:7C:DE:B7:79:70:D5:33:7B:BB:47:B8:F0:B5:20:BE:16:1B:E8:DE:58:8D"]
+      }
+    }]
