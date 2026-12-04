@@ -110,6 +110,34 @@ function escapeHtml(s) {
   return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
+// ============ ОТКЛИК КНОПОК И СТРОК СПИСКОВ ============
+// Кнопки: нажатие чуть утапливает и притемняет, возврат плавный.
+// Строки списков (тренировки, упражнения, подходы): тот же отклик.
+// Сдвиг свайпа живёт в переменной --swipe-x, нажатие добавляет сжатие
+// через --press — поэтому открытая строка при нажатии не прыгает в центр.
+(function () {
+  const s = document.createElement('style');
+  s.id = 'global-button-press';
+  s.textContent = `
+    button {
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      transition: transform .08s ease, filter .08s ease, opacity .08s ease !important;
+    }
+    button:active { transform: scale(0.97); filter: brightness(0.8); }
+    button:disabled { opacity: .5; transform: none; filter: none; }
+    .swipe-content.list-item {
+      transform: translateX(var(--swipe-x, 0px)) scale(var(--press, 1));
+      filter: brightness(var(--dim, 1));
+      transition: transform .2s cubic-bezier(0.2,0.8,0.2,1), filter .08s ease;
+    }
+    .swipe-content.list-item.swiped { transform: translateX(-80px) scale(var(--press, 1)); }
+    .swipe-content.list-item:not(.dragging):active { --press: 0.98; --dim: 0.8; }
+    .swipe-content.list-item.dragging { transition: none !important; }
+  `;
+  document.head.appendChild(s);
+})();
+
 // ============ ПЛАВНОЕ УДАЛЕНИЕ СТРОК ============
 // Строка уезжает влево за красную панель, затем схлопывается по высоте,
 // остальные строки плавно подтягиваются вверх. Работает для всех свайп-списков.
@@ -778,7 +806,7 @@ let touchStartY = 0;
 let activeSwipeElement = null;
 let isEdgeSwipe = false;
 let isCalendarSwipe = false;
-let suppressClickUntil = 0; // тап после перетаскивания не открывает строку
+let suppressClickUntil = 0;
 
 function initGestures() {
   let dragStarted = false, dragBase = 0;
