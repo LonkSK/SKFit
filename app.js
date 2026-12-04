@@ -113,8 +113,8 @@ function escapeHtml(s) {
 // ============ ОТКЛИК КНОПОК И СТРОК СПИСКОВ ============
 // Кнопки: нажатие чуть утапливает и притемняет, возврат плавный.
 // Строки списков (тренировки, упражнения, подходы): тот же отклик.
-// Сдвиг свайпа живёт в переменной --swipe-x, нажатие добавляет сжатие
-// через --press — поэтому открытая строка при нажатии не прыгает в центр.
+// Нажатие утапливает и притемняет контейнер строки целиком — открытая
+// строка при нажатии не прыгает в центр, красная панель не подсвечивает.
 (function () {
   const s = document.createElement('style');
   s.id = 'global-button-press';
@@ -126,13 +126,19 @@ function escapeHtml(s) {
     }
     button:active { transform: scale(0.97); filter: brightness(0.8); }
     button:disabled { opacity: .5; transform: none; filter: none; }
-    .swipe-content.list-item {
-      transform: translateX(var(--swipe-x, 0px)) scale(var(--press, 1));
-      filter: brightness(var(--dim, 1));
-      transition: transform .2s cubic-bezier(0.2,0.8,0.2,1), filter .08s ease;
+    /* Нажатие сжимает КОНТЕЙНЕР строки целиком, вместе с красной панелью
+       удаления за ней — иначе сжатая плашка обнажает красный по краям. */
+    .swipe-container:not(.dragging):not(.removing):active {
+      transform: scale(0.98);
+      filter: brightness(0.85);
     }
-    .swipe-content.list-item.swiped { transform: translateX(-80px) scale(var(--press, 1)); }
-    .swipe-content.list-item:not(.dragging):active { --press: 0.98; --dim: 0.8; }
+    .swipe-container.dragging,
+    .swipe-container.dragging:active { transform: none; filter: none; }
+    .swipe-content.list-item {
+      transform: translateX(var(--swipe-x, 0px));
+      transition: transform .2s cubic-bezier(0.2,0.8,0.2,1);
+    }
+    .swipe-content.list-item.swiped { transform: translateX(-80px); }
     .swipe-content.list-item.dragging { transition: none !important; }
   `;
   document.head.appendChild(s);
@@ -145,7 +151,7 @@ function escapeHtml(s) {
   const s = document.createElement('style');
   s.id = 'swipe-remove-anim';
   s.textContent = `
-    .swipe-container { transition: height .26s cubic-bezier(0.2,0.8,0.2,1), margin-bottom .26s cubic-bezier(0.2,0.8,0.2,1), opacity .24s ease; }
+    .swipe-container { transition: height .26s cubic-bezier(0.2,0.8,0.2,1), margin-bottom .26s cubic-bezier(0.2,0.8,0.2,1), opacity .24s ease, transform .08s ease, filter .08s ease; }
     .swipe-container.removing { pointer-events: none; }
     .swipe-container.removing .swipe-content {
       transform: translateX(-110%) !important;
@@ -809,7 +815,7 @@ let isCalendarSwipe = false;
 let suppressClickUntil = 0;
 
 function initGestures() {
-  let dragStarted = false, dragBase = 0;
+  let dragStarted = false, dragBase = 0, dragContainer = null;
   document.addEventListener('touchstart', e => {
     const touch = e.touches[0];
     touchStartX = touch.clientX;
@@ -837,6 +843,8 @@ function initGestures() {
       if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
         dragStarted = true;
         activeSwipeElement.classList.add('dragging');
+        dragContainer = activeSwipeElement.closest('.swipe-container');
+        if (dragContainer) dragContainer.classList.add('dragging');
       }
     }
     if (dragStarted) {
@@ -871,6 +879,7 @@ function initGestures() {
       const el = activeSwipeElement;
       el.classList.remove('dragging');
       el.style.transform = '';
+      if (dragContainer) { dragContainer.classList.remove('dragging'); dragContainer = null; }
       const totalX = dragBase + deltaX;
       if (totalX < -40) el.classList.add('swiped');
       else el.classList.remove('swiped');
