@@ -135,12 +135,7 @@ function escapeHtml(s) {
   const s = document.createElement('style');
   s.id = 'swipe-remove-anim';
   s.textContent = `
-    .swipe-container { transition: height .26s cubic-bezier(0.2,0.8,0.2,1), margin-bottom .26s cubic-bezier(0.2,0.8,0.2,1), opacity .24s ease, transform .08s ease, filter .08s ease; }
-    /* отклик нажатия: сжимается и притемняется вся карточка целиком,
-       поэтому красная панель удаления остаётся ровно за плашкой */
-    .swipe-container:active { transform: scale(0.98); filter: brightness(0.8); }
-    /* во время перетаскивания пальцем нажатие выключено */
-    .swipe-container.dragging:active { transform: none; filter: none; }
+    .swipe-container { transition: height .26s cubic-bezier(0.2,0.8,0.2,1), margin-bottom .26s cubic-bezier(0.2,0.8,0.2,1), opacity .24s ease; }
     .swipe-container.removing { pointer-events: none; }
     .swipe-container.removing .swipe-content {
       transform: translateX(-110%) !important;
@@ -231,7 +226,6 @@ function persistLocal() {
 // persist вызывается из всех мест изменения данных
 function persist() {
   persistLocal();
-  markPending();
   clearTimeout(cloudSyncTimer);
   cloudSyncTimer = setTimeout(pushToCloud, 1500); // дебаунс: не спамим базу на каждое нажатие
 }
@@ -243,21 +237,11 @@ async function syncFromCloud() {
       .select('data').eq('user_id', currentUser.id).maybeSingle();
     if (error) throw error;
     if (data && data.data && Array.isArray(data.data.trainings)) {
-      if (hasPending()) {
-        // есть несинхронизированные правки — сливаем версии вместо перезаписи,
-        // иначе офлайн-тренировки затирались бы облачными данными
-        state.trainings = mergeTrainings(data.data.trainings, state.trainings);
-        normalizeTitles();
-        persistLocal();
-        await pushToCloud();
-        render();
-      } else {
-        // облако — источник истины при старте
-        state.trainings = data.data.trainings;
-        normalizeTitles();
-        persistLocal();
-        render();
-      }
+      // облако — источник истины при старте
+      state.trainings = data.data.trainings;
+      normalizeTitles();
+      persistLocal();
+      render();
     } else if (state.trainings.length) {
       // в облаке пусто — выгружаем локальные данные
       pushToCloud();
@@ -290,56 +274,17 @@ async function migrateFromShared() {
   } catch (e) { console.error('migration error', e); }
 }
 
-// ============ ОФЛАЙН-СИНХРОНИЗАЦИЯ ============
-// Пока нет сети, изменения живут только в localStorage. Флаг pending
-// напоминает, что локальные правки ещё не доехали до облака, и не даёт
-// syncFromCloud затереть их облачной версией при следующем запуске.
-function pendingKey() { return cacheKey() + '_pending'; }
-function markPending() {
-  try { localStorage.setItem(pendingKey(), String(Date.now())); } catch (e) {}
-}
-function clearPending() {
-  try { localStorage.removeItem(pendingKey()); } catch (e) {}
-}
-function hasPending() {
-  try { return !!localStorage.getItem(pendingKey()); } catch (e) { return false; }
-}
-
-// Слияние облачной и локальной версий по id тренировок: при конфликте
-// побеждает локальная копия (несинхронизированные правки), тренировки,
-// которых нет локально, добавляются из облака.
-function mergeTrainings(cloudList, localList) {
-  const byId = new Map();
-  for (const t of (cloudList || [])) byId.set(t.id, t);
-  for (const t of (localList || [])) byId.set(t.id, t);
-  return [...byId.values()]
-    .sort((a, b) => new Date(b.date) - new Date(a.date));
-}
-
 async function pushToCloud() {
   if (!sb || !currentUser) return;
   try {
-    const { error } = await sb.from('user_state').upsert({
+    await sb.from('user_state').upsert({
       user_id: currentUser.id,
       email: currentUser.email || null,
       data: { trainings: state.trainings, version: 1 },
       updated_at: new Date().toISOString()
     });
-    if (error) throw error;
-    clearPending(); // выгрузка прошла успешно — отложенных правок больше нет
-  } catch (e) {
-    console.error('cloud push error', e);
-    // правки остаются под флагом pending и уедут при следующей возможности
-  }
+  } catch (e) { console.error('cloud push error', e); }
 }
-
-// Сеть вернулась, пока приложение открыто, — сразу выгружаем накопленное
-window.addEventListener('online', () => {
-  if (sb && currentUser && hasPending()) {
-    clearTimeout(cloudSyncTimer);
-    pushToCloud();
-  }
-});
 
 async function signUp() {
   if (!sb) return alert('Библиотека Supabase не загрузилась');
@@ -481,7 +426,14 @@ function getHeatmap() {
     }
   });
 
-  let html = '<div class="heatmap-grid">';
+  // Строка дней недели
+  let html = '<div class="calendar-weekdays">';
+  for (const wd of ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']) {
+    html += `<div>${wd}</div>`;
+  }
+  html += '</div>';
+
+  html += '<div class="heatmap-grid">';
   const firstDay = new Date(year, month, 1).getDay();
   const offset = firstDay === 0 ? 6 : firstDay - 1;
   for (let i = 0; i < offset; i++) {
@@ -503,8 +455,8 @@ function getHeatmap() {
     <div class="heatmap-card" id="calendar-card">
       <div class="calendar-header">
         <button class="calendar-today-btn" style="visibility:${isCurrentMonth ? 'hidden' : 'visible'}" onclick="goToTodayMonth()">Сегодня</button>
-        <div class="calendar-month">${monthNames[month]}</div>
-        <div class="calendar-year">${year}</div>
+        <div class="calendar-month-year">${monthNames[month]} ${year}</div>
+        <div class="calendar-header-spacer"></div>
       </div>
       ${html}
     </div>
@@ -852,10 +804,9 @@ let activeSwipeElement = null;
 let isEdgeSwipe = false;
 let isCalendarSwipe = false;
 
-let suppressClickUntil = 0; // тап сразу после перетаскивания не должен открывать строку
-
 function initGestures() {
   let dragStarted = false, dragBase = 0;
+  let suppressClickUntil = 0;
   document.addEventListener('touchstart', e => {
     const touch = e.touches[0];
     touchStartX = touch.clientX;
@@ -883,8 +834,6 @@ function initGestures() {
       if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
         dragStarted = true;
         activeSwipeElement.classList.add('dragging');
-        const dragContainer = activeSwipeElement.closest('.swipe-container');
-        if (dragContainer) dragContainer.classList.add('dragging');
       }
     }
     if (dragStarted) {
@@ -918,8 +867,6 @@ function initGestures() {
     if (dragStarted && activeSwipeElement) {
       const el = activeSwipeElement;
       el.classList.remove('dragging');
-      const endContainer = el.closest('.swipe-container');
-      if (endContainer) endContainer.classList.remove('dragging');
       el.style.transform = '';
       const totalX = dragBase + deltaX;
       if (totalX < -40) el.classList.add('swiped');
