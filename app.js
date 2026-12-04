@@ -135,7 +135,12 @@ function escapeHtml(s) {
   const s = document.createElement('style');
   s.id = 'swipe-remove-anim';
   s.textContent = `
-    .swipe-container { transition: height .26s cubic-bezier(0.2,0.8,0.2,1), margin-bottom .26s cubic-bezier(0.2,0.8,0.2,1), opacity .24s ease; }
+    .swipe-container { transition: height .26s cubic-bezier(0.2,0.8,0.2,1), margin-bottom .26s cubic-bezier(0.2,0.8,0.2,1), opacity .24s ease, transform .08s ease, filter .08s ease; }
+    /* отклик нажатия: сжимается и притемняется вся карточка целиком,
+       поэтому красная панель удаления остаётся ровно за плашкой */
+    .swipe-container:active { transform: scale(0.98); filter: brightness(0.8); }
+    /* во время перетаскивания пальцем нажатие выключено */
+    .swipe-container.dragging:active { transform: none; filter: none; }
     .swipe-container.removing { pointer-events: none; }
     .swipe-container.removing .swipe-content {
       transform: translateX(-110%) !important;
@@ -847,9 +852,10 @@ let activeSwipeElement = null;
 let isEdgeSwipe = false;
 let isCalendarSwipe = false;
 
+let suppressClickUntil = 0; // тап сразу после перетаскивания не должен открывать строку
+
 function initGestures() {
   let dragStarted = false, dragBase = 0;
-  let suppressClickUntil = 0;
   document.addEventListener('touchstart', e => {
     const touch = e.touches[0];
     touchStartX = touch.clientX;
@@ -877,6 +883,8 @@ function initGestures() {
       if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
         dragStarted = true;
         activeSwipeElement.classList.add('dragging');
+        const dragContainer = activeSwipeElement.closest('.swipe-container');
+        if (dragContainer) dragContainer.classList.add('dragging');
       }
     }
     if (dragStarted) {
@@ -910,6 +918,8 @@ function initGestures() {
     if (dragStarted && activeSwipeElement) {
       const el = activeSwipeElement;
       el.classList.remove('dragging');
+      const endContainer = el.closest('.swipe-container');
+      if (endContainer) endContainer.classList.remove('dragging');
       el.style.transform = '';
       const totalX = dragBase + deltaX;
       if (totalX < -40) el.classList.add('swiped');
