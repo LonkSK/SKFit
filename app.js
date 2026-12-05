@@ -1245,11 +1245,13 @@ function showExPreview(name) {
       // Размер области под гифку вычисляем заранее по пропорциям файла
       // и фиксируем пикселями: боксу нечего пересчитывать — нет ни
       // растяжения, ни сдвига, область всегда по центру карточки
-      const maxW = Math.min(window.innerWidth - 96, 300);
-      const maxH = 190;
-      const scale = Math.min(maxW / loadedImg.naturalWidth, maxH / loadedImg.naturalHeight);
-      const w = Math.max(80, Math.round(loadedImg.naturalWidth * scale));
-      const h = Math.max(80, Math.round(loadedImg.naturalHeight * scale));
+      // Гифка занимает всю внутреннюю ширину карточки; высоту считаем
+      // по пропорциям файла и ограничиваем, чтобы карточка не вылезла за экран
+      const innerW = Math.min(360, window.innerWidth - 48) - 34;
+      const maxH = Math.max(180, Math.round(window.innerHeight * 0.5));
+      let w = Math.max(120, innerW);
+      let h = Math.round(w * loadedImg.naturalHeight / loadedImg.naturalWidth);
+      if (h > maxH) { h = maxH; w = Math.round(h * loadedImg.naturalWidth / loadedImg.naturalHeight); }
       const wrap = document.createElement('div');
       wrap.className = 'ex-preview-img-wrap';
       wrap.style.width = w + 'px';
