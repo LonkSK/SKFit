@@ -1574,7 +1574,7 @@ function resetGymPass() {
 }
 
 // Центральная зона прицела: 90% ширины и 45% высоты кадра.
-// Код в ней занимает в 3–4 раза больше пикселей, чем во всём кадре,
+// Код в ней занимает в 3-4 раза больше пикселей, чем во всём кадре,
 // поэтому распознаватель находит его заметно чаще
 function drawVideoZone(video, ctx) {
   const W = video.videoWidth, H = video.videoHeight;
@@ -1595,6 +1595,17 @@ function rotateCanvas90(srcCanvas, dstCtx) {
   dstCtx.rotate(Math.PI / 2);
   dstCtx.drawImage(srcCanvas, -w / 2, -h / 2);
   dstCtx.restore();
+  return dstCtx.canvas;
+}
+
+// Увеличение фрагмента в k раз: в живом видео полосы кода бывают тоньше,
+// чем нужно распознавателю — укрупнённый вариант часто спасает
+function upscaleCanvas(srcCtx, dstCtx, k) {
+  const c = srcCtx.canvas;
+  const w = c.width * k, h = c.height * k;
+  dstCtx.canvas.width = w; dstCtx.canvas.height = h;
+  dstCtx.imageSmoothingEnabled = false;
+  dstCtx.drawImage(c, 0, 0, w, h);
   return dstCtx.canvas;
 }
 
@@ -1702,6 +1713,7 @@ async function startGymPassScan() {
     if (detector) {
       const zoneCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
       const binCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      const upCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
       const detectOn = async (source) => {
         try {
           const found = await detector.detect(source);
@@ -1717,6 +1729,7 @@ async function startGymPassScan() {
         const zone = drawVideoZone(video, zoneCtx);
         let value = await detectOn(zone);
         if (!value && frameNo % 2 === 1) value = await detectOn(binarizeCanvas(zoneCtx, binCtx));
+        if (!value && frameNo % 3 === 1) value = await detectOn(upscaleCanvas(zoneCtx, upCtx, 2));
         if (!value && frameNo % 4 === 3) value = await detectOn(video);
         frameNo++;
         if (value) return finishGymScan(value);
@@ -1746,6 +1759,7 @@ async function startGymPassScan() {
     const binCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
     const rotCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
     const fullCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const upCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
 
     const tryDecode = (c) => {
       try { const r = reader.decodeFromCanvas(c); if (r) return r.getText(); } catch (e) {}
@@ -1760,6 +1774,7 @@ async function startGymPassScan() {
         const zone = drawVideoZone(video, zoneCtx);
         let value = tryDecode(zone);
         if (!value && frameNo % 2 === 1) value = tryDecode(binarizeCanvas(zoneCtx, binCtx));
+        if (!value && frameNo % 3 === 2) value = tryDecode(upscaleCanvas(zoneCtx, upCtx, 2));
         if (!value && frameNo % 4 === 2) value = tryDecode(rotateCanvas90(zone, rotCtx));
         if (!value && frameNo % 4 === 3) {
           fullCtx.canvas.width = video.videoWidth; fullCtx.canvas.height = video.videoHeight;
@@ -1841,11 +1856,15 @@ async function gymPassPhoto(input) {
       const rotX = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
       const binX = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
       const rotBinX = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-      // Порядок важен: сначала поворот, потом бинаризация повёрнутого
+      const upX = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      const rotC = rotateCanvas90(c, rotX);
+      // Порядок важен: сначала поворот, потом бинаризация повёрнутого.
+      // Каждый вариант в своей защите — падение одного не роняет остальные
       const variants = [
         c,
+        upscaleCanvas(cx, upX, 2),
         binarizeCanvas(cx, binX),
-        rotateCanvas90(c, rotX),
+        rotC,
         binarizeCanvas(rotX, rotBinX)
       ];
       for (const v of variants) {
