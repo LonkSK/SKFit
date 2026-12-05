@@ -597,9 +597,8 @@ function viewHome() {
 
   return `
     <header class="header">
-      <button class="icon-btn" onclick="openGymPass()" aria-label="Пропуск в спортзал">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5v14M7.5 5v14M11 5v10M14.5 5v14M18 5v10M21 5v14"/></svg>
-      </button>
+      <button class="icon-btn" onclick="openGymPass()" aria-label="Пропуск в спортзал" style="width:auto; padding:0 10px; font-size:15px; font-weight:600; color:var(--accent);">Пропуск</button>
+
       <h1>SKFit</h1>
       <div class="header-actions">
         <button class="icon-btn" onclick="showProgress()" aria-label="Прогресс">
