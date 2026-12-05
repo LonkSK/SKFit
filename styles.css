@@ -257,13 +257,19 @@ html, body {
   position: relative;
   overflow: hidden;
   border-radius: 12px;
-  /* clip-path дублирует обрезку: на iOS overflow:hidden может не срезать
-     композитные слои (трансформированная плашка) — clip-path надёжнее */
+  /* Фикс WebKit bug 50072: у позиционированного контейнера
+     absolute-дети и трансформированная плашка не обрезаются
+     border-radius+overflow. Перевод контейнера в собственный
+     слой композиции делает обрезку работающей */
+  transform: translateZ(0);
+  -webkit-mask-image: -webkit-radial-gradient(#fff, #000);
+  mask-image: radial-gradient(#fff, #000);
   -webkit-clip-path: inset(0 round 12px);
   clip-path: inset(0 round 12px);
   margin-bottom: 8px;
   background: var(--bg);
 }
+
 .swipe-content {
   position: relative;
   z-index: 2;
@@ -542,3 +548,16 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 }
 .muscle-chip.selected { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .muscle-title-preview { margin: -4px 0 12px; font-size: 13px; color: var(--accent); }
+
+/* === СКРУГЛЕНИЕ ПОДЛОЖЕК СВАЙПА: финальные правила, ставятся в конец
+   файла, чтобы перекрыть любые совпадения выше по каскаду === */
+.swipe-container .repeat-action {
+  border-radius: 12px 0 0 12px !important;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.swipe-container .delete-action {
+  border-radius: 0 12px 12px 0 !important;
+  -webkit-appearance: none;
+  appearance: none;
+}
