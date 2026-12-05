@@ -267,13 +267,15 @@ html, body {
   background: var(--bg-2);
   border-radius: 12px;
 }
+/* При отъезде плашка сохраняет скруглённые углы: подложка продлена
+   под плашку на радиус (12px) и заполняет её срез ровно по дуге */
 .swipe-content.swiped {
   transform: translateX(-80px);
-  border-radius: 12px 0 0 12px;
+  border-radius: 12px;
 }
 .swipe-content.swiped-rep {
   transform: translateX(80px);
-  border-radius: 0 12px 12px 0;
+  border-radius: 12px;
 }
 /* Красная панель «Удалить» и синяя «Повторить» невидимы, пока строка
    не свайпнута в их сторону: иначе они просвечивают по краям при нажатии плашки */
@@ -305,7 +307,8 @@ html, body {
 .repeat-action {
   position: absolute;
   left: 0; top: 0; bottom: 0;
-  width: 80px;
+  width: 92px; /* 80px видимая часть + 12px под плашкой для дуги углов */
+  padding-right: 12px; /* центр текста остаётся в видимой части */
   background: var(--accent);
   color: #fff;
   border: none;
@@ -322,7 +325,8 @@ html, body {
 .delete-action {
   position: absolute;
   right: 0; top: 0; bottom: 0;
-  width: 80px;
+  width: 92px; /* 80px видимая часть + 12px под плашкой для дуги углов */
+  padding-left: 12px; /* центр текста остаётся в видимой части */
   background: var(--danger);
   color: #fff;
   border: none;
