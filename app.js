@@ -1480,8 +1480,6 @@ function loadScript(src) {
   });
 }
 
-// Ключ персональный: у каждого аккаунта свой пропуск. Старый общий ключ
-// мигрирует в персональный при первом чтении — ранее сохранённый код не теряется.
 function gymPassKey() { return currentUser ? `skfit_gym_pass_${currentUser.id}` : GYM_PASS_KEY; }
 function getGymPass() {
   try {
@@ -1518,7 +1516,6 @@ function gymScanStatus(text) {
   if (el) el.textContent = text;
 }
 
-// Общая точка завершения: и живой скан, и фото ведут сюда
 function finishGymScan(value) {
   if (gymPassScanStop) return;
   gymPassScanStop = true;
@@ -1526,7 +1523,6 @@ function finishGymScan(value) {
   else stopGymPassScan();
 }
 
-// --- Экран с пропуском: штрихкод, перерисованный библиотекой ---
 async function showGymPass(code) {
   stopGymPassScan();
   let ov = document.getElementById('gym-pass-overlay');
@@ -1547,11 +1543,9 @@ async function showGymPass(code) {
         <button class="gym-pass-btn gym-pass-btn-dark" onclick="closeGymPassViews()">Закрыть</button>
       </div>
     </div>`;
-  // Сканер читает не текст, а полосы: код с карточки отрисовываем
-  // настоящим штрихкодом (CODE128 понимает любые номера)
   try {
     await loadScript(JSBARCODE_CDN);
-    if (!document.getElementById('gym-pass-barcode')) return; // окно уже закрыли
+    if (!document.getElementById('gym-pass-barcode')) return;
     window.JsBarcode('#gym-pass-barcode', code, {
       format: 'CODE128',
       width: 2.4, height: 120,
@@ -1559,7 +1553,6 @@ async function showGymPass(code) {
       background: '#fff', lineColor: '#000', margin: 12
     });
   } catch (e) {
-    // офлайн или библиотека не скачалась — покажем хотя бы номер текстом
     const box = ov.querySelector('.gym-pass-barcode-box');
     if (box) box.innerHTML = '<div class="gym-pass-code-fallback">' + escapeHtml(code) + '</div>';
   }
@@ -1568,23 +1561,27 @@ async function showGymPass(code) {
 function resetGymPass() {
   if (!confirm('Сбросить сохранённый штрихкод?')) return;
   saveGymPass('');
-  persist(); // сброс уходит и в облако — код не «воскреснет» при следующей синхронизации
+  persist();
   closeGymPassViews();
   startGymPassScan();
 }
 
 // Центральная зона прицела: 90% ширины и 45% высоты кадра.
-// Код в ней занимает в 3–4 раза больше пикселей, чем во всём кадре
-function drawVideoZone(video, ctx) {
+// zoom > 1 вырезает меньшую центральную область: код на канве
+// становится крупнее, и полосы различимы распознавателем
+function drawVideoZone(video, ctx, zoom = 1) {
   const W = video.videoWidth, H = video.videoHeight;
-  const w = Math.round(W * 0.9), h = Math.round(H * 0.45);
+  const cropW = Math.round(W / zoom), cropH = Math.round(H / zoom);
+  const cropX = Math.round((W - cropW) / 2), cropY = Math.round((H - cropH) / 2);
+  const w = Math.round(cropW * 0.9), h = Math.round(cropH * 0.45);
   ctx.canvas.width = w; ctx.canvas.height = h;
-  ctx.drawImage(video, Math.round((W - w) / 2), Math.round((H - h) / 2), w, h, 0, 0, w, h);
+  ctx.drawImage(video,
+    cropX + Math.round((cropW - w) / 2),
+    cropY + Math.round((cropH - h) / 2),
+    w, h, 0, 0, w, h);
   return ctx.canvas;
 }
 
-// Поворот на 90°: одномерные распознаватели читают полосы только вдоль
-// строки кадра — если код повёрнут, пробуем второе направление
 function rotateCanvas90(srcCanvas, dstCtx) {
   const w = srcCanvas.width, h = srcCanvas.height;
   dstCtx.canvas.width = h; dstCtx.canvas.height = w;
@@ -1596,7 +1593,6 @@ function rotateCanvas90(srcCanvas, dstCtx) {
   return dstCtx.canvas;
 }
 
-// Поворот на произвольный угол: карточка в руках редко лежит идеально ровно
 function rotateCanvasAngle(srcCanvas, deg) {
   const rad = deg * Math.PI / 180;
   const w = srcCanvas.width, h = srcCanvas.height;
@@ -1611,8 +1607,6 @@ function rotateCanvasAngle(srcCanvas, deg) {
   return c;
 }
 
-// Увеличение фрагмента в k раз: в живом видео полосы кода бывают тоньше,
-// чем нужно распознавателю — укрупнённый вариант часто спасает
 function upscaleCanvas(srcCtx, dstCtx, k) {
   const c = srcCtx.canvas;
   const w = c.width * k, h = c.height * k;
@@ -1622,8 +1616,6 @@ function upscaleCanvas(srcCtx, dstCtx, k) {
   return dstCtx.canvas;
 }
 
-// Бинаризация по порогу Отсу: бледный или забликованный код с пластика
-// превращается в чёткие чёрно-белые полосы
 function binarizeCanvas(srcCtx, dstCtx) {
   const c = srcCtx.canvas;
   const w = c.width, h = c.height;
@@ -1655,12 +1647,6 @@ function binarizeCanvas(srcCtx, dstCtx) {
 }
 
 // ============ СОБСТВЕННЫЙ РАСПОЗНАВАТЕЛЬ EAN-13 ============
-// Читает полосы напрямую из пикселей, без внешних библиотек. Работает так:
-// по строкам кадра строит прогоны чёрное/белое, подбирает ширину модуля
-// (ширины полос кратны ширине самого тонкого штриха) и расшифровывает
-// получившуюся битовую строку по таблицам EAN-13. Номер принимается только
-// если сошлись служебные последовательности И контрольная сумма —
-// ложное срабатывание практически исключено.
 const EAN_L = ['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
 const EAN_G = ['0100111','0110011','0011011','0100001','0011101','0111001','0000101','0010001','0001001','0010111'];
 const EAN_R = ['1110010','1100110','1101100','1000010','1011100','1001110','1010000','1000100','1001000','1110100'];
@@ -1668,7 +1654,6 @@ const EAN_PARITY = ['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGL
 
 function parseEAN13(s) {
   if (s.length !== 95) return null;
-  // служебные последовательности: старт, разделитель посередине, конец
   if (s.slice(0, 3) !== '101' || s.slice(45, 50) !== '01010' || s.slice(92, 95) !== '101') return null;
   const par = [];
   const left = [];
@@ -1691,12 +1676,10 @@ function parseEAN13(s) {
   const digits = [first].concat(left, right).join('');
   let sum = 0;
   for (let i = 0; i < 12; i++) sum += (+digits[i]) * (i % 2 ? 3 : 1);
-  if ((10 - sum % 10) % 10 !== +digits[12]) return null; // контрольная сумма
+  if ((10 - sum % 10) % 10 !== +digits[12]) return null;
   return digits;
 }
 
-// Прогон-структура: из прерывистой битовой строки делаем чередующиеся
-// чёрные/белые отрезки, растворяя однопиксельный шум в соседние прогоны
 function cleanedRunsFromBinary(bin) {
   const raw = [];
   let cur = bin[0], len = 1;
@@ -1714,13 +1697,11 @@ function cleanedRunsFromBinary(bin) {
   return out;
 }
 
-// Ядро: из прогонов, начиная с чёрной полосы, собираем битовую строку.
-// Ширина модуля уточняется на лету как пройденная длина / пройденные модули
 function decodeEAN13FromRuns(seq) {
   if (seq.length < 30) return null;
   const mods = [];
   let cumLen = 0, cumMod = 0;
-  let w = seq[0]; // стартовая оценка: первый чёрный штрих = 1 модуль
+  let w = seq[0];
   for (let i = 0; i < seq.length; i++) {
     if (w <= 0.2) return null;
     const n = Math.round(seq[i] / w);
@@ -1747,8 +1728,6 @@ function decodeEAN13Row(bin) {
   return null;
 }
 
-// Полный проход по кадру: каждая строка получает свой порог по перцентилям
-// (устойчив к неровному свету и бликам), затем пробуется на код
 function decodeEAN13(canvas) {
   const w = canvas.width, h = canvas.height;
   if (!w || !h || w < 100) return null;
@@ -1767,7 +1746,7 @@ function decodeEAN13(canvas) {
     for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= w * 0.1) { p10 = v; break; } }
     acc = 0;
     for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= w * 0.9) { p90 = v; break; } }
-    if (p90 - p10 < 55) continue; // строка почти однотонная — кода тут нет
+    if (p90 - p10 < 55) continue;
     const t = (p10 + p90) / 2;
     for (let x = 0; x < w; x++) bin[x] = gray[off + x] < t ? 1 : 0;
     const val = decodeEAN13Row(bin);
@@ -1776,7 +1755,6 @@ function decodeEAN13(canvas) {
   return null;
 }
 
-// Фонарик камеры для тёмных залов (в основном Android Chrome)
 function toggleGymTorch() {
   const track = gymPassStream && gymPassStream.getVideoTracks()[0];
   if (!track) return;
@@ -1793,7 +1771,7 @@ async function startGymPassScan() {
   }
   let stream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } });
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } });
   } catch (e) {
     alert('Нет доступа к камере. Разреши камеру для этого сайта в настройках браузера.');
     return;
@@ -1805,9 +1783,13 @@ async function startGymPassScan() {
   const ov = document.createElement('div');
   ov.id = 'gym-pass-scan-overlay';
   ov.innerHTML = `
-    <div class="gym-scan-top">Наведи камеру на штрихкод карточки</div>
+    <div class="gym-scan-top">Наведи код в рамку и держи ровно</div>
     <div class="gym-scan-frame"><div class="gym-scan-laser"></div></div>
     <div class="gym-scan-status" id="gym-scan-status">Ищем штрихкод…</div>
+    <div id="gym-zoom-row" style="display:none; align-items:center; gap:10px; justify-content:center; margin-top:10px; width:100%;">
+      <span style="color:#fff; font-size:13px;">Зум</span>
+      <input id="gym-zoom-slider" type="range" min="1" max="3" step="0.1" value="1" style="width:220px; accent-color:#0a84ff;">
+    </div>
     <div class="gym-scan-actions">
       <button class="gym-pass-btn gym-pass-btn-dark" onclick="closeGymPassViews()">Отмена</button>
       <button class="gym-pass-btn" onclick="manualGymPassInput()">Ввести вручную</button>
@@ -1824,6 +1806,9 @@ async function startGymPassScan() {
   ov.prepend(video);
   try { video.srcObject = stream; await video.play(); } catch (e) {}
 
+  // Возможности камеры: фонарик, непрерывный автофокус, оптический зум.
+  // Зум делает код крупнее в пикселях — главный рычаг для живого видео
+  let hwZoom = null;
   try {
     const track = stream.getVideoTracks()[0];
     const caps = track && track.getCapabilities ? track.getCapabilities() : null;
@@ -1831,11 +1816,25 @@ async function startGymPassScan() {
     if (caps && caps.focusMode && caps.focusMode.includes('continuous')) {
       track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
     }
+    if (caps && caps.zoom && caps.zoom.max > (caps.zoom.min || 0)) {
+      hwZoom = caps.zoom;
+      const row = document.getElementById('gym-zoom-row');
+      const slider = document.getElementById('gym-zoom-slider');
+      if (row && slider) {
+        row.style.display = 'flex';
+        slider.min = caps.zoom.min;
+        slider.max = caps.zoom.max;
+        slider.step = caps.zoom.step || 0.1;
+        slider.value = caps.zoom.min;
+        slider.addEventListener('input', () => {
+          try { track.applyConstraints({ advanced: [{ zoom: parseFloat(slider.value) }] }); } catch (e) {}
+        });
+      }
+    }
   } catch (e) {}
 
-  const SCAN_HINT = 'Долго не находит: попробуй «Фото кода» или поднеси карточку ближе';
+  const SCAN_HINT = 'Не находит: поднеси карточку на 5–8 см, держи ровно — или жми «Фото кода»';
 
-  // Нативный распознаватель браузера, если он есть (быстрее и без CDN)
   if ('BarcodeDetector' in window) {
     let detector = null;
     try {
@@ -1855,19 +1854,25 @@ async function startGymPassScan() {
       };
       let frameNo = 0;
       let hintShown = false;
+      let softZoom = 1;
       const tick = async () => {
         if (gymPassScanStop) return;
         if (video.readyState < 2) { setTimeout(tick, 120); return; }
-        const zone = drawVideoZone(video, zoneCtx);
+        if (!hwZoom && frameNo > 0 && frameNo % 12 === 0) {
+          softZoom = softZoom === 1 ? 1.4 : (softZoom === 1.4 ? 2 : 1);
+          if (softZoom > 1) gymScanStatus(`Приближаем ×${softZoom} — держи код в рамке`);
+        }
+        const zone = drawVideoZone(video, zoneCtx, softZoom);
         let value = await detectOn(zone);
         if (!value && frameNo % 2 === 1) value = await detectOn(binarizeCanvas(zoneCtx, binCtx));
         if (!value && frameNo % 3 === 1) value = await detectOn(upscaleCanvas(zoneCtx, upCtx, 2));
         if (!value) value = decodeEAN13(zone);
+        if (!value && frameNo % 4 === 2) value = decodeEAN13(upscaleCanvas(zoneCtx, upCtx, 2));
         if (!value && frameNo % 4 === 3) value = decodeEAN13(rotateCanvas90(zone, rotEanCtx));
         if (!value && frameNo % 6 === 5) value = await detectOn(video);
         frameNo++;
         if (value) return finishGymScan(value);
-        if (!hintShown && frameNo > 50) { hintShown = true; gymScanStatus(SCAN_HINT); }
+        if (!hintShown && frameNo > 50 && softZoom === 1) { hintShown = true; gymScanStatus(SCAN_HINT); }
         setTimeout(tick, 120);
       };
       tick();
@@ -1875,7 +1880,6 @@ async function startGymPassScan() {
     }
   }
 
-  // Резервный распознаватель ZXing с CDN (подгружается один раз)
   try {
     await loadScript(ZXING_CDN);
   } catch (e) {
@@ -1908,23 +1912,29 @@ async function startGymPassScan() {
 
     let frameNo = 0;
     let hintShown = false;
+    let softZoom = 1;
     const tick = () => {
       if (gymPassScanStop) return;
       if (video.readyState >= 2 && video.videoWidth) {
-        const zone = drawVideoZone(video, zoneCtx);
+        if (!hwZoom && frameNo > 0 && frameNo % 12 === 0) {
+          softZoom = softZoom === 1 ? 1.4 : (softZoom === 1.4 ? 2 : 1);
+          if (softZoom > 1) gymScanStatus(`Приближаем ×${softZoom} — держи код в рамке`);
+        }
+        const zone = drawVideoZone(video, zoneCtx, softZoom);
         let value = decodeEAN13(zone);
         if (!value && frameNo % 2 === 1) value = tryDecode(zone);
         if (!value && frameNo % 3 === 2) value = tryDecode(upscaleCanvas(zoneCtx, upCtx, 2));
+        if (!value && frameNo % 4 === 1) value = decodeEAN13(upscaleCanvas(zoneCtx, upCtx, 2));
         if (!value && frameNo % 4 === 2) value = tryDecode(binarizeCanvas(zoneCtx, binCtx));
         if (!value && frameNo % 5 === 3) value = decodeEAN13(rotateCanvas90(zone, rotEanCtx));
-        if (!value && frameNo % 4 === 3) {
+        if (!value && frameNo % 6 === 4) {
           fullCtx.canvas.width = video.videoWidth; fullCtx.canvas.height = video.videoHeight;
           fullCtx.drawImage(video, 0, 0);
           value = tryDecode(fullCtx.canvas);
         }
         frameNo++;
         if (value) return finishGymScan(value);
-        if (!hintShown && frameNo > 50) { hintShown = true; gymScanStatus(SCAN_HINT); }
+        if (!hintShown && frameNo > 50 && softZoom === 1) { hintShown = true; gymScanStatus(SCAN_HINT); }
       }
       setTimeout(tick, 120);
     };
@@ -1952,9 +1962,6 @@ function manualGymPassInput() {
   showGymPass(v.trim());
 }
 
-// Запасной путь: фото из системной камеры — честный автофокус и экспозиция.
-// Сначала работает собственный распознаватель (прямо и с поворотами),
-// затем — ZXing по прежним вариантам обработки
 async function gymPassPhoto(input) {
   const file = input.files && input.files[0];
   input.value = '';
@@ -1974,7 +1981,6 @@ async function gymPassPhoto(input) {
       URL.revokeObjectURL(url);
       if (gymPassScanStop) return;
 
-      // Нативный распознаватель, если есть: быстрый и повороты понимает
       if ('BarcodeDetector' in window) {
         try {
           const det = new BarcodeDetector({ formats: ['ean_13','ean_8','upc_a','upc_e','code_39','code_128','itf','codabar','qr_code'] });
@@ -1983,7 +1989,6 @@ async function gymPassPhoto(input) {
         } catch (e) {}
       }
 
-      // Свой распознаватель: прямой снимок и малые повороты
       let own = decodeEAN13(c);
       if (own) return finishGymScan(own);
       for (const ang of [-20, -10, 10, 20]) {
@@ -1992,7 +1997,6 @@ async function gymPassPhoto(input) {
         if (own) return finishGymScan(own);
       }
 
-      // ZXing в резерве, на EAN-13
       try {
         await loadScript(ZXING_CDN);
       } catch (e) {
