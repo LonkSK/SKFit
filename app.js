@@ -104,8 +104,13 @@ function getExerciseDesc(name) {
   return m ? m.desc : 'Описание для этого упражнения пока не добавлено.';
 }
 
-// Типы тренировок, доступные при создании
-const TRAINING_TYPES = ["Грудь - Бицепс", "Спина - Трицепс", "Грудь - Плечи", "Ноги - Бицепс", "Спина - Плечи", "Ноги - Трицепс"];
+// Группы мышц, доступные при создании тренировки. Порядок в списке —
+// канонический: он задаёт порядок групп в названии тренировки
+const MUSCLE_GROUPS = ["Грудь", "Спина", "Плечи", "Ноги", "Бицепс", "Трицепс", "Пресс"];
+
+// Чип «Другое» — особый режим: тренировка без привязки к группам,
+// в выборе упражнений показываются все известные упражнения
+const OTHER_CHIP = 'Другое';
 
 // Единый формат названий: пробелы нормализованы, тире всегда " - ",
 // каждая часть начинается с большой буквы
@@ -117,12 +122,6 @@ function formatTitle(title) {
     .map(part => part.trim() ? part.trim().charAt(0).toUpperCase() + part.trim().slice(1) : '')
     .filter(Boolean)
     .join(' - ');
-}
-
-// Типы тренировок, доступные по нормализованному названию
-const TEMPLATES_BY_TITLE = {};
-for (const t of TRAINING_TYPES) {
-  TEMPLATES_BY_TITLE[formatTitle(t)] = true;
 }
 
 const state = {
@@ -1199,38 +1198,31 @@ function renderModal() {
 function openModal(content) { state.modal = content; renderModal(); }
 function closeModal() { state.modal = null; renderModal(); }
 
-// Группировка типов тренировок по первой (главной) группе мышц
-function groupTemplatesByMuscle() {
-  const groups = {};
-  const order = [];
-  for (const title of Object.keys(TEMPLATES_BY_TITLE)) {
-    const group = title.split(' - ')[0].trim();
-    if (!groups[group]) { groups[group] = []; order.push(group); }
-    groups[group].push(title);
-  }
-  let html = '';
-  for (const g of order) {
-    html += `<optgroup label="${escapeHtml(g)}">`;
-    html += groups[g].map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
-    html += `</optgroup>`;
-  }
-  return html;
+// Название из выбранных групп: канонический порядок из MUSCLE_GROUPS,
+// соединение через " - " — тот же формат, по которому парсится выбор упражнений.
+// Чип «Другое» — особый режим, название тренировки — просто «Другое»
+function titleFromGroups(names) {
+  const sel = names.map(s => String(s).trim());
+  if (sel.includes(OTHER_CHIP)) return OTHER_CHIP;
+  const set = new Set(sel);
+  return MUSCLE_GROUPS.filter(g => set.has(g)).join(' - ');
+}
+
+function getSelectedChips() {
+  return [...document.querySelectorAll('#muscle-chips .muscle-chip.selected')].map(b => b.textContent.trim());
 }
 
 function openAddTraining() {
   const today = new Date().toISOString().slice(0, 10);
-  const templateOptions = groupTemplatesByMuscle();
-  
+  const chips = [...MUSCLE_GROUPS, OTHER_CHIP].map(g =>
+    `<button type="button" class="muscle-chip" onclick="toggleMuscleChip(this)">${escapeHtml(g)}</button>`
+  ).join('');
   openModal(`
     <h2>Новая тренировка</h2>
     <form onsubmit="handleAddTraining(event)">
-      <label>Выберите шаблон (или введите свой)</label>
-      <select name="title" id="training-template-select" class="select" required>
-        <option value="" disabled selected>Выберите тип...</option>
-        ${templateOptions}
-        <option value="custom">Другое...</option>
-      </select>
-      <input name="customTitle" id="custom-title-input" type="text" placeholder="Свое название" style="display:none; margin-bottom:16px;">
+      <label>Группы мышц</label>
+      <div class="muscle-chips" id="muscle-chips">${chips}</div>
+      <div id="training-title-preview" class="muscle-title-preview" style="display:none"></div>
       <label>Дата</label>
       <input name="date" type="date" value="${today}" required>
       <label>Вес тела (кг)</label>
@@ -1241,26 +1233,38 @@ function openAddTraining() {
       </div>
     </form>
   `);
-  setTimeout(() => {
-    const sel = $('#training-template-select');
-    sel.addEventListener('change', (e) => {
-      const input = $('#custom-title-input');
-      if (e.target.value === 'custom') {
-        input.style.display = 'block'; input.value = ''; input.required = true; input.focus();
-      } else {
-        input.style.display = 'none'; input.value = ''; input.required = false;
-      }
-    });
-  }, 100);
+}
+
+// «Другое» взаимоисключается с группами: выбор групп снимает его,
+// выбор «Другое» снимает все группы
+function toggleMuscleChip(btn) {
+  const name = btn.textContent.trim();
+  const all = [...document.querySelectorAll('#muscle-chips .muscle-chip')];
+  if (name === OTHER_CHIP) {
+    const wasSelected = btn.classList.contains('selected');
+    all.forEach(b => b.classList.remove('selected'));
+    if (!wasSelected) btn.classList.add('selected');
+  } else {
+    btn.classList.toggle('selected');
+    all.forEach(b => { if (b.textContent.trim() === OTHER_CHIP) b.classList.remove('selected'); });
+  }
+  updateTrainingTitlePreview();
+}
+
+// Живой предпросмотр названия: видно, что запишется в тренировку, ещё до «Создать»
+function updateTrainingTitlePreview() {
+  const preview = document.getElementById('training-title-preview');
+  if (!preview) return;
+  const title = titleFromGroups(getSelectedChips());
+  if (title) { preview.textContent = title; preview.style.display = ''; }
+  else preview.style.display = 'none';
 }
 
 function handleAddTraining(ev) {
   ev.preventDefault();
   const fd = new FormData(ev.target);
-  let title = fd.get('title');
-  if (title === 'custom') title = fd.get('customTitle').trim();
-  title = formatTitle(title);
-  if (!title) return;
+  const title = titleFromGroups(getSelectedChips());
+  if (!title) { alert('Выбери хотя бы одну группу мышц'); return; }
 
   const newTraining = {
     id: uid(), title: title, date: fd.get('date'),
@@ -1292,12 +1296,15 @@ function updateTrainingTitle(id, v) {
   if (t && formatted) { t.title = formatted; persist(); render(); }
 }
 
-// Свои упражнения, добавленные вручную в тренировках этого же типа.
-// Известными считаются упражнения из групп словаря плюс универсальные (Кардио)
+// Свои упражнения, добавленные вручную в тренировках. Известными считаются
+// упражнения из групп словаря плюс универсальные (Кардио).
+// В режиме «Другое» известным считается всё, что встречалось в любых тренировках
 function getCustomExercisesForTitle(title) {
   const t = formatTitle(title);
+  const isOther = t === OTHER_CHIP;
+  const parts = isOther ? [...MUSCLE_GROUPS] : t.split(' - ');
   const known = new Set();
-  for (const part of t.split(' - ')) {
+  for (const part of parts) {
     const list = exercisesByGroup[part.trim()];
     if (list) for (const n of list) known.add(n);
   }
@@ -1306,8 +1313,8 @@ function getCustomExercisesForTitle(title) {
   }
   const current = new Set(getCurrentTraining().exercises.map(e => e.name));
   const custom = new Set();
-  for (const tr of state.trainings) {
-    if (formatTitle(tr.title) !== t) continue;
+  const source = isOther ? state.trainings : state.trainings.filter(tr => formatTitle(tr.title) === t);
+  for (const tr of source) {
     for (const ex of tr.exercises) {
       if (!known.has(ex.name) && !current.has(ex.name)) custom.add(ex.name);
     }
@@ -1345,7 +1352,9 @@ function openAddExercise() {
   const customExercises = getCustomExercisesForTitle(t.title);
   if (customExercises.length) recommendedRowsHTML += buildExGroupRows('Свои', customExercises, currentExNames);
 
-  for (const g of t.title.split(' - ')) {
+  // В режиме «Другое» показываются секции всех групп — известные упражнения целиком
+  const titleGroups = t.title === OTHER_CHIP ? [...MUSCLE_GROUPS] : t.title.split(' - ');
+  for (const g of titleGroups) {
     const exercises = exercisesByGroup[g.trim()];
     if (!exercises) continue;
     recommendedRowsHTML += buildExGroupRows(g.trim(), exercises, currentExNames);
