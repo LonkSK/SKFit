@@ -104,9 +104,8 @@ function getExerciseDesc(name) {
   return m ? m.desc : 'Описание для этого упражнения пока не добавлено.';
 }
 
-// Группы мышц, доступные при создании тренировки. Порядок в списке —
-// канонический: он задаёт порядок групп в названии тренировки
-const MUSCLE_GROUPS = ["Грудь", "Спина", "Плечи", "Ноги", "Бицепс", "Трицепс", "Пресс"];
+// Типы тренировок, доступные при создании
+const TRAINING_TYPES = ["Грудь - Бицепс", "Спина - Трицепс", "Грудь - Плечи", "Ноги - Бицепс", "Спина - Плечи", "Ноги - Трицепс"];
 
 // Единый формат названий: пробелы нормализованы, тире всегда " - ",
 // каждая часть начинается с большой буквы
@@ -1200,29 +1199,38 @@ function renderModal() {
 function openModal(content) { state.modal = content; renderModal(); }
 function closeModal() { state.modal = null; renderModal(); }
 
-// Название из выбранных групп: канонический порядок из MUSCLE_GROUPS,
-// соединение через " - " — тот же формат, по которому парсится выбор упражнений
-function titleFromGroups(names) {
-  const sel = new Set(names.map(s => String(s).trim()));
-  return MUSCLE_GROUPS.filter(g => sel.has(g)).join(' - ');
-}
-
-function getSelectedChips() {
-  return [...document.querySelectorAll('#muscle-chips .muscle-chip.selected')].map(b => b.textContent.trim());
+// Группировка типов тренировок по первой (главной) группе мышц
+function groupTemplatesByMuscle() {
+  const groups = {};
+  const order = [];
+  for (const title of Object.keys(TEMPLATES_BY_TITLE)) {
+    const group = title.split(' - ')[0].trim();
+    if (!groups[group]) { groups[group] = []; order.push(group); }
+    groups[group].push(title);
+  }
+  let html = '';
+  for (const g of order) {
+    html += `<optgroup label="${escapeHtml(g)}">`;
+    html += groups[g].map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+    html += `</optgroup>`;
+  }
+  return html;
 }
 
 function openAddTraining() {
   const today = new Date().toISOString().slice(0, 10);
-  const chips = MUSCLE_GROUPS.map(g =>
-    `<button type="button" class="muscle-chip" onclick="toggleMuscleChip(this)">${escapeHtml(g)}</button>`
-  ).join('');
+  const templateOptions = groupTemplatesByMuscle();
+  
   openModal(`
     <h2>Новая тренировка</h2>
     <form onsubmit="handleAddTraining(event)">
-      <label>Группы мышц</label>
-      <div class="muscle-chips" id="muscle-chips">${chips}</div>
-      <input name="customTitle" id="custom-title-input" type="text" placeholder="Другое... своё название" oninput="onCustomTitleInput()">
-      <div id="training-title-preview" class="muscle-title-preview" style="display:none"></div>
+      <label>Выберите шаблон (или введите свой)</label>
+      <select name="title" id="training-template-select" class="select" required>
+        <option value="" disabled selected>Выберите тип...</option>
+        ${templateOptions}
+        <option value="custom">Другое...</option>
+      </select>
+      <input name="customTitle" id="custom-title-input" type="text" placeholder="Свое название" style="display:none; margin-bottom:16px;">
       <label>Дата</label>
       <input name="date" type="date" value="${today}" required>
       <label>Вес тела (кг)</label>
@@ -1233,41 +1241,26 @@ function openAddTraining() {
       </div>
     </form>
   `);
-}
-
-function toggleMuscleChip(btn) {
-  btn.classList.toggle('selected');
-  // Свое название и выбор групп — взаимоисключающие: ввод текста сбрасывает чипы
-  const input = document.getElementById('custom-title-input');
-  if (input && input.value.trim()) input.value = '';
-  updateTrainingTitlePreview();
-}
-
-function onCustomTitleInput() {
-  const input = document.getElementById('custom-title-input');
-  if (input && input.value.trim()) {
-    document.querySelectorAll('#muscle-chips .muscle-chip.selected').forEach(b => b.classList.remove('selected'));
-  }
-  updateTrainingTitlePreview();
-}
-
-// Живой предпросмотр названия: видно, что запишется в тренировку, ещё до «Создать»
-function updateTrainingTitlePreview() {
-  const preview = document.getElementById('training-title-preview');
-  if (!preview) return;
-  const input = document.getElementById('custom-title-input');
-  const custom = input && input.value.trim();
-  const title = custom ? formatTitle(custom) : titleFromGroups(getSelectedChips());
-  if (title) { preview.textContent = title; preview.style.display = ''; }
-  else preview.style.display = 'none';
+  setTimeout(() => {
+    const sel = $('#training-template-select');
+    sel.addEventListener('change', (e) => {
+      const input = $('#custom-title-input');
+      if (e.target.value === 'custom') {
+        input.style.display = 'block'; input.value = ''; input.required = true; input.focus();
+      } else {
+        input.style.display = 'none'; input.value = ''; input.required = false;
+      }
+    });
+  }, 100);
 }
 
 function handleAddTraining(ev) {
   ev.preventDefault();
   const fd = new FormData(ev.target);
-  const custom = (fd.get('customTitle') || '').trim();
-  const title = custom ? formatTitle(custom) : titleFromGroups(getSelectedChips());
-  if (!title) { alert('Выбери хотя бы одну группу мышц или введи своё название'); return; }
+  let title = fd.get('title');
+  if (title === 'custom') title = fd.get('customTitle').trim();
+  title = formatTitle(title);
+  if (!title) return;
 
   const newTraining = {
     id: uid(), title: title, date: fd.get('date'),
@@ -1281,7 +1274,6 @@ function handleAddTraining(ev) {
   state.view = 'training'; render();
   setTimeout(() => openAddExercise(), 300);
 }
-
 
 function deleteTraining(id, el) {
   if (!confirm('Удалить тренировку?')) return;
