@@ -456,33 +456,23 @@ function getLatestPR() {
   return latestPR;
 }
 
-function getHeatmap() {
-  const d = state.calendarDate;
-  const year = d.getFullYear();
-  const month = d.getMonth();
+// Сборка содержимого одного месяца (шапка, дни недели, сетка) —
+// нужна и для текущей панели, и для соседних, которые ждут за краями
+function calPanelHtml(year, month) {
   const monthNames = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
-
   const now = new Date();
   const isCurrentMonth = now.getFullYear() === year && now.getMonth() === month;
   const todayDay = now.getDate();
-
   const daysInMonth = new Date(year, month + 1, 0).getDate();
-
   const activeDates = {}; // day -> trainingId
   state.trainings.forEach(t => {
     const [y, m, dd] = t.date.split('-');
-    if (parseInt(y) === year && parseInt(m) === month + 1) {
-      activeDates[parseInt(dd)] = t.id;
-    }
+    if (parseInt(y) === year && parseInt(m) === month + 1) activeDates[parseInt(dd)] = t.id;
   });
-
   let html = '<div class="heatmap-grid">';
   const firstDay = new Date(year, month, 1).getDay();
   const offset = firstDay === 0 ? 6 : firstDay - 1;
-  for (let i = 0; i < offset; i++) {
-    html += '<div class="heatmap-cell" style="background:transparent"></div>';
-  }
-
+  for (let i = 0; i < offset; i++) html += '<div class="heatmap-cell" style="background:transparent"></div>';
   for (let day = 1; day <= daysInMonth; day++) {
     const isActive = activeDates[day];
     const isToday = isCurrentMonth && day === todayDay;
@@ -493,63 +483,63 @@ function getHeatmap() {
     html += `<div class="${cls}"${onClick}>${day}</div>`;
   }
   html += '</div>';
-
   return `
-    <div class="heatmap-card" id="calendar-card">
-      <div class="calendar-header">
-        <div class="calendar-title">${monthNames[month]} ${year}</div>
-        <button class="calendar-today-btn" style="visibility:${isCurrentMonth ? 'hidden' : 'visible'}" onclick="goToTodayMonth()">Сегодня</button>
-      </div>
-      <div class="calendar-weekdays">
-        <div>Пн</div><div>Вт</div><div>Ср</div><div>Чт</div><div>Пт</div><div>Сб</div><div>Вс</div>
-      </div>
-      ${html}
+    <div class="calendar-header">
+      <div class="calendar-title">${monthNames[month]} ${year}</div>
+      <button class="calendar-today-btn" style="visibility:${isCurrentMonth ? 'hidden' : 'visible'}" onclick="goToTodayMonth()">Сегодня</button>
     </div>
-  `;
+    <div class="calendar-weekdays">
+      <div>Пн</div><div>Вт</div><div>Ср</div><div>Чт</div><div>Пт</div><div>Сб</div><div>Вс</div>
+    </div>
+    ${html}`;
 }
 
-// Смена месяца с анимацией перелистывания: старая карточка уезжает
-// в сторону свайпа, новая въезжает с противоположной. Кривая — как у
-// модальных шторок: быстрый старт, мягкое торможение в конце.
-// Повторный свайп во время анимации игнорируется.
+function getHeatmap() {
+  const d = state.calendarDate;
+  const y = d.getFullYear(), m = d.getMonth();
+  const p = new Date(y, m - 1, 1), n = new Date(y, m + 1, 1); // соседи — переход через год считается сам
+  return `
+    <div class="heatmap-card" id="calendar-card">
+      <div id="cal-viewport">
+        <div class="cal-panel cal-prev cal-side">${calPanelHtml(p.getFullYear(), p.getMonth())}</div>
+        <div class="cal-panel cal-current">${calPanelHtml(y, m)}</div>
+        <div class="cal-panel cal-next cal-side">${calPanelHtml(n.getFullYear(), n.getMonth())}</div>
+      </div>
+    </div>`;
+}
+
+// Программный «прокат» карусели без пальца — для кнопки «Сегодня»
 let calAnimating = false;
 
-function changeCalendarMonth(delta) {
-  if (calAnimating || !delta) return;
+function snapToMonth(delta) {
+  if (calAnimating || calDrag) return;
   const card = document.getElementById('calendar-card');
-  if (!card) { // календаря нет на экране — просто перерисовываем
-    const d = new Date(state.calendarDate);
-    d.setMonth(d.getMonth() + delta);
-    state.calendarDate = d;
-    render();
-    return;
+  if (!card) {
+    const dd = new Date(state.calendarDate); dd.setMonth(dd.getMonth() + delta);
+    state.calendarDate = dd; render(); return;
   }
   calAnimating = true;
-  // Шаг 1: старый месяц уезжает. Свайп влево (delta>0) = листаем вперёд,
-  // карточка уходит влево; свайп вправо — уходит вправо
-  card.style.transition = 'transform .18s ease-in, opacity .18s ease-in';
-  card.style.transform = `translateX(${delta > 0 ? -70 : 70}px)`;
-  card.style.opacity = '0';
+  const dir = delta > 0 ? 1 : -1;
+  const cur = card.querySelector('.cal-current');
+  const w = cur.parentElement.clientWidth || 300;
+  cur.style.transition = 'transform .22s ease-in, opacity .22s ease-in';
+  cur.style.transform = `translateX(${-dir * w}px)`;
+  cur.style.opacity = '0';
   setTimeout(() => {
-    // Шаг 2: подменяем месяц и отрисовываем
-    const d = new Date(state.calendarDate);
-    d.setMonth(d.getMonth() + delta);
-    state.calendarDate = d;
-    render();
-    // Шаг 3: новый месяц ставится за краем (с противоположной стороны)
-    // и въезжает на место с разгоном
-    const nc = document.getElementById('calendar-card');
-    if (nc) {
+    const dd = new Date(state.calendarDate); dd.setMonth(dd.getMonth() + delta);
+    state.calendarDate = dd;
+    const c2 = document.getElementById('calendar-card');
+    if (c2) {
+      c2.outerHTML = getHeatmap(); // прокрутка страницы не сбрасывается
+      const nc = document.getElementById('calendar-card').querySelector('.cal-current');
       nc.style.transition = 'none';
-      nc.style.transform = `translateX(${delta > 0 ? 70 : -70}px)`;
-      nc.style.opacity = '0';
-      void nc.offsetHeight; // reflow, чтобы стартовая позиция зафиксировалась
-      nc.style.transition = 'transform .3s cubic-bezier(0.32, 0.72, 0, 1), opacity .3s ease-out';
-      nc.style.transform = '';
-      nc.style.opacity = '';
+      nc.style.transform = `translateX(${dir * w}px)`;
+      void nc.offsetHeight; // фиксируем стартовую позицию, иначе переход не сработает
+      nc.style.transition = 'transform .3s cubic-bezier(0.32, 0.72, 0, 1)';
+      nc.style.transform = 'translateX(0)';
     }
     calAnimating = false;
-  }, 190);
+  }, 230);
 }
 
 function goToTodayMonth() {
@@ -558,8 +548,9 @@ function goToTodayMonth() {
   const now = new Date();
   const diff = (now.getFullYear() - d.getFullYear()) * 12 + (now.getMonth() - d.getMonth());
   if (diff === 0) return;
-  changeCalendarMonth(diff);
+  snapToMonth(diff);
 }
+
 function renderTrainingList(sorted) {
   const grouped = {};
   const monthNames = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
@@ -645,7 +636,6 @@ function viewHome() {
   return `
     <header class="header">
       <button class="icon-btn" onclick="openGymPass()" aria-label="Пропуск в спортзал" style="width:auto; padding:0 10px; font-size:15px; font-weight:600; color:var(--accent);">Пропуск</button>
-
       <h1>SKFit</h1>
       <div class="header-actions">
         <button class="icon-btn" onclick="showProgress()" aria-label="Прогресс">
@@ -897,6 +887,60 @@ let activeSwipeElement = null;
 let isEdgeSwipe = false;
 let isCalendarSwipe = false;
 let suppressClickUntil = 0;
+let calDrag = null; // активный драг месяца пальцем
+
+function setCalPanels(x) {
+  const cur = document.querySelector('.cal-current');
+  const prev = document.querySelector('.cal-prev');
+  const next = document.querySelector('.cal-next');
+  if (cur) cur.style.transform = `translateX(${x}px)`;
+  if (prev) prev.style.transform = `translateX(calc(-100% + ${x}px))`;
+  if (next) next.style.transform = `translateX(calc(100% + ${x}px))`;
+}
+
+// Отпускание пальца: дотягиваем до соседнего месяца или откатываем
+function endCalDrag() {
+  const d = calDrag; calDrag = null;
+  if (!d) return;
+  const vp = document.getElementById('cal-viewport');
+  if (vp) vp.classList.remove('cal-dragging');
+  if (!d.engaged) return;
+  suppressClickUntil = Date.now() + 400; // тап сразу после драга не открывает день
+  const w = d.w || 300;
+  let delta = 0;
+  // Коммит: протянул дальше трети ширины ИЛИ сделал короткий резкий флик
+  if (Math.abs(d.dx) > w * 0.3 || (Math.abs(d.dx) > 30 && Math.abs(d.v) > 0.5)) {
+    delta = d.dx < 0 ? 1 : -1;
+  }
+  calFlip(d.dx, delta);
+}
+
+function calFlip(x, delta) {
+  const cur = document.querySelector('.cal-current');
+  if (!cur) {
+    if (delta) { const dd = new Date(state.calendarDate); dd.setMonth(dd.getMonth() + delta); state.calendarDate = dd; }
+    return;
+  }
+  const w = cur.parentElement.clientWidth || 300;
+  const tr = 'transform .3s cubic-bezier(0.32, 0.72, 0, 1)';
+  const prev = document.querySelector('.cal-prev');
+  const next = document.querySelector('.cal-next');
+  [cur, prev, next].forEach(p => { if (p) p.style.transition = tr; });
+  if (delta === 0) { setCalPanels(0); return; } // откат на место
+  const incoming = delta === 1 ? next : prev;
+  const other = delta === 1 ? prev : next;
+  cur.style.transform = `translateX(${delta === 1 ? -w : w}px)`;
+  if (incoming) incoming.style.transform = 'translateX(0)';
+  if (other) other.style.transform = delta === 1 ? 'translateX(-100%)' : 'translateX(100%)';
+  setTimeout(() => {
+    if (delta !== 0) {
+      const dd = new Date(state.calendarDate); dd.setMonth(dd.getMonth() + delta);
+      state.calendarDate = dd;
+    }
+    const card = document.getElementById('calendar-card');
+    if (card) card.outerHTML = getHeatmap(); // чистая пересборка, прокрутка не сбрасывается
+  }, 320);
+}
 
 function initGestures() {
   let dragStarted = false, dragBase = 0;
@@ -906,6 +950,11 @@ function initGestures() {
     touchStartY = touch.clientY;
     
     isCalendarSwipe = !!e.target.closest('#calendar-card');
+    if (isCalendarSwipe && !activeSwipeElement) {
+      calDrag = { sx: touch.clientX, sy: touch.clientY, engaged: false, dx: 0, w: 0, lastDx: 0, lastT: performance.now(), v: 0 };
+    } else {
+      calDrag = null;
+    }
     isEdgeSwipe = touch.clientX < 30;
 
     activeSwipeElement = e.target.closest('.swipe-content');
@@ -918,6 +967,34 @@ function initGestures() {
   }, { passive: true });
 
   document.addEventListener('touchmove', e => {
+    if (calDrag) {
+      const touch = e.touches[0];
+      const dx = touch.clientX - calDrag.sx;
+      const dy = touch.clientY - calDrag.sy;
+      // Включаем драг только при явном горизонтальном жесте —
+      // вертикальный скролл по календарю остаётся скроллом страницы
+      if (!calDrag.engaged && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+        calDrag.engaged = true;
+        const vp = document.getElementById('cal-viewport');
+        if (vp) { calDrag.w = vp.clientWidth; vp.classList.add('cal-dragging'); }
+      }
+      if (calDrag.engaged) {
+        e.preventDefault();
+        const w = calDrag.w || 300;
+        let x = dx;
+        if (x > w) x = w;
+        if (x < -w) x = -w;
+        calDrag.dx = x;
+        const t = performance.now();
+        if (t > calDrag.lastT) {
+          calDrag.v = (x - calDrag.lastDx) / (t - calDrag.lastT); // скорость для флика
+          calDrag.lastDx = x; calDrag.lastT = t;
+        }
+        setCalPanels(x);
+        return;
+      }
+      return;
+    }
     if (!activeSwipeElement) return;
     const touch = e.touches[0];
     const dx = touch.clientX - touchStartX;
@@ -943,11 +1020,12 @@ function initGestures() {
     const deltaX = touch.clientX - touchStartX;
     const deltaY = Math.abs(touch.clientY - touchStartY);
 
-    if (isCalendarSwipe && Math.abs(deltaX) > 40 && deltaY < 40) {
+    if (calDrag) {
+      endCalDrag();
       isCalendarSwipe = false;
-      changeCalendarMonth(deltaX < 0 ? 1 : -1);
       return;
     }
+
     if (isEdgeSwipe && deltaX > 60 && deltaY < 60) {
       handleSwipeBack();
     }
@@ -970,6 +1048,8 @@ function initGestures() {
     activeSwipeElement = null;
     dragStarted = false;
   }, { passive: true });
+
+  document.addEventListener('touchcancel', () => { if (calDrag) endCalDrag(); });
 }
 
 function handleSwipeBack() {
@@ -1003,6 +1083,7 @@ function handleListItemClick(ev, action, id) {
 
 // ============ WORKOUT PREVIEW (ИЗ КАЛЕНДАРЯ) ============
 function openWorkoutPreview(id) {
+  if (Date.now() < suppressClickUntil) return; // тап сразу после драга месяца — не клик по дню
   const t = state.trainings.find(x => x.id === id);
   if (!t) return;
   
@@ -1030,7 +1111,7 @@ function renderModal() {
   let el = $('#modal-root');
   if (!el) { el = document.createElement('div'); el.id = 'modal-root'; document.body.appendChild(el); }
   if (!state.modal) {
-   // Закрытие: шторка уезжает вниз по CSS-переходу (0.45s), DOM чистим после анимации
+    // Закрытие: шторка уезжает вниз по CSS-переходу (0.45s), DOM чистим после анимации
     if (el.classList.contains('open')) {
       el.classList.remove('open');
       clearTimeout(el._closeTimer);
@@ -1048,7 +1129,6 @@ function renderModal() {
   void el.offsetHeight;
   el.classList.add('open');
 }
-
 function openModal(content) { state.modal = content; renderModal(); }
 function closeModal() { state.modal = null; renderModal(); }
 
@@ -1280,7 +1360,6 @@ function moveExPreview(ev) {
   const t = ev.touches ? ev.touches[0] : ev;
   if (Math.abs(t.clientX - exPressX) > 10 || Math.abs(t.clientY - exPressY) > 10) cancelExPress();
 }
-
 function endExPreview() { cancelExPress(); }
 
 function exOptionClick(idx) {
@@ -2174,6 +2253,7 @@ function parseExerciseLine(line) {
 initGestures();
 initAuth();
 restoreTimer();
+
 // Перерисовка календаря при повороте экрана: iOS Safari не пересчитывает
 // размер ячеек с aspect-ratio внутри грида при смене ориентации —
 // календарь остаётся растянутым, пока месяц не перелистнут (полный render).
@@ -2187,7 +2267,6 @@ window.addEventListener('resize', () => {
   const card = document.getElementById('calendar-card');
   if (card) card.outerHTML = getHeatmap();
 });
-
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) {
     if (state.timer.deadline) renderTimer();
