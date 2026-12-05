@@ -1567,8 +1567,7 @@ function resetGymPass() {
 }
 
 // Центральная зона прицела: 90% ширины и 45% высоты кадра.
-// zoom > 1 вырезает меньшую центральную область: код на канве
-// становится крупнее, и полосы различимы распознавателем
+// zoom > 1 вырезает меньшую центральную область: код на канве крупнее
 function drawVideoZone(video, ctx, zoom = 1) {
   const W = video.videoWidth, H = video.videoHeight;
   const cropW = Math.round(W / zoom), cropH = Math.round(H / zoom);
@@ -1728,6 +1727,51 @@ function decodeEAN13Row(bin) {
   return null;
 }
 
+// Главный приём живого скана: строки полосы кадра усредняются в один
+// одномерный сигнал яркости. Шум камеры при усреднении оседает, а полосы
+// остаются — контраст кода вырастает в разы, и слабое видео становится
+// читаемым. Каждый кадр делится на 6 полос, каждая полоса проверяется
+// с тремя порогами (на случай смаза по краям полос)
+function decodeEAN13Profile(canvas) {
+  const w = canvas.width, h = canvas.height;
+  if (!w || !h || w < 100) return null;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  const data = ctx.getImageData(0, 0, w, h).data;
+  const gray = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++)
+    gray[i] = data[i * 4] * 77 + data[i * 4 + 1] * 151 + data[i * 4 + 2] * 28;
+  const BANDS = 6;
+  const bandH = Math.floor(h / BANDS);
+  const prof = new Float32Array(w);
+  const bin = new Uint8Array(w);
+  for (let b = 0; b < BANDS; b++) {
+    const y0 = b * bandH, y1 = Math.min(h, y0 + bandH);
+    if (y1 - y0 < 4) continue;
+    prof.fill(0);
+    for (let y = y0; y < y1; y++) {
+      const off = y * w;
+      for (let x = 0; x < w; x++) prof[x] += gray[off + x];
+    }
+    for (let x = 0; x < w; x++) prof[x] /= (y1 - y0);
+    const hist = new Uint32Array(1024);
+    for (let x = 0; x < w; x++) hist[Math.min(1023, Math.round(prof[x]))]++;
+    let p10 = 0, p90 = 0, acc = 0;
+    for (let v = 0; v < 1024; v++) { acc += hist[v]; if (acc >= w * 0.1) { p10 = v; break; } }
+    acc = 0;
+    for (let v = 0; v < 1024; v++) { acc += hist[v]; if (acc >= w * 0.9) { p90 = v; break; } }
+    if (p90 - p10 < 55) continue;
+    for (const frac of [0.35, 0.5, 0.65]) {
+      const t = p10 + (p90 - p10) * frac;
+      for (let x = 0; x < w; x++) bin[x] = prof[x] < t ? 1 : 0;
+      const val = decodeEAN13Row(bin);
+      if (val) return val;
+    }
+  }
+  return null;
+}
+
+// Построчный резервный проход: каждая строка — свой порог по перцентилям
 function decodeEAN13(canvas) {
   const w = canvas.width, h = canvas.height;
   if (!w || !h || w < 100) return null;
@@ -1763,6 +1807,8 @@ function toggleGymTorch() {
 }
 
 // --- Окно сканирования камерой ---
+const SOFT_ZOOMS = [1, 1.4, 2, 2.5];
+
 async function startGymPassScan() {
   closeGymPassViews();
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -1785,7 +1831,7 @@ async function startGymPassScan() {
   ov.innerHTML = `
     <div class="gym-scan-top">Наведи код в рамку и держи ровно</div>
     <div class="gym-scan-frame"><div class="gym-scan-laser"></div></div>
-    <div class="gym-scan-status" id="gym-scan-status">Ищем штрихкод…</div>
+    <div class="gym-scan-status" id="gym-scan-status">Включаем камеру…</div>
     <div id="gym-zoom-row" style="display:none; align-items:center; gap:10px; justify-content:center; margin-top:10px; width:100%;">
       <span style="color:#fff; font-size:13px;">Зум</span>
       <input id="gym-zoom-slider" type="range" min="1" max="3" step="0.1" value="1" style="width:220px; accent-color:#0a84ff;">
@@ -1806,8 +1852,6 @@ async function startGymPassScan() {
   ov.prepend(video);
   try { video.srcObject = stream; await video.play(); } catch (e) {}
 
-  // Возможности камеры: фонарик, непрерывный автофокус, оптический зум.
-  // Зум делает код крупнее в пикселях — главный рычаг для живого видео
   let hwZoom = null;
   try {
     const track = stream.getVideoTracks()[0];
@@ -1833,7 +1877,7 @@ async function startGymPassScan() {
     }
   } catch (e) {}
 
-  const SCAN_HINT = 'Не находит: поднеси карточку на 5–8 см, держи ровно — или жми «Фото кода»';
+  const SCAN_HINT = 'Не находит: держи ровно и неподвижно, код — во всю ширину рамки. Или жми «Фото кода»';
 
   if ('BarcodeDetector' in window) {
     let detector = null;
@@ -1854,26 +1898,34 @@ async function startGymPassScan() {
       };
       let frameNo = 0;
       let hintShown = false;
-      let softZoom = 1;
+      let resShown = false;
+      let zoomIdx = 0;
       const tick = async () => {
         if (gymPassScanStop) return;
         if (video.readyState < 2) { setTimeout(tick, 120); return; }
-        if (!hwZoom && frameNo > 0 && frameNo % 12 === 0) {
-          softZoom = softZoom === 1 ? 1.4 : (softZoom === 1.4 ? 2 : 1);
-          if (softZoom > 1) gymScanStatus(`Приближаем ×${softZoom} — держи код в рамке`);
+        if (!resShown && video.videoWidth) {
+          resShown = true;
+          gymScanStatus(`Камера ${video.videoWidth}×${video.videoHeight} — ищем штрихкод…`);
         }
+        // Адаптивный зум растёт монотонно и останавливается на максимуме:
+        // крупный код в пикселях важнее обзора
+        if (!hwZoom && frameNo > 0 && frameNo % 12 === 0 && zoomIdx < SOFT_ZOOMS.length - 1) {
+          zoomIdx++;
+          gymScanStatus(`Приближаем ×${SOFT_ZOOMS[zoomIdx]} — держи код в рамке`);
+        }
+        const softZoom = hwZoom ? 1 : SOFT_ZOOMS[zoomIdx];
         const zone = drawVideoZone(video, zoneCtx, softZoom);
-        let value = await detectOn(zone);
-        if (!value && frameNo % 2 === 1) value = await detectOn(binarizeCanvas(zoneCtx, binCtx));
-        if (!value && frameNo % 3 === 1) value = await detectOn(upscaleCanvas(zoneCtx, upCtx, 2));
-        if (!value) value = decodeEAN13(zone);
-        if (!value && frameNo % 4 === 2) value = decodeEAN13(upscaleCanvas(zoneCtx, upCtx, 2));
-        if (!value && frameNo % 4 === 3) value = decodeEAN13(rotateCanvas90(zone, rotEanCtx));
-        if (!value && frameNo % 6 === 5) value = await detectOn(video);
+        let value = decodeEAN13Profile(zone);
+        if (!value) value = await detectOn(zone);
+        if (!value && frameNo % 3 === 1) value = decodeEAN13(zone);
+        if (!value && frameNo % 4 === 2) value = decodeEAN13(rotateCanvas90(zone, rotEanCtx));
+        if (!value && frameNo % 5 === 3) value = await detectOn(upscaleCanvas(zoneCtx, upCtx, 2));
+        if (!value && frameNo % 6 === 4) value = await detectOn(binarizeCanvas(zoneCtx, binCtx));
+        if (!value && frameNo % 8 === 7) value = await detectOn(video);
         frameNo++;
         if (value) return finishGymScan(value);
-        if (!hintShown && frameNo > 50 && softZoom === 1) { hintShown = true; gymScanStatus(SCAN_HINT); }
-        setTimeout(tick, 120);
+        if (!hintShown && frameNo > 60) { hintShown = true; gymScanStatus(SCAN_HINT); }
+        setTimeout(tick, 100);
       };
       tick();
       return;
@@ -1912,19 +1964,25 @@ async function startGymPassScan() {
 
     let frameNo = 0;
     let hintShown = false;
-    let softZoom = 1;
+    let resShown = false;
+    let zoomIdx = 0;
     const tick = () => {
       if (gymPassScanStop) return;
       if (video.readyState >= 2 && video.videoWidth) {
-        if (!hwZoom && frameNo > 0 && frameNo % 12 === 0) {
-          softZoom = softZoom === 1 ? 1.4 : (softZoom === 1.4 ? 2 : 1);
-          if (softZoom > 1) gymScanStatus(`Приближаем ×${softZoom} — держи код в рамке`);
+        if (!resShown) {
+          resShown = true;
+          gymScanStatus(`Камера ${video.videoWidth}×${video.videoHeight} — ищем штрихкод…`);
         }
+        if (!hwZoom && frameNo > 0 && frameNo % 12 === 0 && zoomIdx < SOFT_ZOOMS.length - 1) {
+          zoomIdx++;
+          gymScanStatus(`Приближаем ×${SOFT_ZOOMS[zoomIdx]} — держи код в рамке`);
+        }
+        const softZoom = hwZoom ? 1 : SOFT_ZOOMS[zoomIdx];
         const zone = drawVideoZone(video, zoneCtx, softZoom);
-        let value = decodeEAN13(zone);
+        let value = decodeEAN13Profile(zone);
         if (!value && frameNo % 2 === 1) value = tryDecode(zone);
         if (!value && frameNo % 3 === 2) value = tryDecode(upscaleCanvas(zoneCtx, upCtx, 2));
-        if (!value && frameNo % 4 === 1) value = decodeEAN13(upscaleCanvas(zoneCtx, upCtx, 2));
+        if (!value && frameNo % 4 === 1) value = decodeEAN13(zone);
         if (!value && frameNo % 4 === 2) value = tryDecode(binarizeCanvas(zoneCtx, binCtx));
         if (!value && frameNo % 5 === 3) value = decodeEAN13(rotateCanvas90(zone, rotEanCtx));
         if (!value && frameNo % 6 === 4) {
@@ -1934,9 +1992,9 @@ async function startGymPassScan() {
         }
         frameNo++;
         if (value) return finishGymScan(value);
-        if (!hintShown && frameNo > 50 && softZoom === 1) { hintShown = true; gymScanStatus(SCAN_HINT); }
+        if (!hintShown && frameNo > 60) { hintShown = true; gymScanStatus(SCAN_HINT); }
       }
-      setTimeout(tick, 120);
+      setTimeout(tick, 100);
     };
     tick();
   } catch (e) {
@@ -1989,7 +2047,8 @@ async function gymPassPhoto(input) {
         } catch (e) {}
       }
 
-      let own = decodeEAN13(c);
+      let own = decodeEAN13Profile(c);
+      if (!own) own = decodeEAN13(c);
       if (own) return finishGymScan(own);
       for (const ang of [-20, -10, 10, 20]) {
         if (gymPassScanStop) return;
