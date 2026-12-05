@@ -1377,9 +1377,10 @@ function getSelectedChips() {
 
 function openAddTraining() {
   const today = new Date().toISOString().slice(0, 10);
-  const chips = [...MUSCLE_GROUPS, OTHER_CHIP].map(g =>
+  const chips = MUSCLE_GROUPS.filter(g => g !== 'Кардио').map(g =>
     `<button type="button" class="muscle-chip" onclick="toggleMuscleChip(this)">${escapeHtml(g)}</button>`
-  ).join('');
+  ).join('') +
+    `<button type="button" class="muscle-chip chip-wide" onclick="toggleMuscleChip(this)">${escapeHtml(OTHER_CHIP)}</button>`;
   openModal(`
     <h2 id="modal-title-live">Новая тренировка</h2>
     <form onsubmit="handleAddTraining(event)">
