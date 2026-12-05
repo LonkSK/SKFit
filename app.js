@@ -988,11 +988,11 @@ function renderModal() {
   let el = $('#modal-root');
   if (!el) { el = document.createElement('div'); el.id = 'modal-root'; document.body.appendChild(el); }
   if (!state.modal) {
-    // Закрытие: шторка уезжает вниз по CSS-переходу, DOM чистим после анимации
+   // Закрытие: шторка уезжает вниз по CSS-переходу (0.45s), DOM чистим после анимации
     if (el.classList.contains('open')) {
       el.classList.remove('open');
       clearTimeout(el._closeTimer);
-      el._closeTimer = setTimeout(() => { el.innerHTML = ''; }, 260);
+      el._closeTimer = setTimeout(() => { el.innerHTML = ''; }, 470);
     } else {
       el.innerHTML = '';
     }
