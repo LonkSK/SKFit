@@ -317,6 +317,46 @@ function animateRemove(container, after) {
   setTimeout(after, 470);
 }
 
+// ============ ДИАЛОГ ПОДТВЕРЖДЕНИЯ (вместо нативного confirm) ============
+// Нативный confirm() блокирует страницу: свайпнутая плашка «замерзает»
+// открытой, пока окно не закрыто. Свой диалог ничего не блокирует — строка
+// успевает спокойно отъехать на место. Вид — как у системного алерта iOS.
+function showConfirm(message, { okLabel = 'OK', cancelLabel = 'Отмена', danger = false } = {}) {
+  return new Promise(resolve => {
+    const ov = document.createElement('div');
+    ov.className = 'ios-confirm-overlay';
+    ov.innerHTML = `
+      <div class="ios-confirm" role="alertdialog" aria-live="assertive">
+        <div class="ios-confirm-msg">${escapeHtml(message)}</div>
+        <div class="ios-confirm-actions">
+          <button type="button" class="ios-confirm-cancel">${escapeHtml(cancelLabel)}</button>
+          <button type="button" class="ios-confirm-ok${danger ? ' danger' : ''}">${escapeHtml(okLabel)}</button>
+        </div>
+      </div>`;
+    document.body.appendChild(ov);
+    // Двойной rAF: класс навешивается после вставки в DOM — иначе браузер
+    // может склеить появление и переход, и анимация не проиграется
+    requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add('open')));
+    const done = v => {
+      ov.classList.remove('open');
+      setTimeout(() => ov.remove(), 200);
+      resolve(v);
+    };
+    ov.querySelector('.ios-confirm-cancel').addEventListener('click', () => done(false));
+    ov.querySelector('.ios-confirm-ok').addEventListener('click', () => done(true));
+    ov.addEventListener('click', e => { if (e.target === ov) done(false); });
+  });
+}
+
+// Строка под подтверждением спокойно закрывается: снимаем классы свайпа
+// и драга — дальше работает штатный transition у .swipe-content
+function closeSwipeRow(container) {
+  if (!container) return;
+  const content = container.querySelector('.swipe-content');
+  if (content) { content.classList.remove('swiped'); content.classList.remove('swiped-rep'); content.style.transform = ''; }
+  container.classList.remove('drag-rep'); container.classList.remove('drag-del');
+}
+
 // ============ AUTH + STORAGE (Supabase) ============
 const SUPABASE_URL = 'https://lndhlbcqmyglckulqpik.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_D5O2wazuuM4F1OwjOpbKaA_Ne0G62K5';
@@ -422,7 +462,8 @@ async function migrateFromShared() {
     localStorage.setItem(MIGRATION_MARKER, '1'); // в любом случае больше не спрашиваем
     if (error) return;
     if (data && data.data && Array.isArray(data.data.trainings) && data.data.trainings.length) {
-      if (!confirm(`Найдены общие данные (${data.data.trainings.length} тренировок). Перенести их в этот аккаунт?`)) return;
+      const ok = await showConfirm(`Найдены общие данные (${data.data.trainings.length} тренировок). Перенести их в этот аккаунт?`);
+      if (!ok) return;
       state.trainings = data.data.trainings;
       normalizeTitles();
       persistLocal();
@@ -1444,19 +1485,24 @@ function handleAddTraining(ev) {
 }
 
 function deleteTraining(id, el) {
-  if (!confirm('Удалить тренировку?')) return;
-  animateRemove(el, () => {
-    state.trainings = state.trainings.filter(t => t.id !== id);
-    persist();
-    if (state.trainings.length === 0 || state.currentTrainingId === id) goHome();
-    else render();
+  closeSwipeRow(el); // плашка сразу отъезжает, диалог не держит её открытой
+  showConfirm('Удалить тренировку?', { danger: true }).then(ok => {
+    if (!ok) return;
+    animateRemove(el, () => {
+      state.trainings = state.trainings.filter(t => t.id !== id);
+      persist();
+      if (state.trainings.length === 0 || state.currentTrainingId === id) goHome();
+      else render();
+    });
   });
 }
 // Повтор тренировки: копия с тем же названием и тем же набором упражнений
 // (в том же порядке), но подходы пустые — заполняются заново. Дата — сегодня
 function repeatTraining(id, el) {
-  if (!confirm('Повторить тренировку?')) return;
-  const srcTraining = state.trainings.find(t => t.id === id);
+  closeSwipeRow(el);
+  showConfirm('Повторить тренировку?').then(ok => {
+    if (!ok) return;
+    const srcTraining = state.trainings.find(t => t.id === id);
   if (!srcTraining) return;
   const copy = {
     id: uid(),
@@ -1784,10 +1830,13 @@ function handleAddExercise(ev) {
   quickAddExercise(name);
 }
 function deleteExercise(id, el) {
-  if (!confirm('Удалить упражнение?')) return;
-  animateRemove(el, () => {
-    const t = getCurrentTraining(); if (t) t.exercises = t.exercises.filter(e => e.id !== id);
-    persist(); backToTraining();
+  closeSwipeRow(el);
+  showConfirm('Удалить упражнение?', { danger: true }).then(ok => {
+    if (!ok) return;
+    animateRemove(el, () => {
+      const t = getCurrentTraining(); if (t) t.exercises = t.exercises.filter(e => e.id !== id);
+      persist(); backToTraining();
+    });
   });
 }
 
@@ -1853,11 +1902,14 @@ function handleSet(ev, editId) {
 }
 function editSet(id) { const e = getCurrentExercise(); const s = e.sets.find(x => x.id === id); if (s) openAddSet(s); }
 function deleteSet(id, el) {
-  if (!confirm('Удалить подход?')) return;
-  animateRemove(el, () => {
-    const e = getCurrentExercise();
-    if (e) e.sets = e.sets.filter(s => s.id !== id);
-    persist(); render();
+  closeSwipeRow(el);
+  showConfirm('Удалить подход?', { danger: true }).then(ok => {
+    if (!ok) return;
+    animateRemove(el, () => {
+      const e = getCurrentExercise();
+      if (e) e.sets = e.sets.filter(s => s.id !== id);
+      persist(); render();
+    });
   });
 }
 
@@ -2082,11 +2134,13 @@ function showGymPass(code) {
 }
 
 function resetGymPass() {
-  if (!confirm('Сбросить сохранённый штрихкод?')) return;
-  saveGymPass('');
-  persist();
-  closeGymPassViews();
-  startGymPassScan();
+  showConfirm('Сбросить сохранённый штрихкод?', { danger: true }).then(ok => {
+    if (!ok) return;
+    saveGymPass('');
+    persist();
+    closeGymPassViews();
+    startGymPassScan();
+  });
 }
 
 // Центральная зона прицела: 90% ширины и 45% высоты кадра. Без зума.
@@ -2513,14 +2567,21 @@ function importData(input) {
   reader.onload = e => {
     try {
       const data = JSON.parse(e.target.result); if (!data.trainings) throw new Error('нет поля trainings');
-      if (!confirm('Заменить текущие данные?')) return;
-      state.trainings = data.trainings; persist(); closeModal(); render();
-      alert('Импортировано тренировок: ' + state.trainings.length);
+      showConfirm('Заменить текущие данные?', { danger: true }).then(ok => {
+        if (!ok) return;
+        state.trainings = data.trainings; persist(); closeModal(); render();
+        alert('Импортировано тренировок: ' + state.trainings.length);
+      });
     } catch (err) { alert('Ошибка: ' + err.message); }
   };
   reader.readAsText(f);
 }
-function clearAll() { if (!confirm('Удалить ВСЕ данные? Необратимо.')) return; state.trainings = []; persist(); closeModal(); goHome(); }
+function clearAll() {
+  showConfirm('Удалить ВСЕ данные? Необратимо.', { danger: true }).then(ok => {
+    if (!ok) return;
+    state.trainings = []; persist(); closeModal(); goHome();
+  });
+}
 
 function openImportFromText() {
   openModal(`
@@ -2538,8 +2599,10 @@ function openImportFromText() {
 function doImportFromText() {
   const text = $('#import-text').value; const parsed = parseTrainingText(text);
   if (!parsed.length) { alert('Не удалось распознать тренировки'); return; }
-  if (!confirm(`Найдено ${parsed.length} тренировок. Добавить их к текущим?`)) return;
-  state.trainings.push(...parsed); persist(); closeModal(); render(); alert(`Добавлено тренировок: ${parsed.length}`);
+  showConfirm(`Найдено ${parsed.length} тренировок. Добавить их к текущим?`).then(ok => {
+    if (!ok) return;
+    state.trainings.push(...parsed); persist(); closeModal(); render(); alert(`Добавлено тренировок: ${parsed.length}`);
+  });
 }
 
 function parseTrainingText(text) {
