@@ -1218,11 +1218,10 @@ function openAddTraining() {
     `<button type="button" class="muscle-chip" onclick="toggleMuscleChip(this)">${escapeHtml(g)}</button>`
   ).join('');
   openModal(`
-    <h2>Новая тренировка</h2>
+    <h2 id="modal-title-live">Новая тренировка</h2>
     <form onsubmit="handleAddTraining(event)">
       <label>Группы мышц</label>
       <div class="muscle-chips" id="muscle-chips">${chips}</div>
-      <div id="training-title-preview" class="muscle-title-preview" style="display:none"></div>
       <label>Дата</label>
       <input name="date" type="date" value="${today}" required>
       <label>Вес тела (кг)</label>
@@ -1253,11 +1252,12 @@ function toggleMuscleChip(btn) {
 
 // Живой предпросмотр названия: видно, что запишется в тренировку, ещё до «Создать»
 function updateTrainingTitlePreview() {
-  const preview = document.getElementById('training-title-preview');
-  if (!preview) return;
+  // Живое название — прямо в заголовке модалки: пока ничего не выбрано,
+  // там «Новая тренировка», при выборе групп — собираемое название
+  const h = document.getElementById('modal-title-live');
+  if (!h) return;
   const title = titleFromGroups(getSelectedChips());
-  if (title) { preview.textContent = title; preview.style.display = ''; }
-  else preview.style.display = 'none';
+  h.textContent = title || 'Новая тренировка';
 }
 
 function handleAddTraining(ev) {
