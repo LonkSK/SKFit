@@ -1173,11 +1173,33 @@ let exPreviewOpen = false;
 
 function cancelExPress() { if (exPressTimer) { clearTimeout(exPressTimer); exPressTimer = null; } }
 
+// Гифки предзагружаются в момент начала долгого тапа: пока палец держится,
+// файл уже качается, поэтому к открытию превью анимация готова
+// и появляется вместе с текстом, а не после него
+const exImgPreload = new Map();
+function preloadExImage(name) {
+  const media = exerciseMedia[name];
+  if (!media) return Promise.resolve(null);
+  let p = exImgPreload.get(name);
+  if (!p) {
+    p = new Promise(resolve => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = () => resolve(null);
+      im.src = 'assets/exercises/' + media.img + '.gif';
+    });
+    exImgPreload.set(name, p);
+  }
+  return p;
+}
+
 function startExPreview(ev, row, idx) {
   cancelExPress();
+  const name = exPickerNames[idx];
+  preloadExImage(name);
   exPressTimer = setTimeout(() => {
     exPressTimer = null;
-    showExPreview(exPickerNames[idx]);
+    showExPreview(name);
   }, 500);
 }
 function endExPreview() { cancelExPress(); }
@@ -1199,32 +1221,51 @@ function showExPreview(name) {
   closeExPreview();
   exPreviewOpen = true;
 
-  const media = exerciseMedia[name];
-  const imgUrl = media ? 'assets/exercises/' + media.img + '.gif' : null;
   const addIdx = exPickerNames.indexOf(name);
 
-  const ov = document.createElement('div');
-  ov.id = 'ex-preview-overlay';
-  ov.innerHTML = `
-    <div class="ex-preview-card" onclick="event.stopPropagation()">
-      <div class="ex-preview-head">
-        <div class="ex-preview-title">${escapeHtml(name)}</div>
-        <button class="ex-preview-close" onclick="closeExPreview()">\u2715</button>
-      </div>
-      ${imgUrl ? `<img class="ex-preview-img" src="${imgUrl}" alt="" onerror="this.style.display='none'">` : ''}
-      <p class="ex-preview-desc">${escapeHtml(getExerciseDesc(name))}</p>
-      <div class="ex-preview-actions">
-        <button class="ex-preview-add" onclick="quickAddExercise(exPickerNames[${addIdx}])">Добавить</button>
-        <button class="ex-preview-cancel" onclick="closeExPreview()">Закрыть</button>
-      </div>
-    </div>`;
-  // Тап по тёмному фону закрывает. Обрабатываем touchend с preventDefault:
-  // это гасит и синтетический клик после отпускания пальца, и случайные
-  // призрачные клики. Обычный click останется для мыши на десктопе.
-  ov.addEventListener('touchend', e => { e.preventDefault(); closeExPreview(); }, { passive: false });
-  ov.addEventListener('click', () => closeExPreview());
-  document.body.appendChild(ov);
+  const build = (loadedImg) => {
+    if (!exPreviewOpen) return; // превью закрыли, пока грузилась гифка
+    const ov = document.createElement('div');
+    ov.id = 'ex-preview-overlay';
+    ov.innerHTML = `
+      <div class="ex-preview-card">
+        <div class="ex-preview-head">
+          <div class="ex-preview-title">${escapeHtml(name)}</div>
+          <button class="ex-preview-close" onclick="closeExPreview()">\u2715</button>
+        </div>
+        <p class="ex-preview-desc">${escapeHtml(getExerciseDesc(name))}</p>
+        <div class="ex-preview-actions">
+          <button class="ex-preview-add" onclick="quickAddExercise(exPickerNames[${addIdx}])">Добавить</button>
+          <button class="ex-preview-cancel" onclick="closeExPreview()">Закрыть</button>
+        </div>
+      </div>`;
+    // Готовая гифка вставляется в уже собранную карточку: она декодирована,
+    // поэтому появляется мгновенно и сразу в правильных пропорциях
+    if (loadedImg) {
+      loadedImg.className = 'ex-preview-img';
+      loadedImg.alt = '';
+      ov.querySelector('.ex-preview-head').after(loadedImg);
+    }
+    // Тап по тёмному фону закрывает превью. Касания по карточке игнорируем:
+    // preventDefault на touchend внутри карточки гасил бы клики кнопок —
+    // «Добавить» не срабатывала именно поэтому
+    ov.addEventListener('touchend', e => {
+      if (e.target.closest('.ex-preview-card')) return;
+      e.preventDefault();
+      closeExPreview();
+    }, { passive: false });
+    ov.addEventListener('click', e => {
+      if (e.target.closest('.ex-preview-card')) return;
+      closeExPreview();
+    });
+    document.body.appendChild(ov);
+  };
+
+  // Ждём готовности гифки до 2 секунд; дольше — открываем без анимации
+  const timeout = new Promise(r => setTimeout(() => r(null), 2000));
+  Promise.race([preloadExImage(name), timeout]).then(build);
 }
+
 function quickAddExercise(name) {
   const newExercise = { id: uid(), name: name, sets: [] };
   getCurrentTraining().exercises.push(newExercise);
