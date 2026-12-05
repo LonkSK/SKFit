@@ -506,4 +506,3 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
   text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .muscle-chip.selected { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-.muscle-title-preview { margin: -4px 0 12px; font-size: 13px; color: var(--accent); }
