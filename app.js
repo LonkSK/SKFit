@@ -3,64 +3,109 @@ const STORAGE_KEY = 'skfit_v1';
 
 const exercisesByGroup = {
   "Грудь": [
-    "Жим от груди сидя в тренажере",
-    "Жим штанги лежа",
-    "Жим штанги 45°",
-    "Пуловер",
-    "Развод гантелей лёжа на доске",
-    "Сведение рук перед собой сидя в тренажере"
-  ],
-  "Бицепс": [
-    "Бицепс сидя в тренажере",
-    "Гантели на бицепс сидя на скамье из виса",
-    "Молоточки сидя",
-    "Молоточки стоя",
-    "Z-штанга на бицепс сидя",
-    "Z-штанга на бицепс стоя"
+    "Жим штанги лёжа",
+    "Жим гантелей лёжа",
+    "Жим штанги на наклонной скамье",
+    "Жим гантелей на наклонной скамье",
+    "Разведение гантелей лёжа",
+    "Сведение рук в тренажёре",
+    "Сведение рук в кроссовере",
+    "Отжимания от пола",
+    "Отжимания на брусьях",
+    "Жим в тренажёре"
   ],
   "Спина": [
-    "Гиперэкстензия",
     "Подтягивания",
-    "Становая",
-    "Тяга к груди сидя",
-    "Тяга штанги к поясу стоя",
-    "Шраги"
-  ],
-  "Трицепс": [
-    "Жим гантели сидя на скамье трицепс вверх",
-    "Трицепс стоя на четвереньках на доске гантеля",
-    "Тяга вниз на тренажере трицепс",
-    "Французский жим"
+    "Тяга верхнего блока",
+    "Тяга штанги в наклоне",
+    "Тяга гантели одной рукой",
+    "Горизонтальная тяга блока",
+    "Тяга Т-грифа",
+    "Становая тяга",
+    "Тяга прямыми руками",
+    "Шраги с гантелями",
+    "Гиперэкстензия"
   ],
   "Плечи": [
-    "Бабочка стоя",
     "Жим гантелей сидя",
     "Жим штанги стоя",
-    "Подъем гантели перед собой на прямой руке",
-    "Подъем Z-штанги перед собой тяга плечи"
+    "Жим Арнольда",
+    "Махи гантелями в стороны",
+    "Махи гантелями перед собой",
+    "Обратная бабочка",
+    "Разведение гантелей в наклоне",
+    "Тяга каната к лицу",
+    "Подъём руки в сторону на блоке",
+    "Жим плеч в тренажёре"
+  ],
+  "Бицепс": [
+    "Подъём штанги на бицепс",
+    "Подъём гантелей на бицепс",
+    "Молотки",
+    "Подъём гантелей на наклонной скамье",
+    "Концентрированный подъём гантели",
+    "Подъём EZ-штанги",
+    "Сгибание рук на скамье Скотта",
+    "Сгибание рук на нижнем блоке",
+    "Обратные сгибания рук",
+    "Сгибание запястий со штангой"
+  ],
+  "Трицепс": [
+    "Разгибание рук на верхнем блоке",
+    "Разгибание рук с канатом",
+    "Французский жим лёжа",
+    "Французский жим с гантелью из-за головы",
+    "Разгибание рук из-за головы на блоке",
+    "Отжимания на брусьях",
+    "Узкий жим штанги лёжа",
+    "Разгибание одной руки на блоке",
+    "Разгибание руки с гантелью в наклоне",
+    "Разгибание рук в тренажёре"
   ],
   "Ноги": [
+    "Приседания со штангой",
+    "Жим ногами",
+    "Разгибание ног в тренажёре",
+    "Сгибание ног в тренажёре",
+    "Румынская тяга",
     "Выпады с гантелями",
-    "Задний квадрицепс в тренажере",
-    "Икры",
-    "Передний квадрицепс в тренажере",
-    "Присед"
-  ],
-  "Пресс": [
-    "Планка",
-    "Пресс"
+    "Болгарские сплит-приседания",
+    "Ягодичный мост",
+    "Подъём на носки стоя",
+    "Приседания в тренажёре Смита"
   ]
 };
+;
 
-// Упражнения, предлагаемые в каждой тренировке независимо от типа
+// Упражнения, предлагаемые в каждой тренировке независимо от типа.
+// Пресс влит в Кардио — секция всегда видна в любой тренировке.
 const universalExercises = {
-  "Кардио": ["Бег", "Пресс", "Скакалка"]
+  "Кардио": [
+    "Беговая дорожка",
+    "Велотренажёр",
+    "Эллиптический тренажёр",
+    "Гребной тренажёр",
+    "Скакалка",
+    "Скручивания",
+    "Подъём ног в висе",
+    "Подъём коленей в упоре",
+    "Планка"
+  ]
 };
 
 // ============ МЕДИА И ОПИСАНИЯ УПРАЖНЕНИЙ ============
 // Анимации лежат в репозитории: assets/exercises/<img>.gif
 // Если файла нет — в превью показывается только описание.
+// ===== Медиа и описания упражнений (ТОП-70) =====
+// Старые имена упражнений из прошлой библиотеки сохранены в конце —
+// они нужны для превью в уже существующих тренировках.
+// Анимации лежат в репозитории: assets/exercises/<img>.gif
+// Если файла нет — в превью показывается только описание.
 const exerciseMedia = {
+  "Беговая дорожка": { img: "running", desc: "Иди или беги на дорожке. Спина ровная, не держись за поручни — они снижают нагрузку. Скорость и наклон подбирай под пульс." },
+  "Велотренажёр": { img: "exercise-bike", desc: "Отрегулируй седло: в нижней точке нога почти прямая. Крути ровным темпом, корпус не раскачивай." },
+  "Эллиптический тренажёр": { img: "elliptical", desc: "Встань на платформы, возьмись за ручки и двигайся по эллипсу, синхронно работая руками. Без прыжков, спина ровная." },
+  "Гребной тренажёр": { img: "rowing-machine", desc: "Зафиксируй ноги, возьмись за рукоять. Греби в порядке: ноги, корпус, руки — и обратно в обратной последовательности." },
   "Жим от груди сидя в тренажере": { img: "chest-press-machine", desc: "Сядь в тренажёр, возьмись за рукояти на уровне груди. Жми от себя до почти прямых рук и плавно возвращай. Плечи и спина прижаты к спинке." },
   "Жим штанги лежа": { img: "bench-press-flat", desc: "Лягте на скамью так, чтобы глаза были под грифом. Поставьте ступни на пол, возьмитесь чуть шире плеч и сохраните прогиб в пояснице. Снимите штангу, на вдохе опустите её к нижней части груди (на уровне сосков) с локтями под ~45°, а на выдохе выжмите вверх по небольшой дуге к глазам, фиксируя прямые локти в верхней точке." },
   "Жим штанги 45°": { img: "bench-press-incline", desc: "На скамье с наклоном 45° жми штангу вверх перед плечами. Акцент на верх груди." },
@@ -96,8 +141,71 @@ const exerciseMedia = {
   "Планка": { img: "plank", desc: "Упор на предплечья и носки, тело — прямая линия. Держи напряжение корпуса, не провисая в пояснице." },
   "Пресс": { img: "crunches", desc: "Лёжа на спине скручивай корпус, отрывая лопатки от пола. Подбородок не тяни к груди." },
   "Бег": { img: "running", desc: "Беги в спокойном темпе, дыша ровно. Корпус слегка вперёд, шаги мягкие." },
-  "Скакалка": { img: "jump-rope", desc: "Прыгай на носках невысоко, вращай скакалку кистями. Держи темп ровным." }
-};
+  "Скакалка": { img: "jump-rope", desc: "Прыгай на носках невысоко, вращай скакалку кистями. Держи темп ровным." },
+  "Жим штанги лёжа": { img: "bench-press-flat", desc: "Лягте на скамью так, чтобы глаза были под грифом. Поставьте ступни на пол, возьмитесь чуть шире плеч и сохраните прогиб в пояснице. Снимите штангу, на вдохе опустите её к нижней части груди (на уровне сосков) с локтями под ~45°, а на выдохе выжмите вверх по небольшой дуге к глазам, фиксируя прямые локти в верхней точке." },
+  "Жим штанги на наклонной скамье": { img: "bench-press-incline", desc: "На скамье с наклоном 45° жми штангу вверх перед плечами. Акцент на верх груди." },
+  "Разведение гантелей лёжа": { img: "dumbbell-fly", desc: "Лёжа разводи гантели в стороны до лёгкого растяжения и сводите обратно. Локти чуть согнуты всё движение." },
+  "Сведение рук в тренажёре": { img: "pec-deck", desc: "Сидя в тренажёре сводите рукояти перед грудью, задержись на секунду и плавно верни. Грудь расправлена." },
+  "Жим в тренажёре": { img: "chest-press-machine", desc: "Сядь в тренажёр, возьмись за рукояти на уровне груди. Жми от себя до почти прямых рук и плавно возвращай. Плечи и спина прижаты к спинке." },
+  "Тяга верхнего блока": { img: "lat-pulldown", desc: "Сидя в тренажёре тяни рукоять к верхней части груди, сводя лопатки. Верни плавно." },
+  "Тяга штанги в наклоне": { img: "barbell-row", desc: "Наклонись с прямой спиной и тяни штангу к поясу, отводя локти назад. Корпус стабилен." },
+  "Становая тяга": { img: "deadlift", desc: "Наклонись к штанге с прямой спиной, возьмись и встань, разгибая таз и колени. Спина прямая всё движение." },
+  "Шраги с гантелями": { img: "shrugs", desc: "Держи вес в прямых руках и поднимай плечи к ушам, затем плавно опускай. Руки не сгибаются." },
+  "Махи гантелями в стороны": { img: "lateral-raise", desc: "Стоя разводи руки в стороны до уровня плеч, слегка согнув локти, и плавно опускай." },
+  "Махи гантелями перед собой": { img: "front-raise", desc: "Стоя поднимай прямую руку с гантелью перед собой до уровня плеч и плавно опускай." },
+  "Подъём EZ-штанги": { img: "ez-bar-curl-standing", desc: "Стоя поднимай Z-штангу сгибанием локтей. Локти у корпуса, без раскачки." },
+  "Разгибание рук на верхнем блоке": { img: "triceps-pushdown", desc: "Стоя у блока жми рукоять вниз, разгибая руки до полного выпрямления. Локти прижаты к корпусу." },
+  "Французский жим лёжа": { img: "french-press", desc: "Лёжа опускай штангу или гантель ко лбу, сгибая локти, и разгибай обратно. Локти смотрят вверх." },
+  "Французский жим с гантелью из-за головы": { img: "overhead-triceps-extension", desc: "Сидя держи гантель над головой на прямых руках. Опускай за голову, сгибая локти, и выжимай обратно." },
+  "Разгибание руки с гантелью в наклоне": { img: "triceps-kickback", desc: "В упоре на скамье отводи гантель назад, разгибая руку до конца. Работает только локоть." },
+  "Приседания со штангой": { img: "squat", desc: "Опускайся, отводя таз назад, до параллели бедра с полом. Спина прямая, колени по линии стоп. Вставай через пятки." },
+  "Разгибание ног в тренажёре": { img: "leg-extension", desc: "Сидя в тренажёре разгибай колени, поднимая рычаг, до полного выпрямления ног. Опускай плавно." },
+  "Сгибание ног в тренажёре": { img: "leg-curl", desc: "Лёг лицом вниз на скамью, заводи пятки к ягодицам, сгибая колени, и плавно возвращай." },
+  "Подъём на носки стоя": { img: "calf-raise", desc: "Встань носками на платформу и поднимайся на носки до максимума, затем опускайся ниже уровня ступней." },
+  "Скручивания": { img: "crunches", desc: "Лёжа на спине скручивай корпус, отрывая лопатки от пола. Подбородок не тяни к груди." },
+  "Жим гантелей лёжа": { img: "dumbbell-bench-press", desc: "Лёжа на скамье держи гантели над грудью ладонями вперёд. Опускай до уровня груди с локтями под ~45° к корпусу и выжимай вверх, сводя гантели над грудью." },
+  "Жим гантелей на наклонной скамье": { img: "incline-dumbbell-press", desc: "На скамье с наклоном ~45° выжимай гантели вверх перед плечами. Опускай до уровня верха груди, локти под углом к корпусу. Акцент на верх груди." },
+  "Сведение рук в кроссовере": { img: "cable-crossover", desc: "Стоя между блоками, слегка наклонись вперёд и сведи рукояти перед грудью по дуге. Задержись на секунду и плавно отпусти, сохраняя лёгкий изгиб локтей." },
+  "Отжимания от пола": { img: "push-up", desc: "Упор лёжа на прямых руках, ладони чуть шире плеч. Опускайся до лёгкого касания грудью пола, локти под ~45° к корпусу, и выжимайся вверх. Корпус — прямая линия." },
+  "Отжимания на брусьях": { img: "chest-dips", desc: "В упоре на брусьях опускайся, слегка наклоняя корпус вперёд, пока плечи не окажутся ниже локтей, и выжимайся вверх. Локти не разводи далеко в стороны." },
+  "Тяга гантели одной рукой": { img: "dumbbell-row", desc: "В упоре на скамье одной рукой тяни гантель к поясу, отводя локоть назад вдоль корпуса. Опускай плавно до полного растяжения. Спина прямая." },
+  "Горизонтальная тяга блока": { img: "seated-cable-row", desc: "Сидя, ноги упёрты в платформу, тяни рукоять к поясу, отводя локти назад и сводя лопатки. Верни рукоять плавно, не выпрямляя спину." },
+  "Тяга Т-грифа": { img: "t-bar-row", desc: "Стоя над грифом, возьмись за рукояти и тяни вес к поясу с прямой спиной. Корпус зафиксирован в наклоне, локти идут вдоль тела." },
+  "Тяга прямыми руками": { img: "straight-arm-pulldown", desc: "Стоя у верхнего блока, держи канат или рукоять прямыми руками и тяни вниз к бёдрам по дуге. Локти не сгибаются, движение — в плечах." },
+  "Жим Арнольда": { img: "arnold-press", desc: "Сидя держи гантели перед плечами ладонями к себе. Выжимай вверх, разворачивая ладони наружу, и в верхней точке они смотрят вперёд. Опускай по тому же пути." },
+  "Обратная бабочка": { img: "reverse-pec-deck", desc: "Сидя в тренажёре лицом к спинке сводите рычаги за спину, сводя лопатки. Задержись на секунду и плавно отпусти. Работает задняя дельта." },
+  "Разведение гантелей в наклоне": { img: "bent-over-reverse-fly", desc: "Наклонись с прямой спиной почти до горизонтали и разводи гантели в стороны до уровня плеч. Локти слегка согнуты, движение без раскачки." },
+  "Тяга каната к лицу": { img: "face-pull", desc: "Стоя у верхнего блока, тяни канат к лицу, разводя руки в стороны и вращая плечи наружу. Локти на уровне плеч, лопатки сводятся в конце." },
+  "Подъём руки в сторону на блоке": { img: "cable-lateral-raise", desc: "Стоя боком к нижнему блоку, поднимай прямую руку с рукоятью в сторону до уровня плеч и плавно опускай. Корпус неподвижен." },
+  "Жим плеч в тренажёре": { img: "shoulder-press-machine", desc: "Сядь в тренажёр, возьмись за рукояти на уровне плеч и выжимай вверх до почти прямых рук. Опускай плавно до уровня ушей. Спина прижата к спинке." },
+  "Подъём штанги на бицепс": { img: "barbell-curl", desc: "Стоя поднимай штангу сгибанием локтей до сокращения бицепса. Локти у корпуса, корпус не раскачивай, опускай плавно." },
+  "Подъём гантелей на бицепс": { img: "dumbbell-curl", desc: "Стоя или сидя сгибай руки с гантелями до сокращения бицепса, ладони смотрят вперёд. Опускай плавно, без раскачки корпуса." },
+  "Молотки": { img: "hammer-curl", desc: "Поднимай гантели нейтральным хватом — ладони внутрь, как молот. Работает брахиалис и предплечья. Корпус не раскачивай." },
+  "Подъём гантелей на наклонной скамье": { img: "incline-dumbbell-curl", desc: "Лёжа на скамье с наклоном ~45°, руки с гантелями свободно свисают. Сгибай локти, поднимая гантели, — в такой позе бицепс растянут сильнее всего." },
+  "Концентрированный подъём гантели": { img: "concentration-curl", desc: "Сидя, упрись локтем во внутреннюю поверхность бедра и сгибай руку с гантелью. Движение только в локте, в верхней точке задержись на секунду." },
+  "Сгибание рук на скамье Скотта": { img: "preacher-curl", desc: "Положи руки на наклонную подушку скамьи Скотта и сгибай локти с штангой или гантелями. Опускай до полного растяжения бицепса." },
+  "Сгибание рук на нижнем блоке": { img: "cable-curl", desc: "Стоя у нижнего блока, тяни рукоять к плечам сгибанием локтей. Локти прижаты к корпусу, опускай плавно против сопротивления." },
+  "Обратные сгибания рук": { img: "reverse-curl", desc: "Сгибай руки хватом сверху — ладони смотрят вниз. Работает брахиалис и предплечья. Локти у корпуса, без раскачки." },
+  "Сгибание запястий со штангой": { img: "barbell-wrist-curl", desc: "Предплечья на скамье или бёдрах, кисти со штангой свисают. Сгибай и разгибай только кисти — работает предплечье." },
+  "Разгибание рук с канатом": { img: "rope-pushdown", desc: "Стоя у верхнего блока, жми канат вниз, разводя концы в стороны в нижней точке. Локти прижаты к корпусу, движение только в локтях." },
+  "Разгибание рук из-за головы на блоке": { img: "overhead-cable-triceps-extension", desc: "Стоя спиной к верхнему блоку, наклонись вперёд и разгибай руки из-за головы. Локти направлены вперёд и не расходятся." },
+  "Узкий жим штанги лёжа": { img: "close-grip-bench-press", desc: "Ляг на скамью и возьмись за гриф узким хватом — на ширине плеч. Опускай штангу к низу груди с локтями вдоль корпуса и выжимай вверх. Акцент на трицепс." },
+  "Разгибание одной руки на блоке": { img: "one-arm-cable-pushdown", desc: "Стоя боком к верхнему блоку, разгибай одну руку вниз до полного выпрямления. Корпус стабилен, работай плавно в обе стороны." },
+  "Разгибание рук в тренажёре": { img: "triceps-extension-machine", desc: "Стоя в тренажёре, жми рычаг вниз разгибанием локтей до полного выпрямления рук. Локти прижаты к корпусу, опускай плавно." },
+  "Жим ногами": { img: "leg-press", desc: "Сидя в тренажёре, стопы на платформе чуть шире плеч. Выжимай платформу до почти прямых ног и опускай до угла ~90° в коленях. Поясница прижата." },
+  "Румынская тяга": { img: "romanian-deadlift", desc: "Держи штангу или гантели на прямых руках и опускай их вдоль ног, отводя таз назад, до растяжения задней поверхности бедра. Спина прямая, колени слегка согнуты." },
+  "Болгарские сплит-приседания": { img: "bulgarian-split-squat", desc: "Заднюю стопу положи на скамью позади себя и опускайся на передней ноге до угла ~90° в колене. Вставай через пятку передней ноги." },
+  "Ягодичный мост": { img: "glute-bridge", desc: "Лёжа на спине, ноги согнуты, поднимай таз вверх, сжимая ягодицы, до прямой линии с корпусом. В верхней точке задержись на секунду." },
+  "Приседания в тренажёре Смита": { img: "smith-machine-squat", desc: "Встань под гриф тренажёра Смита и приседай до параллели бедра с полом. Спина прямая, колени по линии стоп. Направляющая помогает держать траекторию." },
+  "Подъём ног в висе": { img: "hanging-leg-raise", desc: "Вися на перекладине, поднимай прямые ноги до уровня таза и выше, скручивая таз вверх. Опускай плавно, без раскачки корпуса." },
+  "Подъём коленей в упоре": { img: "knee-raise", desc: "В упоре на локтях поднимай колени к груди, скручивая корпус. Опускай плавно. Плечи не задирай к ушам." },
+  "Боковая планка": { img: "side-plank", desc: "Опора на предплечье и бок стопы, тело — прямая линия. Держи корпус напряжённым, таз не провисает. Держи на каждой стороне." },
+  "Велосипед": { img: "bicycle-crunch", desc: "Лёжа на спине, руками за головой, поочерёдно тяни локоть к противоположному колену, крутя «педали» ногами. Движение — скручивание корпуса." },
+  "Русские скручивания": { img: "russian-twist", desc: "Сидя с приподнятыми стопами, поворачивай корпус в стороны, держа вес или сложенные руки перед грудью. Движение — от корпуса, не от рук." },
+  "Скручивания на верхнем блоке": { img: "cable-crunch", desc: "Стоя лицом к верхнему блоку, возьмись за канат у головы и скручивай корпус вниз, сгибаясь в пояснице. Работает пресс — тянуть надо корпусом, не руками." },
+  "Обратные скручивания": { img: "reverse-crunch", desc: "Лёжа на спине, поднимай таз, подтягивая колени к груди — работают нижние части пресса. Лопатки остаются на полу." },
+  "Колесо для пресса": { img: "ab-wheel-rollout", desc: "В упоре на коленях катись колесом вперёд, вытягивая корпус в прямую линию, не прогибаясь в пояснице. Возвращайся силой пресса." }
+};;
 
 function getExerciseDesc(name) {
   const m = exerciseMedia[name];
@@ -106,7 +214,7 @@ function getExerciseDesc(name) {
 
 // Группы мышц, доступные при создании тренировки. Порядок в списке —
 // канонический: он задаёт порядок групп в названии тренировки
-const MUSCLE_GROUPS = ["Грудь", "Спина", "Плечи", "Ноги", "Бицепс", "Трицепс", "Пресс"];
+const MUSCLE_GROUPS = ["Грудь", "Спина", "Ноги", "Кардио", "Бицепс", "Трицепс", "Плечи"];
 
 // Чип «Другое» — особый режим: тренировка без привязки к группам,
 // в выборе упражнений показываются все известные упражнения
@@ -207,6 +315,46 @@ function animateRemove(container, after) {
     container.style.opacity = '0';
   }, 210);
   setTimeout(after, 470);
+}
+
+// ============ ДИАЛОГ ПОДТВЕРЖДЕНИЯ (вместо нативного confirm) ============
+// Нативный confirm() блокирует страницу: свайпнутая плашка «замерзает»
+// открытой, пока окно не закрыто. Свой диалог ничего не блокирует — строка
+// успевает спокойно отъехать на место. Вид — как у системного алерта iOS.
+function showConfirm(message, { okLabel = 'OK', cancelLabel = 'Отмена', danger = false } = {}) {
+  return new Promise(resolve => {
+    const ov = document.createElement('div');
+    ov.className = 'ios-confirm-overlay';
+    ov.innerHTML = `
+      <div class="ios-confirm" role="alertdialog" aria-live="assertive">
+        <div class="ios-confirm-msg">${escapeHtml(message)}</div>
+        <div class="ios-confirm-actions">
+          <button type="button" class="ios-confirm-cancel">${escapeHtml(cancelLabel)}</button>
+          <button type="button" class="ios-confirm-ok${danger ? ' danger' : ''}">${escapeHtml(okLabel)}</button>
+        </div>
+      </div>`;
+    document.body.appendChild(ov);
+    // Двойной rAF: класс навешивается после вставки в DOM — иначе браузер
+    // может склеить появление и переход, и анимация не проиграется
+    requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add('open')));
+    const done = v => {
+      ov.classList.remove('open');
+      setTimeout(() => ov.remove(), 200);
+      resolve(v);
+    };
+    ov.querySelector('.ios-confirm-cancel').addEventListener('click', () => done(false));
+    ov.querySelector('.ios-confirm-ok').addEventListener('click', () => done(true));
+    ov.addEventListener('click', e => { if (e.target === ov) done(false); });
+  });
+}
+
+// Строка под подтверждением спокойно закрывается: снимаем классы свайпа
+// и драга — дальше работает штатный transition у .swipe-content
+function closeSwipeRow(container) {
+  if (!container) return;
+  const content = container.querySelector('.swipe-content');
+  if (content) { content.classList.remove('swiped'); content.classList.remove('swiped-rep'); content.style.transform = ''; }
+  container.classList.remove('drag-rep'); container.classList.remove('drag-del');
 }
 
 // ============ AUTH + STORAGE (Supabase) ============
@@ -314,7 +462,8 @@ async function migrateFromShared() {
     localStorage.setItem(MIGRATION_MARKER, '1'); // в любом случае больше не спрашиваем
     if (error) return;
     if (data && data.data && Array.isArray(data.data.trainings) && data.data.trainings.length) {
-      if (!confirm(`Найдены общие данные (${data.data.trainings.length} тренировок). Перенести их в этот аккаунт?`)) return;
+      const ok = await showConfirm(`Найдены общие данные (${data.data.trainings.length} тренировок). Перенести их в этот аккаунт?`);
+      if (!ok) return;
       state.trainings = data.data.trainings;
       normalizeTitles();
       persistLocal();
@@ -1269,18 +1418,25 @@ function getSelectedChips() {
 
 function openAddTraining() {
   const today = new Date().toISOString().slice(0, 10);
-  const chips = [...MUSCLE_GROUPS, OTHER_CHIP].map(g =>
+  const chips = MUSCLE_GROUPS.filter(g => g !== 'Кардио').map(g =>
     `<button type="button" class="muscle-chip" onclick="toggleMuscleChip(this)">${escapeHtml(g)}</button>`
-  ).join('');
+  ).join('') +
+    `<button type="button" class="muscle-chip chip-wide" onclick="toggleMuscleChip(this)">${escapeHtml(OTHER_CHIP)}</button>`;
   openModal(`
     <h2 id="modal-title-live">Новая тренировка</h2>
     <form onsubmit="handleAddTraining(event)">
       <label>Группы мышц</label>
       <div class="muscle-chips" id="muscle-chips">${chips}</div>
-      <label>Дата</label>
-      <input name="date" type="date" value="${today}" required>
-      <label>Вес тела (кг)</label>
-      <input name="bodyWeight" type="number" step="0.1" inputmode="decimal" placeholder="необязательно">
+      <div class="meta-fields">
+        <div class="meta-field">
+          <label>Дата</label>
+          <input name="date" type="date" value="${today}" required>
+        </div>
+        <div class="meta-field">
+          <label>Вес (кг)</label>
+          <input name="bodyWeight" type="number" step="0.1" inputmode="decimal" placeholder="кг">
+        </div>
+      </div>
       <div class="modal-actions">
         <button type="button" onclick="closeModal()">Отмена</button>
         <button type="submit" class="primary">Создать</button>
@@ -1335,19 +1491,24 @@ function handleAddTraining(ev) {
 }
 
 function deleteTraining(id, el) {
-  if (!confirm('Удалить тренировку?')) return;
-  animateRemove(el, () => {
-    state.trainings = state.trainings.filter(t => t.id !== id);
-    persist();
-    if (state.trainings.length === 0 || state.currentTrainingId === id) goHome();
-    else render();
+  closeSwipeRow(el); // плашка сразу отъезжает, диалог не держит её открытой
+  showConfirm('Удалить тренировку?', { danger: true }).then(ok => {
+    if (!ok) return;
+    animateRemove(el, () => {
+      state.trainings = state.trainings.filter(t => t.id !== id);
+      persist();
+      if (state.trainings.length === 0 || state.currentTrainingId === id) goHome();
+      else render();
+    });
   });
 }
 // Повтор тренировки: копия с тем же названием и тем же набором упражнений
 // (в том же порядке), но подходы пустые — заполняются заново. Дата — сегодня
 function repeatTraining(id, el) {
-  if (!confirm('Повторить тренировку?')) return;
-  const srcTraining = state.trainings.find(t => t.id === id);
+  closeSwipeRow(el);
+  showConfirm('Повторить тренировку?').then(ok => {
+    if (!ok) return;
+    const srcTraining = state.trainings.find(t => t.id === id);
   if (!srcTraining) return;
   const copy = {
     id: uid(),
@@ -1358,9 +1519,10 @@ function repeatTraining(id, el) {
   };
   state.trainings.push(copy);
   persist();
-  state.currentTrainingId = copy.id;
-  state.view = 'training';
-  render();
+    state.currentTrainingId = copy.id;
+    state.view = 'training';
+    render();
+  });
 }
 function updateTrainingDate(id, v) { const t = state.trainings.find(t => t.id === id); if (t) { t.date = v; persist(); render(); } }
 function updateTrainingWeight(id, v) { const t = state.trainings.find(t => t.id === id); if (t) { t.bodyWeight = parseFloat(v) || null; persist(); render(); } }
@@ -1400,6 +1562,34 @@ function getCustomExercisesForTitle(title) {
 // строки-кнопки обращаются к нему по индексу, чтобы не подставлять
 // названия прямо в атрибуты onclick
 let exPickerNames = [];
+// Аккордеон категорий в мультигрупповых тренировках:
+// открыта не более чем одна секция за раз
+function toggleExAccordion(header) {
+  if (exPreviewOpen) return; // долгий тап по строке не должен сворачивать секцию
+  const acc = header.closest('.ex-acc');
+  if (!acc) return;
+  const body = acc.querySelector('.ex-acc-body');
+  const wasOpen = acc.classList.contains('open');
+  // Сворачиваем прочие открытые секции — в каждый момент открыта одна
+  const picker = header.closest('.ex-picker');
+  if (picker) {
+    picker.querySelectorAll('.ex-acc.open').forEach(other => {
+      if (other === acc) return;
+      other.classList.remove('open');
+      const ob = other.querySelector('.ex-acc-body');
+      if (ob) ob.style.maxHeight = '0px';
+    });
+  }
+  if (wasOpen) {
+    acc.classList.remove('open');
+    body.style.maxHeight = '0px';
+  } else {
+    acc.classList.add('open');
+    body.style.maxHeight = body.scrollHeight + 'px';
+    // Доскролл к открытой секции после завершения анимации
+    setTimeout(() => acc.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 330);
+  }
+}
 
 function buildExGroupRows(label, names, currentExNames) {
   const available = names.filter(n => !currentExNames.includes(n));
@@ -1424,18 +1614,36 @@ function openAddExercise() {
   let recommendedRowsHTML = '';
 
   const customExercises = getCustomExercisesForTitle(t.title);
-  if (customExercises.length) recommendedRowsHTML += buildExGroupRows('Свои', customExercises, currentExNames);
 
   // В режиме «Другое» показываются секции всех групп — известные упражнения целиком
   const titleGroups = t.title === OTHER_CHIP ? [...MUSCLE_GROUPS] : t.title.split(' - ');
-  for (const g of titleGroups) {
-    const exercises = exercisesByGroup[g.trim()];
-    if (!exercises) continue;
-    recommendedRowsHTML += buildExGroupRows(g.trim(), exercises, currentExNames);
+  // Две и более групп — категории показываются свёрнутыми (аккордеон):
+  // тап по категории раскрывает её, остальные остаются свёрнутыми
+  const isMulti = titleGroups.length > 1;
+  // Все секции рендерятся аккордеоном. В одиночной группе первая непустая
+  // секция сразу раскрыта (класс open) — та же панель, просто развёрнутая
+  // Секции пикера: сначала группы из названия в каноническом порядке
+  // MUSCLE_GROUPS, затем Кардио — всегда в конце списка, после неё — «Свои».
+  // Кардио живёт в universalExercises, поэтому из цикла групп она исключена
+  // и добавляется один раз перед «Своими».
+  const sectionDefs = [];
+  const isOther = t.title === OTHER_CHIP;
+  for (const raw of MUSCLE_GROUPS) {
+    const g = raw.trim();
+    const inTitle = titleGroups.some(x => x.trim() === g);
+    if (!inTitle && !isOther) continue;
+    if (exercisesByGroup[g]) sectionDefs.push([g, exercisesByGroup[g]]);
   }
-
   for (const [g, exercises] of Object.entries(universalExercises)) {
-    recommendedRowsHTML += buildExGroupRows(g, exercises, currentExNames);
+    sectionDefs.push([g, exercises]);
+  }
+  if (customExercises.length) sectionDefs.push(['Свои', customExercises]);
+  let firstAvailableLabel = '';
+  for (const [label, names] of sectionDefs) {
+    if (names.some(n => !currentExNames.includes(n))) { firstAvailableLabel = label; break; }
+  }
+  for (const [label, names] of sectionDefs) {
+    recommendedRowsHTML += buildExAccordion(label, names, currentExNames, !isMulti && label === firstAvailableLabel);
   }
 
   const allNames = allExerciseNames().filter(n => !currentExNames.includes(n));
@@ -1444,7 +1652,7 @@ function openAddExercise() {
     ${recommendedRowsHTML ? `
       <div class="ex-group-title">Рекомендованные для «${escapeHtml(t.title)}»</div>
       <div class="ex-picker">${recommendedRowsHTML}</div>
-      <p class="ex-picker-hint">Тап — добавить · долгий тап — как делать</p>
+      <p class="ex-picker-hint">Тап по категории — свернуть/развернуть · тап — добавить · долгий тап — как делать</p>
     ` : ''}
     <form onsubmit="handleAddExercise(event)">
       <label>Введите вручную:</label>
@@ -1456,6 +1664,14 @@ function openAddExercise() {
       </div>
     </form>
   `);
+  // Авто-раскрытие: выставляем высоту тела открытой секции после вставки в DOM
+  requestAnimationFrame(() => {
+    const picker = document.querySelector('.ex-picker');
+    if (!picker) return;
+    picker.querySelectorAll('.ex-acc.open .ex-acc-body').forEach(body => {
+      body.style.maxHeight = body.scrollHeight + 'px';
+    });
+  });
   // Автофокус на поле ввода только если список рекомендованных пуст,
   // иначе клавиатура закроет собой список упражнений
   if (!recommendedRowsHTML) setTimeout(() => $('input[name=name]')?.focus(), 100);
@@ -1493,6 +1709,32 @@ function preloadExImage(name) {
 // Точка начала касания: если палец сдвинулся дальше порога — это скролл,
 // а не зажатие, и таймер превью отменяется
 let exPressX = 0, exPressY = 0;
+
+// Секция аккордеона: заголовок-категория со счётчиком и свёрнутый список.
+// Индексы exPickerNames назначаются при построении — сворачивание через CSS
+// на них не влияет, долгий тап и тап по строкам работают как раньше
+function buildExAccordion(label, names, currentExNames, isOpen = false) {
+  const available = names.filter(n => !currentExNames.includes(n));
+  if (!available.length) return '';
+  let rows = '';
+  for (const n of available) {
+    const idx = exPickerNames.push(n) - 1;
+    const hint = exerciseMedia[n] ? '<span class="ex-option-hint">ⓘ</span>' : '';
+    rows += `<div class="ex-option" oncontextmenu="return false"
+      ontouchstart="startExPreview(event, this, ${idx})" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)"
+      onmousedown="startExPreview(event, this, ${idx})" onmouseup="endExPreview()" onmouseleave="endExPreview()"
+      onclick="exOptionClick(${idx})"><span>${escapeHtml(n)}</span>${hint}</div>`;
+  }
+  return `
+    <div class="ex-acc${isOpen ? ' open' : ''}">
+      <div class="ex-acc-header" onclick="toggleExAccordion(this)">
+        <span class="ex-acc-name">${escapeHtml(label)}</span>
+        <span class="ex-acc-count">${available.length}</span>
+        <span class="ex-acc-chevron">›</span>
+      </div>
+      <div class="ex-acc-body">${rows}</div>
+    </div>`;
+}
 
 function startExPreview(ev, row, idx) {
   cancelExPress();
@@ -1595,10 +1837,13 @@ function handleAddExercise(ev) {
   quickAddExercise(name);
 }
 function deleteExercise(id, el) {
-  if (!confirm('Удалить упражнение?')) return;
-  animateRemove(el, () => {
-    const t = getCurrentTraining(); if (t) t.exercises = t.exercises.filter(e => e.id !== id);
-    persist(); backToTraining();
+  closeSwipeRow(el);
+  showConfirm('Удалить упражнение?', { danger: true }).then(ok => {
+    if (!ok) return;
+    animateRemove(el, () => {
+      const t = getCurrentTraining(); if (t) t.exercises = t.exercises.filter(e => e.id !== id);
+      persist(); backToTraining();
+    });
   });
 }
 
@@ -1664,11 +1909,14 @@ function handleSet(ev, editId) {
 }
 function editSet(id) { const e = getCurrentExercise(); const s = e.sets.find(x => x.id === id); if (s) openAddSet(s); }
 function deleteSet(id, el) {
-  if (!confirm('Удалить подход?')) return;
-  animateRemove(el, () => {
-    const e = getCurrentExercise();
-    if (e) e.sets = e.sets.filter(s => s.id !== id);
-    persist(); render();
+  closeSwipeRow(el);
+  showConfirm('Удалить подход?', { danger: true }).then(ok => {
+    if (!ok) return;
+    animateRemove(el, () => {
+      const e = getCurrentExercise();
+      if (e) e.sets = e.sets.filter(s => s.id !== id);
+      persist(); render();
+    });
   });
 }
 
@@ -1893,11 +2141,13 @@ function showGymPass(code) {
 }
 
 function resetGymPass() {
-  if (!confirm('Сбросить сохранённый штрихкод?')) return;
-  saveGymPass('');
-  persist();
-  closeGymPassViews();
-  startGymPassScan();
+  showConfirm('Сбросить сохранённый штрихкод?', { danger: true }).then(ok => {
+    if (!ok) return;
+    saveGymPass('');
+    persist();
+    closeGymPassViews();
+    startGymPassScan();
+  });
 }
 
 // Центральная зона прицела: 90% ширины и 45% высоты кадра. Без зума.
@@ -2324,14 +2574,21 @@ function importData(input) {
   reader.onload = e => {
     try {
       const data = JSON.parse(e.target.result); if (!data.trainings) throw new Error('нет поля trainings');
-      if (!confirm('Заменить текущие данные?')) return;
-      state.trainings = data.trainings; persist(); closeModal(); render();
-      alert('Импортировано тренировок: ' + state.trainings.length);
+      showConfirm('Заменить текущие данные?', { danger: true }).then(ok => {
+        if (!ok) return;
+        state.trainings = data.trainings; persist(); closeModal(); render();
+        alert('Импортировано тренировок: ' + state.trainings.length);
+      });
     } catch (err) { alert('Ошибка: ' + err.message); }
   };
   reader.readAsText(f);
 }
-function clearAll() { if (!confirm('Удалить ВСЕ данные? Необратимо.')) return; state.trainings = []; persist(); closeModal(); goHome(); }
+function clearAll() {
+  showConfirm('Удалить ВСЕ данные? Необратимо.', { danger: true }).then(ok => {
+    if (!ok) return;
+    state.trainings = []; persist(); closeModal(); goHome();
+  });
+}
 
 function openImportFromText() {
   openModal(`
@@ -2349,8 +2606,10 @@ function openImportFromText() {
 function doImportFromText() {
   const text = $('#import-text').value; const parsed = parseTrainingText(text);
   if (!parsed.length) { alert('Не удалось распознать тренировки'); return; }
-  if (!confirm(`Найдено ${parsed.length} тренировок. Добавить их к текущим?`)) return;
-  state.trainings.push(...parsed); persist(); closeModal(); render(); alert(`Добавлено тренировок: ${parsed.length}`);
+  showConfirm(`Найдено ${parsed.length} тренировок. Добавить их к текущим?`).then(ok => {
+    if (!ok) return;
+    state.trainings.push(...parsed); persist(); closeModal(); render(); alert(`Добавлено тренировок: ${parsed.length}`);
+  });
 }
 
 function parseTrainingText(text) {
