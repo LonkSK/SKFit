@@ -189,6 +189,7 @@ function escapeHtml(s) {
       transition: transform .2s cubic-bezier(0.4,0,1,1), opacity .2s ease;
     }
     .swipe-container.removing .delete-action { opacity: 0; transition: opacity .2s ease; }
+    .swipe-container.removing::before, .swipe-container.removing::after { opacity: 0; }
     /* во время перетаскивания пальцем плавность отключена — плашка следует за пальцем 1:1 */
     .swipe-content.dragging { transition: none !important; }
   `;
@@ -607,7 +608,8 @@ function renderTrainingList(sorted) {
     listHtml += `<div class="month-header">${month}</div>`;
     listHtml += trainings.map(t => {
       return `
-        <div class="swipe-container">
+        <div class="swipe-container" data-training-id="${t.id}">
+          <button class="repeat-action" onclick="event.stopPropagation(); repeatTraining('${t.id}', this.closest('.swipe-container'))">Повторить</button>
           <button class="delete-action" onclick="event.stopPropagation(); deleteTraining('${t.id}', this.closest('.swipe-container'))">Удалить</button>
           <div class="swipe-content list-item" onclick="handleListItemClick(event, 'openTraining', '${t.id}')">
             <div class="list-item-main">
@@ -761,7 +763,7 @@ function viewTraining() {
       </div>
       <h2 class="section-title">Упражнения</h2>
       ${t.exercises.length === 0 ? '<p class="muted">Нет упражнений. Добавь первое!</p>' : t.exercises.map(e => `
-        <div class="swipe-container">
+        <div class="swipe-container" data-exercise-id="${e.id}">
           <button class="delete-action" onclick="event.stopPropagation(); deleteExercise('${e.id}', this.closest('.swipe-container'))">Удалить</button>
           <div class="swipe-content list-item" onclick="handleListItemClick(event, 'openExercise', '${e.id}')">
             <div class="list-item-main">
@@ -797,7 +799,7 @@ function viewExercise() {
       ` : ''}
       <h2 class="section-title">Подходы</h2>
       ${e.sets.length === 0 ? '<p class="muted">Нет подходов</p>' : e.sets.map((s, i) => `
-        <div class="swipe-container">
+        <div class="swipe-container" data-set-id="${s.id}">
           <button class="delete-action" onclick="event.stopPropagation(); deleteSet('${s.id}', this.closest('.swipe-container'))">Удалить</button>
           <div class="swipe-content list-item" onclick="handleListItemClick(event, 'editSet', '${s.id}')">
             <div class="set-index">${i + 1}</div>
@@ -990,7 +992,7 @@ function calFlip(x, delta) {
 }
 
 function initGestures() {
-  let dragStarted = false, dragBase = 0;
+  let dragStarted = false, dragBase = 0, canRepeat = false;
   document.addEventListener('touchstart', e => {
     const touch = e.touches[0];
     touchStartX = touch.clientX;
@@ -1006,12 +1008,22 @@ function initGestures() {
     }
     isEdgeSwipe = touch.clientX < 30;
 
+    // Сброс драг-классов направления с прошлых перетаскиваний
+    document.querySelectorAll('.swipe-container.drag-rep, .swipe-container.drag-del').forEach(c => {
+      c.classList.remove('drag-rep'); c.classList.remove('drag-del');
+    });
+
     activeSwipeElement = e.target.closest('.swipe-content');
     if (activeSwipeElement) {
-      document.querySelectorAll('.swipe-content.swiped').forEach(el => {
-        if (el !== activeSwipeElement) el.classList.remove('swiped');
+      document.querySelectorAll('.swipe-content.swiped, .swipe-content.swiped-rep').forEach(el => {
+        if (el !== activeSwipeElement) { el.classList.remove('swiped'); el.classList.remove('swiped-rep'); }
       });
-      dragBase = activeSwipeElement.classList.contains('swiped') ? -80 : 0;
+      dragBase = activeSwipeElement.classList.contains('swiped') ? -80
+               : activeSwipeElement.classList.contains('swiped-rep') ? 80 : 0;
+      // Повторить есть только у строк тренировок: у упражнений и подходов
+      // движение вправо остаётся с сопротивлением
+      const cont = activeSwipeElement.closest('.swipe-container');
+      canRepeat = !!(cont && cont.querySelector('.repeat-action'));
     }
   }, { passive: true });
 
@@ -1075,9 +1087,15 @@ function initGestures() {
     if (dragStarted) {
       e.preventDefault();
       let x = dragBase + dx;
-      if (x > 0) x = x * 0.3;                      // сопротивление при попытке увести вправо
+      if (x > 0) x = canRepeat ? (x > 80 ? 80 + (x - 80) * 0.3 : x) : x * 0.3; // вправо открывает «Повторить», иначе сопротивление
       if (x < -80) x = -80 + (x + 80) * 0.3;       // сопротивление дальше полного открытия
       activeSwipeElement.style.transform = `translateX(${x}px)`;
+      // направление драга в реальном времени: заливка следует за пальцем
+      const c = activeSwipeElement.closest('.swipe-container');
+      if (c) {
+        c.classList.toggle('drag-rep', canRepeat && x > 40);
+        c.classList.toggle('drag-del', x < -40);
+      }
     }
   }, { passive: false });
 
@@ -1100,14 +1118,42 @@ function initGestures() {
       const el = activeSwipeElement;
       el.classList.remove('dragging');
       el.style.transform = '';
+      // до подтверждения строка возвращается в закрытый вид: окно диалога
+      // не должно висеть над строкой, «залитой» цветом действия
+      const cont0 = el.closest('.swipe-container');
+      if (cont0) { cont0.classList.remove('drag-rep'); cont0.classList.remove('drag-del'); }
       const totalX = dragBase + deltaX;
-      if (totalX < -40) el.classList.add('swiped');
-      else el.classList.remove('swiped');
       suppressClickUntil = Date.now() + 400; // тап после перетаскивания не открывает строку
+      const cont = el.closest('.swipe-container');
+      const tid = cont ? cont.getAttribute('data-training-id') : null;
+      // Дожатие дальше полного открытия (зона сопротивления) — действие
+      // срабатывает само по отпусканию пальца, как в нативных списках iOS.
+      // Вправо — «Повторить» сразу; влево — «Удалить» с подтверждением
+      const eid = cont ? cont.getAttribute('data-exercise-id') : null;
+      const sid = cont ? cont.getAttribute('data-set-id') : null;
+      // вправо — «Повторить» только у тренировок; у упражнений и подходов
+      // правый жест всегда возвращает строку на место
+      if (tid && totalX > 110) {
+        el.classList.remove('swiped'); el.classList.remove('swiped-rep');
+        repeatTraining(tid, cont);
+      } else if (tid && totalX < -110) {
+        el.classList.remove('swiped'); el.classList.remove('swiped-rep');
+        deleteTraining(tid, cont);
+      } else if (eid && totalX < -110) {
+        el.classList.remove('swiped'); el.classList.remove('swiped-rep');
+        deleteExercise(eid, cont);
+      } else if (sid && totalX < -110) {
+        el.classList.remove('swiped'); el.classList.remove('swiped-rep');
+        deleteSet(sid, cont);
+      } else if (totalX < -40) { el.classList.add('swiped'); el.classList.remove('swiped-rep'); }
+      else if (canRepeat && totalX > 40) { el.classList.add('swiped-rep'); el.classList.remove('swiped'); }
+      else { el.classList.remove('swiped'); el.classList.remove('swiped-rep'); }
     } else if (activeSwipeElement && deltaY < 60) {
       // быстрый флик без перетаскивания — прежнее пороговое поведение
-      if (deltaX < -40) activeSwipeElement.classList.add('swiped');
-      else if (deltaX > 40) activeSwipeElement.classList.remove('swiped');
+      const total = dragBase + deltaX;
+      if (total < -40) { activeSwipeElement.classList.add('swiped'); activeSwipeElement.classList.remove('swiped-rep'); }
+      else if (canRepeat && total > 40) { activeSwipeElement.classList.add('swiped-rep'); activeSwipeElement.classList.remove('swiped'); }
+      else if (Math.abs(deltaX) > 40) { activeSwipeElement.classList.remove('swiped'); activeSwipeElement.classList.remove('swiped-rep'); }
     }
 
     isEdgeSwipe = false;
@@ -1115,7 +1161,15 @@ function initGestures() {
     dragStarted = false;
   }, { passive: true });
 
-  document.addEventListener('touchcancel', () => { if (calDrag) endCalDrag(); });
+  document.addEventListener('touchcancel', () => {
+    if (activeSwipeElement) {
+      activeSwipeElement.classList.remove('dragging');
+      activeSwipeElement.style.transform = '';
+      const c = activeSwipeElement.closest('.swipe-container');
+      if (c) { c.classList.remove('drag-rep'); c.classList.remove('drag-del'); }
+    }
+    if (calDrag) endCalDrag();
+  });
 }
 
 function handleSwipeBack() {
@@ -1138,8 +1192,9 @@ function handleSwipeBack() {
 function handleListItemClick(ev, action, id) {
   if (Date.now() < suppressClickUntil) return;
   const content = ev.currentTarget;
-  if (content.classList.contains('swiped')) {
+  if (content.classList.contains('swiped') || content.classList.contains('swiped-rep')) {
     content.classList.remove('swiped');
+    content.classList.remove('swiped-rep');
     return;
   }
   if (action === 'openTraining') openTraining(id);
@@ -1218,11 +1273,10 @@ function openAddTraining() {
     `<button type="button" class="muscle-chip" onclick="toggleMuscleChip(this)">${escapeHtml(g)}</button>`
   ).join('');
   openModal(`
-    <h2>Новая тренировка</h2>
+    <h2 id="modal-title-live">Новая тренировка</h2>
     <form onsubmit="handleAddTraining(event)">
       <label>Группы мышц</label>
       <div class="muscle-chips" id="muscle-chips">${chips}</div>
-      <div id="training-title-preview" class="muscle-title-preview" style="display:none"></div>
       <label>Дата</label>
       <input name="date" type="date" value="${today}" required>
       <label>Вес тела (кг)</label>
@@ -1253,11 +1307,12 @@ function toggleMuscleChip(btn) {
 
 // Живой предпросмотр названия: видно, что запишется в тренировку, ещё до «Создать»
 function updateTrainingTitlePreview() {
-  const preview = document.getElementById('training-title-preview');
-  if (!preview) return;
+  // Живое название — прямо в заголовке модалки: пока ничего не выбрано,
+  // там «Новая тренировка», при выборе групп — собираемое название
+  const h = document.getElementById('modal-title-live');
+  if (!h) return;
   const title = titleFromGroups(getSelectedChips());
-  if (title) { preview.textContent = title; preview.style.display = ''; }
-  else preview.style.display = 'none';
+  h.textContent = title || 'Новая тренировка';
 }
 
 function handleAddTraining(ev) {
@@ -1287,6 +1342,25 @@ function deleteTraining(id, el) {
     if (state.trainings.length === 0 || state.currentTrainingId === id) goHome();
     else render();
   });
+}
+// Повтор тренировки: копия с тем же названием и тем же набором упражнений
+// (в том же порядке), но подходы пустые — заполняются заново. Дата — сегодня
+function repeatTraining(id, el) {
+  if (!confirm('Повторить тренировку?')) return;
+  const srcTraining = state.trainings.find(t => t.id === id);
+  if (!srcTraining) return;
+  const copy = {
+    id: uid(),
+    title: srcTraining.title,
+    date: new Date().toISOString().slice(0, 10),
+    bodyWeight: null,
+    exercises: srcTraining.exercises.map(e => ({ id: uid(), name: e.name, sets: [] }))
+  };
+  state.trainings.push(copy);
+  persist();
+  state.currentTrainingId = copy.id;
+  state.view = 'training';
+  render();
 }
 function updateTrainingDate(id, v) { const t = state.trainings.find(t => t.id === id); if (t) { t.date = v; persist(); render(); } }
 function updateTrainingWeight(id, v) { const t = state.trainings.find(t => t.id === id); if (t) { t.bodyWeight = parseFloat(v) || null; persist(); render(); } }
@@ -1590,6 +1664,7 @@ function handleSet(ev, editId) {
 }
 function editSet(id) { const e = getCurrentExercise(); const s = e.sets.find(x => x.id === id); if (s) openAddSet(s); }
 function deleteSet(id, el) {
+  if (!confirm('Удалить подход?')) return;
   animateRemove(el, () => {
     const e = getCurrentExercise();
     if (e) e.sets = e.sets.filter(s => s.id !== id);

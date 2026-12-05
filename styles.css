@@ -260,6 +260,28 @@ html, body {
   margin-bottom: 8px;
   background: var(--bg);
 }
+/* Заливка действия на всю ширину строки, позади плашки: видимой границей
+   подложки становится скруглённый край самой плашки — прямых срезов и чёрных
+   щелей в углах не остаётся ни при открытии, ни при перетягивании дальше
+   (так же ведут себя нативные списки iOS) */
+.swipe-container::before,
+.swipe-container::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .15s ease;
+  z-index: 0;
+}
+.swipe-container::before { background: var(--accent); } /* Повторить */
+.swipe-container::after  { background: var(--danger); } /* Удалить */
+.swipe-container:has(.swiped-rep)::before,
+.swipe-container.drag-rep::before { opacity: 1; }
+.swipe-container:has(.swiped)::after,
+.swipe-container.drag-del::after { opacity: 1; }
+
 .swipe-content {
   position: relative;
   z-index: 2;
@@ -267,30 +289,57 @@ html, body {
   background: var(--bg-2);
   border-radius: 12px;
 }
+/* При отъезде плашка сохраняет скруглённые углы: подложка продлена
+   под плашку на радиус (12px) и заполняет её срез ровно по дуге */
 .swipe-content.swiped {
   transform: translateX(-80px);
-  border-radius: 12px 0 0 12px;
+  border-radius: 12px;
 }
-/* Красная панель «Удалить» невидима, пока строка не свайпнута:
-   иначе она просвечивает по краям при нажатии плашки */
-.swipe-container .delete-action {
+.swipe-content.swiped-rep {
+  transform: translateX(80px);
+  border-radius: 12px;
+}
+/* Красная панель «Удалить» и синяя «Повторить» невидимы, пока строка
+   не свайпнута в их сторону: иначе они просвечивают по краям при нажатии плашки */
+.swipe-container .delete-action,
+.swipe-container .repeat-action {
   background: transparent;
   color: transparent;
-  transition: background .15s ease, color .15s ease;
+  transition: color .15s ease;
 }
 .swipe-container:has(.swiped) .delete-action,
-.swipe-container:has(.dragging) .delete-action {
-  background: var(--danger);
+.swipe-container.drag-del .delete-action {
+  color: #fff;
+}
+.swipe-container:has(.swiped-rep) .repeat-action,
+.swipe-container.drag-rep .repeat-action {
   color: #fff;
 }
 /* Анимация нажатия плашки — как у всех кнопок приложения:
    нажатие утапливает (scale 0.97) и притемняет, возврат плавный.
    Пока плашка открыта свайпом или перетаскивается пальцем,
    эффект нажатия отключён, чтобы не конфликтовать со смещением. */
-.swipe-content.list-item:not(.swiped):not(.dragging):active {
+.swipe-content.list-item:not(.swiped):not(.swiped-rep):not(.dragging):active {
   transform: scale(0.97);
   filter: brightness(0.8);
   transition: transform .08s ease, filter .08s ease;
+}
+.repeat-action {
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 80px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  font-size: 14px;
+  font-weight: 600;
+  font-family: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1;
+  cursor: pointer;
+  border-radius: 12px 0 0 12px;
 }
 .delete-action {
   position: absolute;
