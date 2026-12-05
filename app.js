@@ -1461,8 +1461,9 @@ function nextSetFromTimer() { stopTimer(); openAddSet(); }
 // на устройстве: при входе в зал достаточно открыть кнопку и показать код
 // с экрана сканеру на входе. Код привязан к аккаунту и синхронизируется
 // через облако вместе с тренировками, поэтому доступен на всех устройствах.
+// Распознавание — собственный декодер EAN-13: без внешних библиотек,
+// работает офлайн и не зависит от доступности CDN
 const GYM_PASS_KEY = 'skfit_gym_pass';
-const ZXING_CDN = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
 const JSBARCODE_CDN = 'https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js';
 let gymPassStream = null;
 let gymPassScanStop = false;
@@ -1544,6 +1545,8 @@ async function showGymPass(code) {
         <button class="gym-pass-btn gym-pass-btn-dark" onclick="closeGymPassViews()">Закрыть</button>
       </div>
     </div>`;
+  // Сканер на входе читает не текст, а полосы: код отрисовываем
+  // настоящим штрихкодом (CODE128 понимает любые номера)
   try {
     await loadScript(JSBARCODE_CDN);
     if (!document.getElementById('gym-pass-barcode')) return;
@@ -1554,6 +1557,7 @@ async function showGymPass(code) {
       background: '#fff', lineColor: '#000', margin: 12
     });
   } catch (e) {
+    // офлайн или библиотека не скачалась — покажем хотя бы номер текстом
     const box = ov.querySelector('.gym-pass-barcode-box');
     if (box) box.innerHTML = '<div class="gym-pass-code-fallback">' + escapeHtml(code) + '</div>';
   }
@@ -1601,15 +1605,6 @@ function rotateCanvasAngle(srcCanvas, deg) {
   return c;
 }
 
-function upscaleCanvas(srcCtx, dstCtx, k) {
-  const c = srcCtx.canvas;
-  const w = c.width * k, h = c.height * k;
-  dstCtx.canvas.width = w; dstCtx.canvas.height = h;
-  dstCtx.imageSmoothingEnabled = false;
-  dstCtx.drawImage(c, 0, 0, w, h);
-  return dstCtx.canvas;
-}
-
 function binarizeCanvas(srcCtx, dstCtx) {
   const c = srcCtx.canvas;
   const w = c.width, h = c.height;
@@ -1641,6 +1636,10 @@ function binarizeCanvas(srcCtx, dstCtx) {
 }
 
 // ============ СОБСТВЕННЫЙ РАСПОЗНАВАТЕЛЬ EAN-13 ============
+// Читает полосы напрямую из пикселей: строит прогоны чёрное/белое,
+// подбирает ширину модуля и расшифровывает битовую строку по таблицам
+// EAN-13. Номер принимается только при сходстве служебных
+// последовательностей И контрольной суммы
 const EAN_L = ['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
 const EAN_G = ['0100111','0110011','0011011','0100001','0011101','0111001','0000101','0010001','0001001','0010111'];
 const EAN_R = ['1110010','1100110','1101100','1000010','1011100','1001110','1010000','1000100','1001000','1110100'];
@@ -1819,8 +1818,7 @@ function nudgeFocus(track) {
   }, 400);
 }
 
-// --- Окно сканирования: свой декодер работает с первого кадра,
-// внешние библиотеки — только фоновое усиление, без них не обходимо ---
+// --- Окно сканирования камерой ---
 async function startGymPassScan() {
   closeGymPassViews();
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -1872,8 +1870,9 @@ async function startGymPassScan() {
     }
   } catch (e) {}
 
-  // Нативный распознаватель браузера, если он есть (Android Chrome).
-  // На iPhone его нет — там работает только свой декодер и ZXing
+  // Нативный распознаватель браузера, если он есть (Android Chrome):
+  // добавляет скорость на повёрнутых кодах. На iPhone его нет — там
+  // всё делает собственный декодер
   let detector = null;
   if ('BarcodeDetector' in window) {
     try {
@@ -1889,34 +1888,9 @@ async function startGymPassScan() {
     return null;
   };
 
-  // ZXing подгружается в фоне. Если CDN недоступен (блокировщик, сеть) —
-  // это не страшно: свой декодер не зависит от внешних библиотек
-  let zxingReader = null;
-  loadScript(ZXING_CDN).then(() => {
-    if (gymPassScanStop || typeof ZXing === 'undefined') return;
-    try {
-      const hints = new Map();
-      if (ZXing.DecodeHintType) {
-        hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
-        if (ZXing.BarcodeFormat && ZXing.BarcodeFormat.EAN_13 !== undefined) {
-          hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.EAN_13]);
-        }
-      }
-      const r = new ZXing.BrowserMultiFormatReader(hints);
-      if (typeof r.decodeFromCanvas === 'function') zxingReader = r;
-    } catch (e) {}
-  }).catch(() => {});
-
   const zoneCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   const binCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-  const upCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   const rotEanCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-
-  const tryZxing = (c) => {
-    if (!zxingReader) return null;
-    try { const r = zxingReader.decodeFromCanvas(c); if (r) return r.getText(); } catch (e) {}
-    return null;
-  };
 
   const SCAN_HINT = 'Держи карточку на ~10 см, ровно и неподвижно: автофокусу нужен 1–2 секунды';
 
@@ -1938,13 +1912,10 @@ async function startGymPassScan() {
     }
     if (frameNo > 0 && frameNo % 20 === 0) nudgeFocus(track);
     const zone = drawVideoZone(video, zoneCtx);
-    // Свой декодер — каждый кадр, без зависимости от CDN
+    // Свой декодер — каждый кадр
     let value = decodeEAN13Profile(zone, true);
     if (!value && frameNo % 3 === 1) value = decodeEAN13(zone);
     if (!value && frameNo % 4 === 2) value = decodeEAN13(rotateCanvas90(zone, rotEanCtx));
-    if (!value && zxingReader && frameNo % 2 === 1) value = tryZxing(zone);
-    if (!value && zxingReader && frameNo % 3 === 2) value = tryZxing(upscaleCanvas(zoneCtx, upCtx, 2));
-    if (!value && zxingReader && frameNo % 4 === 3) value = tryZxing(binarizeCanvas(zoneCtx, binCtx));
     if (detector) {
       if (!value) value = await detectOn(zone);
       if (!value && frameNo % 6 === 5) value = await detectOn(video);
@@ -2012,42 +1983,8 @@ async function gymPassPhoto(input) {
         own = decodeEAN13(rotateCanvasAngle(c, ang));
         if (own) return finishGymScan(own);
       }
-
-      try {
-        await loadScript(ZXING_CDN);
-      } catch (e) {
-        gymScanStatus('На фото не видно кода — сними ближе, без бликов, или введи вручную');
-        return;
-      }
-      if (gymPassScanStop) return;
-      const hints = new Map();
-      if (ZXing.DecodeHintType) {
-        hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
-        if (ZXing.BarcodeFormat && ZXing.BarcodeFormat.EAN_13 !== undefined) {
-          hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.EAN_13]);
-        }
-      }
-      const reader = new ZXing.BrowserMultiFormatReader(hints);
-      const rotX = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-      const binX = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-      const rotBinX = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-      const upX = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-      const rotC = rotateCanvas90(c, rotX);
-      const variants = [
-        c,
-        upscaleCanvas(cx, upX, 2),
-        binarizeCanvas(cx, binX),
-        rotC,
-        binarizeCanvas(rotX, rotBinX)
-      ];
-      for (const v of variants) {
-        if (gymPassScanStop) return;
-        try {
-          const r = reader.decodeFromCanvas(v);
-          if (r) return finishGymScan(r.getText());
-        } catch (e) {}
-        await new Promise(res => setTimeout(res, 0));
-      }
+      // Фото берётся собственным декодером и нативным детектором.
+      // Сообщаем об ошибке мягко: чаще всего код просто не попал в кадр
       gymScanStatus('На фото не видно кода — сними ближе, без бликов, или введи вручную');
     } catch (e) {
       gymScanStatus('Не удалось разобрать фото — попробуй ещё раз');
