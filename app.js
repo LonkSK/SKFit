@@ -482,6 +482,10 @@ function calPanelHtml(year, month) {
     const onClick = isActive ? ` onclick="openWorkoutPreview('${isActive}')"` : '';
     html += `<div class="${cls}"${onClick}>${day}</div>`;
   }
+  // Добивка до полных 42 ячеек (6 недель): все месяцы рендерятся
+  // одной высоты, поэтому виджет не прыгает при перелистывании
+  const fill = 42 - offset - daysInMonth;
+  for (let i = 0; i < fill; i++) html += '<div class="heatmap-cell" style="background:transparent"></div>';
   html += '</div>';
   return `
     <div class="calendar-header">
