@@ -608,3 +608,49 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 }
 .muscle-chip.selected { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .muscle-title-preview { margin: -4px 0 12px; font-size: 13px; color: var(--accent); }
+
+/* --- ДИАЛОГ ПОДТВЕРЖДЕНИЯ (вместо нативного confirm) ---
+   Нативный confirm() блокирует страницу, и свайпнутая плашка «замерзает»
+   открытой. Свой диалог ничего не блокирует: строка успевает отъехать
+   на место. Вид — как у системного алерта: затемнение с блюром,
+   карточка слегка «выпрыгивает» из масштаба 1.08. */
+.ios-confirm-overlay {
+  position: fixed; inset: 0; z-index: 500;
+  background: rgba(0,0,0,.4);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  display: flex; align-items: center; justify-content: center;
+  padding: 40px;
+  opacity: 0;
+  transition: opacity .2s ease;
+  pointer-events: auto;
+}
+.ios-confirm-overlay.open { opacity: 1; }
+.ios-confirm {
+  width: 100%; max-width: 270px;
+  background: rgba(28,28,30,.94);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 10px 40px rgba(0,0,0,.5);
+  transform: scale(1.08);
+  opacity: 0;
+  transition: transform .2s cubic-bezier(0.2, 0.8, 0.2, 1), opacity .2s ease;
+}
+.ios-confirm-overlay.open .ios-confirm { transform: scale(1); opacity: 1; }
+.ios-confirm-msg { padding: 20px 16px 16px; text-align: center; font-size: 15px; line-height: 1.35; }
+.ios-confirm-actions { display: flex; border-top: .5px solid var(--border); }
+.ios-confirm-actions button {
+  flex: 1;
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-size: 16px;
+  font-family: inherit;
+  padding: 12px 0;
+  cursor: pointer;
+  min-height: 44px;
+}
+.ios-confirm-actions button + button { border-left: .5px solid var(--border); }
+.ios-confirm-ok { font-weight: 600; }
+/* Деструктивные действия — как в iOS: подтверждение красным */
+.ios-confirm-ok.danger { color: var(--danger); }
