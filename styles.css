@@ -654,3 +654,23 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 .ios-confirm-ok { font-weight: 600; }
 /* Деструктивные действия — как в iOS: подтверждение красным */
 .ios-confirm-ok.danger { color: var(--danger); }
+
+/* --- МОДАЛКА «НОВАЯ ТРЕНИРОВКА»: ДАТА И ВЕС ---
+   Два поля в один ряд плашками: дата слева, вес справа.
+   Вид — как у чипов групп мышц: тот же радиус, бордер, фон и высота.
+   Селектор с .meta-field специфичнее общего .modal-sheet form input,
+   чтобы перебить его border:none и радиус 10px. */
+.meta-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.modal-sheet form .meta-field label { margin: 0 0 6px; }
+.modal-sheet form .meta-field input {
+  height: 46px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 0 12px;
+  color-scheme: dark;
+}
