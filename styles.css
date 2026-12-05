@@ -363,11 +363,13 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 .ex-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .ex-preview-title { font-weight: 600; font-size: 15px; }
 .ex-preview-close { background: none; border: none; color: var(--fg-2); font-size: 18px; padding: 4px; cursor: pointer; }
-/* Размер картинки — только от естественных пропорций гифки (width/height
-   заданы атрибутами из файла), с ограничением по высоте и ширине экрана.
-   Растягивание по ширине (width:100%) убрано — из-за него кадр рисовался
-   растянутым, пока не становились известны пропорции */
-.ex-preview-img { display: block; width: auto; height: auto; max-width: 100%; max-height: 190px; border-radius: 10px; background: var(--bg-2); margin-bottom: 10px; }
+.ex-preview-img-wrap {
+  margin: 0 auto 10px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--bg-2);
+}
+.ex-preview-img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .ex-preview-desc { font-size: 13px; color: var(--fg-2); line-height: 1.45; margin: 0; }
 .ex-preview-actions { display: flex; gap: 8px; margin-top: 14px; }
 .ex-preview-actions button { flex: 1; padding: 12px; border-radius: 10px; border: none; font-size: 15px; font-weight: 600; font-family: inherit; cursor: pointer; }
