@@ -1467,7 +1467,7 @@ const JSBARCODE_CDN = 'https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarc
 let gymPassStream = null;
 let gymPassScanStop = false;
 let gymTorchOn = false;
-let profAvgBand = new Array(6).fill(null); // усреднение профиля по полосам: шум оседает, полосы остаются
+let profAvgBand = new Array(6).fill(null); // усреднение профиля по кадрам: шум оседает, полосы остаются
 
 function loadScript(src) {
   return new Promise((resolve, reject) => {
@@ -1722,10 +1722,10 @@ function decodeEAN13Row(bin) {
   return null;
 }
 
-// Главный приём живого скана без зума: строки полосы кадра усредняются в один
-// одномерный сигнал, а по кадрам сигнал ещё и сглаживается (55% новый + 45%
-// накопленный). Шум камеры при этом оседает, полосы остаются. Проверяются
-// оба сигнала — мгновенный и сглаженный — с тремя порогами на каждый
+// Главный приём живого скана: строки полосы кадра усредняются в один
+// одномерный сигнал, а по кадрам сигнал ещё и сглаживается (55/45).
+// Шум камеры оседает, полосы остаются. Мгновенный и сглаженный сигналы
+// проверяются с тремя порогами каждый
 function decodeEAN13Profile(canvas, temporal) {
   const w = canvas.width, h = canvas.height;
   if (!w || !h || w < 100) return null;
@@ -1806,8 +1806,8 @@ function toggleGymTorch() {
   try { track.applyConstraints({ advanced: [{ torch: gymTorchOn }] }); } catch (e) {}
 }
 
-// Пинок автофокуса: некоторые камеры «засыпают» в непрерывном режиме.
-// Короткий импульс одиночной фокусировки возвращает её к поиску резкости
+// Пинок автофокуса: короткий импульс одиночной фокусировки возвращает
+// камеру к поиску резкости, если непрерывный режим «заснул»
 function nudgeFocus(track) {
   if (!track || !track.getCapabilities) return;
   let caps = null;
@@ -1819,7 +1819,8 @@ function nudgeFocus(track) {
   }, 400);
 }
 
-// --- Окно сканирования камерой: без зума, автофокус камеры работает сам ---
+// --- Окно сканирования: свой декодер работает с первого кадра,
+// внешние библиотеки — только фоновое усиление, без них не обходимо ---
 async function startGymPassScan() {
   closeGymPassViews();
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -1871,6 +1872,52 @@ async function startGymPassScan() {
     }
   } catch (e) {}
 
+  // Нативный распознаватель браузера, если он есть (Android Chrome).
+  // На iPhone его нет — там работает только свой декодер и ZXing
+  let detector = null;
+  if ('BarcodeDetector' in window) {
+    try {
+      detector = new BarcodeDetector({ formats: ['ean_13','ean_8','upc_a','upc_e','code_39','code_128','itf','codabar','qr_code'] });
+    } catch (e) { detector = null; }
+  }
+  const detectOn = async (source) => {
+    if (!detector) return null;
+    try {
+      const found = await detector.detect(source);
+      if (found && found.length) return found[0].rawValue;
+    } catch (e) {}
+    return null;
+  };
+
+  // ZXing подгружается в фоне. Если CDN недоступен (блокировщик, сеть) —
+  // это не страшно: свой декодер не зависит от внешних библиотек
+  let zxingReader = null;
+  loadScript(ZXING_CDN).then(() => {
+    if (gymPassScanStop || typeof ZXing === 'undefined') return;
+    try {
+      const hints = new Map();
+      if (ZXing.DecodeHintType) {
+        hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+        if (ZXing.BarcodeFormat && ZXing.BarcodeFormat.EAN_13 !== undefined) {
+          hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.EAN_13]);
+        }
+      }
+      const r = new ZXing.BrowserMultiFormatReader(hints);
+      if (typeof r.decodeFromCanvas === 'function') zxingReader = r;
+    } catch (e) {}
+  }).catch(() => {});
+
+  const zoneCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const binCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const upCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const rotEanCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+
+  const tryZxing = (c) => {
+    if (!zxingReader) return null;
+    try { const r = zxingReader.decodeFromCanvas(c); if (r) return r.getText(); } catch (e) {}
+    return null;
+  };
+
   const SCAN_HINT = 'Держи карточку на ~10 см, ровно и неподвижно: автофокусу нужен 1–2 секунды';
 
   // Свежие кадры: расписание через requestVideoFrameCallback синхронно
@@ -1879,115 +1926,35 @@ async function startGymPassScan() {
     ? () => { try { video.requestVideoFrameCallback(() => tick()); } catch (e) { setTimeout(tick, 100); } }
     : () => setTimeout(tick, 100));
 
-  if ('BarcodeDetector' in window) {
-    let detector = null;
-    try {
-      detector = new BarcodeDetector({ formats: ['ean_13','ean_8','upc_a','upc_e','code_39','code_128','itf','codabar','qr_code'] });
-    } catch (e) { detector = null; }
+  let frameNo = 0;
+  let hintShown = false;
+  let resShown = false;
+  const tick = async () => {
+    if (gymPassScanStop) return;
+    if (video.readyState < 2) { scheduleTick(); return; }
+    if (!resShown && video.videoWidth) {
+      resShown = true;
+      gymScanStatus(`Камера ${video.videoWidth}×${video.videoHeight} — ищем штрихкод…`);
+    }
+    if (frameNo > 0 && frameNo % 20 === 0) nudgeFocus(track);
+    const zone = drawVideoZone(video, zoneCtx);
+    // Свой декодер — каждый кадр, без зависимости от CDN
+    let value = decodeEAN13Profile(zone, true);
+    if (!value && frameNo % 3 === 1) value = decodeEAN13(zone);
+    if (!value && frameNo % 4 === 2) value = decodeEAN13(rotateCanvas90(zone, rotEanCtx));
+    if (!value && zxingReader && frameNo % 2 === 1) value = tryZxing(zone);
+    if (!value && zxingReader && frameNo % 3 === 2) value = tryZxing(upscaleCanvas(zoneCtx, upCtx, 2));
+    if (!value && zxingReader && frameNo % 4 === 3) value = tryZxing(binarizeCanvas(zoneCtx, binCtx));
     if (detector) {
-      const zoneCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-      const binCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-      const upCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-      const rotEanCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-      const detectOn = async (source) => {
-        try {
-          const found = await detector.detect(source);
-          if (found && found.length) return found[0].rawValue;
-        } catch (e) {}
-        return null;
-      };
-      let frameNo = 0;
-      let hintShown = false;
-      let resShown = false;
-      const tick = async () => {
-        if (gymPassScanStop) return;
-        if (video.readyState < 2) { scheduleTick(); return; }
-        if (!resShown && video.videoWidth) {
-          resShown = true;
-          gymScanStatus(`Камера ${video.videoWidth}×${video.videoHeight} — ищем штрихкод…`);
-        }
-        if (frameNo > 0 && frameNo % 20 === 0) nudgeFocus(track);
-        const zone = drawVideoZone(video, zoneCtx);
-        let value = decodeEAN13Profile(zone, true);
-        if (!value) value = await detectOn(zone);
-        if (!value && frameNo % 3 === 1) value = decodeEAN13(zone);
-        if (!value && frameNo % 4 === 2) value = decodeEAN13(rotateCanvas90(zone, rotEanCtx));
-        if (!value && frameNo % 5 === 3) value = await detectOn(upscaleCanvas(zoneCtx, upCtx, 2));
-        if (!value && frameNo % 6 === 4) value = await detectOn(binarizeCanvas(zoneCtx, binCtx));
-        if (!value && frameNo % 8 === 7) value = await detectOn(video);
-        frameNo++;
-        if (value) return finishGymScan(value);
-        if (!hintShown && frameNo > 60) { hintShown = true; gymScanStatus(SCAN_HINT); }
-        scheduleTick();
-      };
-      tick();
-      return;
+      if (!value) value = await detectOn(zone);
+      if (!value && frameNo % 6 === 5) value = await detectOn(video);
     }
-  }
-
-  try {
-    await loadScript(ZXING_CDN);
-  } catch (e) {
-    gymScanStatus('Распознавание недоступно — введи номер вручную');
-    return;
-  }
-  if (gymPassScanStop) return;
-  try {
-    const hints = new Map();
-    if (ZXing.DecodeHintType) {
-      hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
-      if (ZXing.BarcodeFormat && ZXing.BarcodeFormat.EAN_13 !== undefined) {
-        hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.EAN_13]);
-      }
-    }
-    const reader = new ZXing.BrowserMultiFormatReader(hints);
-    if (typeof reader.decodeFromCanvas !== 'function') throw new Error('no decodeFromCanvas');
-
-    const zoneCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-    const binCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-    const upCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-    const rotCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-    const rotEanCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-    const fullCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-
-    const tryDecode = (c) => {
-      try { const r = reader.decodeFromCanvas(c); if (r) return r.getText(); } catch (e) {}
-      return null;
-    };
-
-    let frameNo = 0;
-    let hintShown = false;
-    let resShown = false;
-    const tick = () => {
-      if (gymPassScanStop) return;
-      if (video.readyState >= 2 && video.videoWidth) {
-        if (!resShown) {
-          resShown = true;
-          gymScanStatus(`Камера ${video.videoWidth}×${video.videoHeight} — ищем штрихкод…`);
-        }
-        if (frameNo > 0 && frameNo % 20 === 0) nudgeFocus(track);
-        const zone = drawVideoZone(video, zoneCtx);
-        let value = decodeEAN13Profile(zone, true);
-        if (!value && frameNo % 2 === 1) value = tryDecode(zone);
-        if (!value && frameNo % 3 === 2) value = tryDecode(upscaleCanvas(zoneCtx, upCtx, 2));
-        if (!value && frameNo % 4 === 1) value = decodeEAN13(zone);
-        if (!value && frameNo % 4 === 2) value = tryDecode(binarizeCanvas(zoneCtx, binCtx));
-        if (!value && frameNo % 5 === 3) value = decodeEAN13(rotateCanvas90(zone, rotEanCtx));
-        if (!value && frameNo % 6 === 4) {
-          fullCtx.canvas.width = video.videoWidth; fullCtx.canvas.height = video.videoHeight;
-          fullCtx.drawImage(video, 0, 0);
-          value = tryDecode(fullCtx.canvas);
-        }
-        frameNo++;
-        if (value) return finishGymScan(value);
-        if (!hintShown && frameNo > 60) { hintShown = true; gymScanStatus(SCAN_HINT); }
-      }
-      scheduleTick();
-    };
-    tick();
-  } catch (e) {
-    gymScanStatus('Распознавание недоступно — введи номер вручную');
-  }
+    frameNo++;
+    if (value) return finishGymScan(value);
+    if (!hintShown && frameNo > 60) { hintShown = true; gymScanStatus(SCAN_HINT); }
+    scheduleTick();
+  };
+  tick();
 }
 
 function stopGymPassScan() {
