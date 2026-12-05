@@ -1165,6 +1165,9 @@ function openAddExercise() {
 }
 
 // ============ ПРЕВЬЮ УПРАЖНЕНИЯ (долгий тап) ============
+// Превью — отдельный полноэкранный оверлей поверх всего,
+// добавляется в document.body: на него не влияет прокрутка
+// и перерисовка окна добавления упражнения.
 let exPressTimer = null;
 let exPreviewOpen = false;
 
@@ -1174,67 +1177,53 @@ function startExPreview(ev, row, idx) {
   cancelExPress();
   exPressTimer = setTimeout(() => {
     exPressTimer = null;
-    showExPreview(row, exPickerNames[idx]);
+    showExPreview(exPickerNames[idx]);
   }, 500);
 }
 function endExPreview() { cancelExPress(); }
 
 function exOptionClick(idx) {
-  // Тап сразу после долгого нажатия не должен добавлять упражнение
+  // Клик, пришедший сразу после отпускания долгого тапа,
+  // не должен добавлять упражнение — превью уже открыто
   if (exPreviewOpen) return;
   quickAddExercise(exPickerNames[idx]);
 }
 
 function closeExPreview() {
-  const sheet = document.querySelector('.modal-sheet');
-  if (!sheet) return;
-  const p = sheet.querySelector('#ex-preview'); if (p) p.remove();
-  const s = sheet.querySelector('.ex-preview-scrim'); if (s) s.remove();
+  const ov = document.getElementById('ex-preview-overlay');
+  if (ov) ov.remove();
   exPreviewOpen = false;
 }
 
-function showExPreview(row, name) {
-  const sheet = document.querySelector('.modal-sheet');
-  if (!sheet) return;
+function showExPreview(name) {
   closeExPreview();
   exPreviewOpen = true;
 
   const media = exerciseMedia[name];
   const imgUrl = media ? 'assets/exercises/' + media.img + '.gif' : null;
+  const addIdx = exPickerNames.indexOf(name);
 
-  const popup = document.createElement('div');
-  popup.id = 'ex-preview';
-  const nameIdx = exPickerNames.indexOf(name);
-  popup.innerHTML = `
-    <div class="ex-preview-head">
-      <div class="ex-preview-title">${escapeHtml(name)}</div>
-      <button class="ex-preview-close" onclick="closeExPreview()">✕</button>
-    </div>
-    ${imgUrl ? `<img class="ex-preview-img" src="${imgUrl}" alt="" onerror="this.style.display='none'">` : ''}
-    <p class="ex-preview-desc">${escapeHtml(getExerciseDesc(name))}</p>
-    <div class="ex-preview-actions">
-      <button class="ex-preview-add" onclick="quickAddExercise(exPickerNames[${nameIdx}])">Добавить</button>
-      <button class="ex-preview-cancel" onclick="closeExPreview()">Закрыть</button>
+  const ov = document.createElement('div');
+  ov.id = 'ex-preview-overlay';
+  ov.innerHTML = `
+    <div class="ex-preview-card" onclick="event.stopPropagation()">
+      <div class="ex-preview-head">
+        <div class="ex-preview-title">${escapeHtml(name)}</div>
+        <button class="ex-preview-close" onclick="closeExPreview()">\u2715</button>
+      </div>
+      ${imgUrl ? `<img class="ex-preview-img" src="${imgUrl}" alt="" onerror="this.style.display='none'">` : ''}
+      <p class="ex-preview-desc">${escapeHtml(getExerciseDesc(name))}</p>
+      <div class="ex-preview-actions">
+        <button class="ex-preview-add" onclick="quickAddExercise(exPickerNames[${addIdx}])">Добавить</button>
+        <button class="ex-preview-cancel" onclick="closeExPreview()">Закрыть</button>
+      </div>
     </div>`;
-
-  const scrim = document.createElement('div');
-  scrim.className = 'ex-preview-scrim';
-  scrim.onclick = closeExPreview;
-
-  sheet.appendChild(scrim);
-  sheet.appendChild(popup);
-  scrim.style.height = sheet.scrollHeight + 'px';
-
-  const sRect = sheet.getBoundingClientRect();
-  const rRect = row.getBoundingClientRect();
-  const rowTop = rRect.top - sRect.top + sheet.scrollTop;
-
-  popup.style.width = (sRect.width - 32) + 'px';
-  popup.style.left = '16px';
-  let top = rowTop + rRect.height + 8;
-  if (top + popup.offsetHeight > sheet.scrollHeight - 4) top = rowTop - popup.offsetHeight - 8;
-  if (top < sheet.scrollTop + 8) top = sheet.scrollTop + 8;
-  popup.style.top = top + 'px';
+  // Тап по тёмному фону закрывает. Обрабатываем touchend с preventDefault:
+  // это гасит и синтетический клик после отпускания пальца, и случайные
+  // призрачные клики. Обычный click останется для мыши на десктопе.
+  ov.addEventListener('touchend', e => { e.preventDefault(); closeExPreview(); }, { passive: false });
+  ov.addEventListener('click', () => closeExPreview());
+  document.body.appendChild(ov);
 }
 function quickAddExercise(name) {
   const newExercise = { id: uid(), name: name, sets: [] };
