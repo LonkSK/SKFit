@@ -1466,19 +1466,18 @@ const ZXING_CDN = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.
 const JSBARCODE_CDN = 'https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js';
 let gymPassStream = null;
 let gymPassScanStop = false;
+let gymTorchOn = false;
 
-const gymLoadedScripts = {};
 function loadScript(src) {
-  if (!gymLoadedScripts[src]) {
-    gymLoadedScripts[src] = new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      s.src = src;
-      s.onload = resolve;
-      s.onerror = () => reject(new Error('script load error: ' + src));
-      document.head.appendChild(s);
-    });
-  }
-  return gymLoadedScripts[src];
+  return new Promise((resolve, reject) => {
+    if (document.querySelector('script[data-src="' + src + '"]')) return resolve();
+    const s = document.createElement('script');
+    s.src = src; s.async = true;
+    s.setAttribute('data-src', src);
+    s.onload = resolve;
+    s.onerror = () => { s.remove(); reject(new Error('load error: ' + src)); };
+    document.head.appendChild(s);
+  });
 }
 
 // Ключ персональный: у каждого аккаунта свой пропуск. Старый общий ключ
@@ -1517,6 +1516,14 @@ function closeGymPassViews() {
 function gymScanStatus(text) {
   const el = document.getElementById('gym-scan-status');
   if (el) el.textContent = text;
+}
+
+// Общая точка завершения: и живой скан, и фото ведут сюда
+function finishGymScan(value) {
+  if (gymPassScanStop) return;
+  gymPassScanStop = true;
+  if (value) { saveGymPass(value); persist(); showGymPass(value); }
+  else stopGymPassScan();
 }
 
 // --- Экран с пропуском: штрихкод, перерисованный библиотекой ---
@@ -1577,6 +1584,62 @@ function drawVideoZone(video, ctx) {
   return ctx.canvas;
 }
 
+// Поворот на 90°: одномерные распознаватели читают полосы только вдоль
+// строки кадра. Если код на карточке повёрнут — без поворота он не
+// найдётся никогда, поэтому пробуем оба направления
+function rotateCanvas90(srcCanvas, dstCtx) {
+  const w = srcCanvas.width, h = srcCanvas.height;
+  dstCtx.canvas.width = h; dstCtx.canvas.height = w;
+  dstCtx.save();
+  dstCtx.translate(h / 2, w / 2);
+  dstCtx.rotate(Math.PI / 2);
+  dstCtx.drawImage(srcCanvas, -w / 2, -h / 2);
+  dstCtx.restore();
+  return dstCtx.canvas;
+}
+
+// Бинаризация по порогу Отсу: бледный или забликованный код с пластика
+// превращается в чёткие чёрно-белые полосы — распознаватель находит
+// их в разы чаще. Оригинальный кадр при этом не меняется
+function binarizeCanvas(srcCtx, dstCtx) {
+  const c = srcCtx.canvas;
+  const w = c.width, h = c.height;
+  const img = srcCtx.getImageData(0, 0, w, h);
+  const hist = new Uint32Array(256);
+  const gray = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    const g = (img.data[i * 4] * 77 + img.data[i * 4 + 1] * 151 + img.data[i * 4 + 2] * 28) >> 8;
+    gray[i] = g; hist[g]++;
+  }
+  let sum = 0;
+  for (let i = 0; i < 256; i++) sum += i * hist[i];
+  let sumB = 0, wB = 0, maxVar = 0, thr = 127;
+  for (let t = 0; t < 256; t++) {
+    wB += hist[t]; if (!wB) continue;
+    const wF = w * h - wB; if (!wF) break;
+    sumB += t * hist[t];
+    const mB = sumB / wB, mF = (sum - sumB) / wF;
+    const v = wB * wF * (mB - mF) * (mB - mF);
+    if (v > maxVar) { maxVar = v; thr = t; }
+  }
+  for (let i = 0; i < w * h; i++) {
+    const v = gray[i] > thr ? 255 : 0;
+    img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v;
+  }
+  dstCtx.canvas.width = w; dstCtx.canvas.height = h;
+  dstCtx.putImageData(img, 0, 0);
+  return dstCtx.canvas;
+}
+
+// Фонарик камеры для тёмных залов. Кнопка видна только там, где браузер
+// умеет включать подсветку (в основном Android Chrome)
+function toggleGymTorch() {
+  const track = gymPassStream && gymPassStream.getVideoTracks()[0];
+  if (!track) return;
+  gymTorchOn = !gymTorchOn;
+  try { track.applyConstraints({ advanced: [{ torch: gymTorchOn }] }); } catch (e) {}
+}
+
 // --- Окно сканирования камерой ---
 async function startGymPassScan() {
   closeGymPassViews();
@@ -1593,6 +1656,7 @@ async function startGymPassScan() {
   }
   gymPassStream = stream;
   gymPassScanStop = false;
+  gymTorchOn = false;
 
   const ov = document.createElement('div');
   ov.id = 'gym-pass-scan-overlay';
@@ -1603,7 +1667,10 @@ async function startGymPassScan() {
     <div class="gym-scan-actions">
       <button class="gym-pass-btn gym-pass-btn-dark" onclick="closeGymPassViews()">Отмена</button>
       <button class="gym-pass-btn" onclick="manualGymPassInput()">Ввести вручную</button>
-    </div>`;
+      <button class="gym-pass-btn" onclick="document.getElementById('gym-scan-photo').click()">Фото кода</button>
+      <button class="gym-pass-btn gym-pass-btn-dark" id="gym-torch-btn" onclick="toggleGymTorch()" style="display:none">Фонарик</button>
+    </div>
+    <input id="gym-scan-photo" type="file" accept="image/*" capture="environment" style="display:none" onchange="gymPassPhoto(this)">`;
   document.body.appendChild(ov);
 
   const video = document.createElement('video');
@@ -1613,12 +1680,18 @@ async function startGymPassScan() {
   ov.prepend(video);
   try { video.srcObject = stream; await video.play(); } catch (e) {}
 
-  const done = (value) => {
-    if (gymPassScanStop) return;
-    gymPassScanStop = true;
-    if (value) { saveGymPass(value); persist(); showGymPass(value); }
-    else stopGymPassScan();
-  };
+  // Фонарик показываем только если камера умеет его включать; заодно
+  // просим непрерывный автофокус, где он доступен
+  try {
+    const track = stream.getVideoTracks()[0];
+    const caps = track && track.getCapabilities ? track.getCapabilities() : null;
+    if (caps && caps.torch) { const tb = document.getElementById('gym-torch-btn'); if (tb) tb.style.display = ''; }
+    if (caps && caps.focusMode && caps.focusMode.includes('continuous')) {
+      track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+    }
+  } catch (e) {}
+
+  const SCAN_HINT = 'Долго не находит: попробуй «Фото кода» или поднеси карточку ближе';
 
   // Нативный распознаватель браузера, если он есть (быстрее и без CDN)
   if ('BarcodeDetector' in window) {
@@ -1627,8 +1700,8 @@ async function startGymPassScan() {
       detector = new BarcodeDetector({ formats: ['ean_13','ean_8','upc_a','upc_e','code_39','code_128','itf','codabar','qr_code'] });
     } catch (e) { detector = null; }
     if (detector) {
-      const zoneCanvas = document.createElement('canvas');
-      const zoneCtx = zoneCanvas.getContext('2d', { willReadFrequently: true });
+      const zoneCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      const binCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
       const detectOn = async (source) => {
         try {
           const found = await detector.detect(source);
@@ -1637,15 +1710,17 @@ async function startGymPassScan() {
         return null;
       };
       let frameNo = 0;
+      let hintShown = false;
       const tick = async () => {
         if (gymPassScanStop) return;
         if (video.readyState < 2) { setTimeout(tick, 120); return; }
-        // Сначала зона прицела, раз в 4 попытки — весь кадр на случай,
-        // если карточка не по центру
-        let value = await detectOn(drawVideoZone(video, zoneCtx));
+        const zone = drawVideoZone(video, zoneCtx);
+        let value = await detectOn(zone);
+        if (!value && frameNo % 2 === 1) value = await detectOn(binarizeCanvas(zoneCtx, binCtx));
         if (!value && frameNo % 4 === 3) value = await detectOn(video);
         frameNo++;
-        if (value) return done(value);
+        if (value) return finishGymScan(value);
+        if (!hintShown && frameNo > 50) { hintShown = true; gymScanStatus(SCAN_HINT); }
         setTimeout(tick, 120);
       };
       tick();
@@ -1665,36 +1740,39 @@ async function startGymPassScan() {
     const hints = new Map();
     if (ZXing.DecodeHintType) hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
     const reader = new ZXing.BrowserMultiFormatReader(hints);
-    if (typeof reader.decodeFromCanvas === 'function') {
-      const canvas = document.createElement('canvas');
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      let frameNo = 0;
-      const tick = () => {
-        if (gymPassScanStop) return;
-        if (video.readyState >= 2 && video.videoWidth) {
-          // Сначала зона прицела, раз в 4 попытки — весь кадр
-          const zone = drawVideoZone(video, ctx);
-          let zones = [zone];
-          if (frameNo % 4 === 3) {
-            canvas.width = video.videoWidth; canvas.height = video.videoHeight;
-            ctx.drawImage(video, 0, 0);
-            zones.push(canvas);
-          }
-          frameNo++;
-          for (const z of zones) {
-            try {
-              return done(reader.decodeFromCanvas(z).getText());
-            } catch (e) {}
-          }
+    if (typeof reader.decodeFromCanvas !== 'function') throw new Error('no decodeFromCanvas');
+
+    const zoneCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const binCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const rotCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const fullCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+
+    const tryDecode = (c) => {
+      try { const r = reader.decodeFromCanvas(c); if (r) return r.getText(); } catch (e) {}
+      return null;
+    };
+
+    let frameNo = 0;
+    let hintShown = false;
+    const tick = () => {
+      if (gymPassScanStop) return;
+      if (video.readyState >= 2 && video.videoWidth) {
+        const zone = drawVideoZone(video, zoneCtx);
+        let value = tryDecode(zone);
+        if (!value && frameNo % 2 === 1) value = tryDecode(binarizeCanvas(zoneCtx, binCtx));
+        if (!value && frameNo % 4 === 2) value = tryDecode(rotateCanvas90(zone, rotCtx));
+        if (!value && frameNo % 4 === 3) {
+          fullCtx.canvas.width = video.videoWidth; fullCtx.canvas.height = video.videoHeight;
+          fullCtx.drawImage(video, 0, 0);
+          value = tryDecode(fullCtx.canvas);
         }
-        setTimeout(tick, 120);
-      };
-      tick();
-    } else {
-      reader.decodeFromVideoElement(video, (result, err) => {
-        if (result && !gymPassScanStop) done(result.getText());
-      });
-    }
+        frameNo++;
+        if (value) return finishGymScan(value);
+        if (!hintShown && frameNo > 50) { hintShown = true; gymScanStatus(SCAN_HINT); }
+      }
+      setTimeout(tick, 120);
+    };
+    tick();
   } catch (e) {
     gymScanStatus('Распознавание недоступно — введи номер вручную');
   }
@@ -1716,6 +1794,75 @@ function manualGymPassInput() {
   saveGymPass(v.trim());
   persist();
   showGymPass(v.trim());
+}
+
+// Запасной путь: фото из системной камеры — у неё честный макро-автофокус
+// и правильная экспозиция, поэтому код, который живое видео не берёт,
+// с фото распознаётся почти всегда
+async function gymPassPhoto(input) {
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  gymScanStatus('Разбираем фото…');
+  try {
+    await loadScript(ZXING_CDN);
+  } catch (e) {
+    gymScanStatus('Распознавание недоступно — введи номер вручную');
+    return;
+  }
+  if (gymPassScanStop) return;
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = async () => {
+    try {
+      // Слишком большие снимки уменьшаем — распознавание быстрее и стабильнее
+      const maxSide = 1600;
+      const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const cx = c.getContext('2d', { willReadFrequently: true });
+      cx.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      if (gymPassScanStop) return;
+
+      // Нативный распознаватель, если есть: быстрый и повороты понимает
+      if ('BarcodeDetector' in window) {
+        try {
+          const det = new BarcodeDetector({ formats: ['ean_13','ean_8','upc_a','upc_e','code_39','code_128','itf','codabar','qr_code'] });
+          const found = await det.detect(c);
+          if (found && found.length) return finishGymScan(found[0].rawValue);
+        } catch (e) {}
+      }
+
+      const hints = new Map();
+      if (ZXing.DecodeHintType) hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+      const reader = new ZXing.BrowserMultiFormatReader(hints);
+      const rotX = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      const binX = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      const rotBinX = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      // Порядок важен: сначала поворот, потом бинаризация повёрнутого
+      const variants = [
+        c,
+        binarizeCanvas(cx, binX),
+        rotateCanvas90(c, rotX),
+        binarizeCanvas(rotX, rotBinX)
+      ];
+      for (const v of variants) {
+        if (gymPassScanStop) return;
+        try {
+          const r = reader.decodeFromCanvas(v);
+          if (r) return finishGymScan(r.getText());
+        } catch (e) {}
+        await new Promise(res => setTimeout(res, 0));
+      }
+      gymScanStatus('На фото не видно кода — сними ближе, без бликов, или введи вручную');
+    } catch (e) {
+      gymScanStatus('Не удалось разобрать фото — попробуй ещё раз');
+    }
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); gymScanStatus('Не удалось открыть фото'); };
+  img.src = url;
 }
 
 // ============ SETTINGS, IMPORT/EXPORT ============
