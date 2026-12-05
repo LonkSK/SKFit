@@ -421,35 +421,54 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 .ex-picker-hint { text-align: center; color: var(--fg-2); font-size: 12px; margin: 4px 0 16px; }
 
 /* --- АККОРДЕОН КАТЕГОРИЙ (мультигрупповые тренировки) ---
-   Секции групп показываются свёрнутыми; тап раскрывает одну,
-   остальные остаются свёрнутыми. Шторка растёт до max-height (90vh). */
-.ex-acc { margin-bottom: 8px; }
-/* Категория — заголовок секции, а не чип: прозрачный фон, капслок,
-   синий шеврон. Открытая секция подсвечивается синим целиком */
+   Свёрнутая категория — компактная плашка, как строка упражнения
+   (отличия: полужирное название и шеврон «›» вместо «ⓘ»).
+   Тап раскрывает секцию: весь блок становится единой панелью,
+   упражнения внутри — плоские строки с тонкими разделителями,
+   как в настройках iOS. Открыта не более одной секции за раз;
+   шторка растёт до max-height (90vh). */
+.ex-acc { margin-bottom: 10px; border-radius: 12px; background: transparent; transition: background .25s ease; }
 .ex-acc-header {
   display: flex; align-items: center; gap: 8px;
-  padding: 6px 14px;
-  margin-top: 18px;
-  background: transparent;
+  padding: 13px 14px;
+  background: var(--bg-3);
+  border-radius: 12px;
   cursor: pointer;
   -webkit-user-select: none; user-select: none;
-  transition: opacity .15s ease;
+  transition: background .25s ease, opacity .15s ease;
 }
 .ex-acc-header:active { opacity: .55; }
-.ex-acc-name { font-weight: 600; font-size: 13px; color: var(--fg-2); text-transform: uppercase; letter-spacing: .06em; }
-.ex-acc-count { font-size: 13px; color: var(--fg-2); }
-.ex-acc-chevron { margin-left: auto; color: var(--accent); font-size: 18px; transition: transform .25s ease; }
+.ex-acc-name { font-weight: 600; font-size: 16px; color: var(--fg); }
+.ex-acc-count { font-size: 14px; color: var(--fg-2); }
+.ex-acc-chevron { margin-left: auto; color: var(--fg-2); font-size: 18px; transition: transform .25s ease, color .2s ease; }
+
+/* Раскрытая секция — единая панель на всю ширину */
+.ex-acc.open { background: var(--bg-3); }
+.ex-acc.open .ex-acc-header { background: transparent; border-radius: 14px 14px 0 0; }
 .ex-acc.open .ex-acc-name,
 .ex-acc.open .ex-acc-count,
 .ex-acc.open .ex-acc-chevron { color: var(--accent); }
 .ex-acc.open .ex-acc-chevron { transform: rotate(90deg); }
-/* Первая категория не отъезжает от подзаголовка */
-.ex-acc-list .ex-acc:first-child .ex-acc-header { margin-top: 0; }
-/* Воздух между заголовком и первым упражнением внутри раскрытой секции */
-.ex-acc.open .ex-acc-row:first-child { margin-top: 4px; }
-.ex-acc:last-child .ex-acc-header { margin-bottom: 6px; }
+
+/* Строки упражнений внутри раскрытой панели — плоские, с разделителями */
 .ex-acc-body { max-height: 0; overflow: hidden; transition: max-height .3s ease; }
-.ex-acc-body .ex-option:last-child { margin-bottom: 0; }
+.ex-acc.open .ex-acc-body { padding-bottom: 4px; }
+.ex-acc-body .ex-option {
+  background: transparent;
+  border-radius: 0;
+  margin: 0;
+  padding: 12px 14px;
+  position: relative;
+  transition: background .15s ease;
+}
+.ex-acc-body .ex-option:active { transform: none; filter: none; background: rgba(255,255,255,.07); }
+.ex-acc-body .ex-option:not(:first-child)::before {
+  content: '';
+  position: absolute;
+  left: 14px; right: 0; top: 0;
+  height: 1px;
+  background: var(--border);
+}
 
 /* --- ПРЕВЬЮ УПРАЖНЕНИЯ (полноэкранный оверлей) --- */
 #ex-preview-overlay {
