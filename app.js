@@ -608,6 +608,7 @@ function renderTrainingList(sorted) {
     listHtml += trainings.map(t => {
       return `
         <div class="swipe-container">
+          <button class="repeat-action" onclick="event.stopPropagation(); repeatTraining('${t.id}', this.closest('.swipe-container'))">Повторить</button>
           <button class="delete-action" onclick="event.stopPropagation(); deleteTraining('${t.id}', this.closest('.swipe-container'))">Удалить</button>
           <div class="swipe-content list-item" onclick="handleListItemClick(event, 'openTraining', '${t.id}')">
             <div class="list-item-main">
@@ -990,7 +991,7 @@ function calFlip(x, delta) {
 }
 
 function initGestures() {
-  let dragStarted = false, dragBase = 0;
+  let dragStarted = false, dragBase = 0, canRepeat = false;
   document.addEventListener('touchstart', e => {
     const touch = e.touches[0];
     touchStartX = touch.clientX;
@@ -1008,10 +1009,15 @@ function initGestures() {
 
     activeSwipeElement = e.target.closest('.swipe-content');
     if (activeSwipeElement) {
-      document.querySelectorAll('.swipe-content.swiped').forEach(el => {
-        if (el !== activeSwipeElement) el.classList.remove('swiped');
+      document.querySelectorAll('.swipe-content.swiped, .swipe-content.swiped-rep').forEach(el => {
+        if (el !== activeSwipeElement) { el.classList.remove('swiped'); el.classList.remove('swiped-rep'); }
       });
-      dragBase = activeSwipeElement.classList.contains('swiped') ? -80 : 0;
+      dragBase = activeSwipeElement.classList.contains('swiped') ? -80
+               : activeSwipeElement.classList.contains('swiped-rep') ? 80 : 0;
+      // Повторить есть только у строк тренировок: у упражнений и подходов
+      // движение вправо остаётся с сопротивлением
+      const cont = activeSwipeElement.closest('.swipe-container');
+      canRepeat = !!(cont && cont.querySelector('.repeat-action'));
     }
   }, { passive: true });
 
@@ -1075,7 +1081,7 @@ function initGestures() {
     if (dragStarted) {
       e.preventDefault();
       let x = dragBase + dx;
-      if (x > 0) x = x * 0.3;                      // сопротивление при попытке увести вправо
+      if (x > 0) x = canRepeat ? (x > 80 ? 80 + (x - 80) * 0.3 : x) : x * 0.3; // вправо открывает «Повторить», иначе сопротивление
       if (x < -80) x = -80 + (x + 80) * 0.3;       // сопротивление дальше полного открытия
       activeSwipeElement.style.transform = `translateX(${x}px)`;
     }
@@ -1101,13 +1107,16 @@ function initGestures() {
       el.classList.remove('dragging');
       el.style.transform = '';
       const totalX = dragBase + deltaX;
-      if (totalX < -40) el.classList.add('swiped');
-      else el.classList.remove('swiped');
+      if (totalX < -40) { el.classList.add('swiped'); el.classList.remove('swiped-rep'); }
+      else if (canRepeat && totalX > 40) { el.classList.add('swiped-rep'); el.classList.remove('swiped'); }
+      else { el.classList.remove('swiped'); el.classList.remove('swiped-rep'); }
       suppressClickUntil = Date.now() + 400; // тап после перетаскивания не открывает строку
     } else if (activeSwipeElement && deltaY < 60) {
       // быстрый флик без перетаскивания — прежнее пороговое поведение
-      if (deltaX < -40) activeSwipeElement.classList.add('swiped');
-      else if (deltaX > 40) activeSwipeElement.classList.remove('swiped');
+      const total = dragBase + deltaX;
+      if (total < -40) { activeSwipeElement.classList.add('swiped'); activeSwipeElement.classList.remove('swiped-rep'); }
+      else if (canRepeat && total > 40) { activeSwipeElement.classList.add('swiped-rep'); activeSwipeElement.classList.remove('swiped'); }
+      else if (Math.abs(deltaX) > 40) { activeSwipeElement.classList.remove('swiped'); activeSwipeElement.classList.remove('swiped-rep'); }
     }
 
     isEdgeSwipe = false;
@@ -1138,8 +1147,9 @@ function handleSwipeBack() {
 function handleListItemClick(ev, action, id) {
   if (Date.now() < suppressClickUntil) return;
   const content = ev.currentTarget;
-  if (content.classList.contains('swiped')) {
+  if (content.classList.contains('swiped') || content.classList.contains('swiped-rep')) {
     content.classList.remove('swiped');
+    content.classList.remove('swiped-rep');
     return;
   }
   if (action === 'openTraining') openTraining(id);
@@ -1287,6 +1297,24 @@ function deleteTraining(id, el) {
     if (state.trainings.length === 0 || state.currentTrainingId === id) goHome();
     else render();
   });
+}
+// Повтор тренировки: копия с тем же названием и тем же набором упражнений
+// (в том же порядке), но подходы пустые — заполняются заново. Дата — сегодня
+function repeatTraining(id, el) {
+  const srcTraining = state.trainings.find(t => t.id === id);
+  if (!srcTraining) return;
+  const copy = {
+    id: uid(),
+    title: srcTraining.title,
+    date: new Date().toISOString().slice(0, 10),
+    bodyWeight: null,
+    exercises: srcTraining.exercises.map(e => ({ id: uid(), name: e.name, sets: [] }))
+  };
+  state.trainings.push(copy);
+  persist();
+  state.currentTrainingId = copy.id;
+  state.view = 'training';
+  render();
 }
 function updateTrainingDate(id, v) { const t = state.trainings.find(t => t.id === id); if (t) { t.date = v; persist(); render(); } }
 function updateTrainingWeight(id, v) { const t = state.trainings.find(t => t.id === id); if (t) { t.bodyWeight = parseFloat(v) || null; persist(); render(); } }
