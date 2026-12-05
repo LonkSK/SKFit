@@ -108,6 +108,10 @@ function getExerciseDesc(name) {
 // канонический: он задаёт порядок групп в названии тренировки
 const MUSCLE_GROUPS = ["Грудь", "Спина", "Плечи", "Ноги", "Бицепс", "Трицепс", "Пресс"];
 
+// Чип «Другое» — особый режим: тренировка без привязки к группам,
+// в выборе упражнений показываются все известные упражнения
+const OTHER_CHIP = 'Другое';
+
 // Единый формат названий: пробелы нормализованы, тире всегда " - ",
 // каждая часть начинается с большой буквы
 function formatTitle(title) {
@@ -1194,12 +1198,14 @@ function renderModal() {
 function openModal(content) { state.modal = content; renderModal(); }
 function closeModal() { state.modal = null; renderModal(); }
 
-// Группировка типов тренировок по первой (главной) группе мышц
 // Название из выбранных групп: канонический порядок из MUSCLE_GROUPS,
-// соединение через " - " — тот же формат, по которому парсится выбор упражнений
+// соединение через " - " — тот же формат, по которому парсится выбор упражнений.
+// Чип «Другое» — особый режим, название тренировки — просто «Другое»
 function titleFromGroups(names) {
-  const sel = new Set(names.map(s => String(s).trim()));
-  return MUSCLE_GROUPS.filter(g => sel.has(g)).join(' - ');
+  const sel = names.map(s => String(s).trim());
+  if (sel.includes(OTHER_CHIP)) return OTHER_CHIP;
+  const set = new Set(sel);
+  return MUSCLE_GROUPS.filter(g => set.has(g)).join(' - ');
 }
 
 function getSelectedChips() {
@@ -1208,7 +1214,7 @@ function getSelectedChips() {
 
 function openAddTraining() {
   const today = new Date().toISOString().slice(0, 10);
-  const chips = MUSCLE_GROUPS.map(g =>
+  const chips = [...MUSCLE_GROUPS, OTHER_CHIP].map(g =>
     `<button type="button" class="muscle-chip" onclick="toggleMuscleChip(this)">${escapeHtml(g)}</button>`
   ).join('');
   openModal(`
@@ -1216,7 +1222,6 @@ function openAddTraining() {
     <form onsubmit="handleAddTraining(event)">
       <label>Группы мышц</label>
       <div class="muscle-chips" id="muscle-chips">${chips}</div>
-      <input name="customTitle" id="custom-title-input" type="text" placeholder="Другое... своё название" oninput="onCustomTitleInput()">
       <div id="training-title-preview" class="muscle-title-preview" style="display:none"></div>
       <label>Дата</label>
       <input name="date" type="date" value="${today}" required>
@@ -1230,18 +1235,18 @@ function openAddTraining() {
   `);
 }
 
+// «Другое» взаимоисключается с группами: выбор групп снимает его,
+// выбор «Другое» снимает все группы
 function toggleMuscleChip(btn) {
-  btn.classList.toggle('selected');
-  // Свое название и выбор групп — взаимоисключающие: ввод текста сбрасывает чипы
-  const input = document.getElementById('custom-title-input');
-  if (input && input.value.trim()) input.value = '';
-  updateTrainingTitlePreview();
-}
-
-function onCustomTitleInput() {
-  const input = document.getElementById('custom-title-input');
-  if (input && input.value.trim()) {
-    document.querySelectorAll('#muscle-chips .muscle-chip.selected').forEach(b => b.classList.remove('selected'));
+  const name = btn.textContent.trim();
+  const all = [...document.querySelectorAll('#muscle-chips .muscle-chip')];
+  if (name === OTHER_CHIP) {
+    const wasSelected = btn.classList.contains('selected');
+    all.forEach(b => b.classList.remove('selected'));
+    if (!wasSelected) btn.classList.add('selected');
+  } else {
+    btn.classList.toggle('selected');
+    all.forEach(b => { if (b.textContent.trim() === OTHER_CHIP) b.classList.remove('selected'); });
   }
   updateTrainingTitlePreview();
 }
@@ -1250,9 +1255,7 @@ function onCustomTitleInput() {
 function updateTrainingTitlePreview() {
   const preview = document.getElementById('training-title-preview');
   if (!preview) return;
-  const input = document.getElementById('custom-title-input');
-  const custom = input && input.value.trim();
-  const title = custom ? formatTitle(custom) : titleFromGroups(getSelectedChips());
+  const title = titleFromGroups(getSelectedChips());
   if (title) { preview.textContent = title; preview.style.display = ''; }
   else preview.style.display = 'none';
 }
@@ -1260,9 +1263,8 @@ function updateTrainingTitlePreview() {
 function handleAddTraining(ev) {
   ev.preventDefault();
   const fd = new FormData(ev.target);
-  const custom = (fd.get('customTitle') || '').trim();
-  const title = custom ? formatTitle(custom) : titleFromGroups(getSelectedChips());
-  if (!title) { alert('Выбери хотя бы одну группу мышц или введи своё название'); return; }
+  const title = titleFromGroups(getSelectedChips());
+  if (!title) { alert('Выбери хотя бы одну группу мышц'); return; }
 
   const newTraining = {
     id: uid(), title: title, date: fd.get('date'),
@@ -1294,12 +1296,15 @@ function updateTrainingTitle(id, v) {
   if (t && formatted) { t.title = formatted; persist(); render(); }
 }
 
-// Свои упражнения, добавленные вручную в тренировках этого же типа.
-// Известными считаются упражнения из групп словаря плюс универсальные (Кардио)
+// Свои упражнения, добавленные вручную в тренировках. Известными считаются
+// упражнения из групп словаря плюс универсальные (Кардио).
+// В режиме «Другое» известным считается всё, что встречалось в любых тренировках
 function getCustomExercisesForTitle(title) {
   const t = formatTitle(title);
+  const isOther = t === OTHER_CHIP;
+  const parts = isOther ? [...MUSCLE_GROUPS] : t.split(' - ');
   const known = new Set();
-  for (const part of t.split(' - ')) {
+  for (const part of parts) {
     const list = exercisesByGroup[part.trim()];
     if (list) for (const n of list) known.add(n);
   }
@@ -1308,8 +1313,8 @@ function getCustomExercisesForTitle(title) {
   }
   const current = new Set(getCurrentTraining().exercises.map(e => e.name));
   const custom = new Set();
-  for (const tr of state.trainings) {
-    if (formatTitle(tr.title) !== t) continue;
+  const source = isOther ? state.trainings : state.trainings.filter(tr => formatTitle(tr.title) === t);
+  for (const tr of source) {
     for (const ex of tr.exercises) {
       if (!known.has(ex.name) && !current.has(ex.name)) custom.add(ex.name);
     }
@@ -1347,7 +1352,9 @@ function openAddExercise() {
   const customExercises = getCustomExercisesForTitle(t.title);
   if (customExercises.length) recommendedRowsHTML += buildExGroupRows('Свои', customExercises, currentExNames);
 
-  for (const g of t.title.split(' - ')) {
+  // В режиме «Другое» показываются секции всех групп — известные упражнения целиком
+  const titleGroups = t.title === OTHER_CHIP ? [...MUSCLE_GROUPS] : t.title.split(' - ');
+  for (const g of titleGroups) {
     const exercises = exercisesByGroup[g.trim()];
     if (!exercises) continue;
     recommendedRowsHTML += buildExGroupRows(g.trim(), exercises, currentExNames);
