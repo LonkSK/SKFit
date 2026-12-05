@@ -1244,6 +1244,10 @@ function showExPreview(name) {
     if (loadedImg) {
       loadedImg.className = 'ex-preview-img';
       loadedImg.alt = '';
+      // Явные пропорции из файла: размер карточки верный с первого кадра,
+      // растягивания на мгновение больше нет
+      loadedImg.setAttribute('width', loadedImg.naturalWidth);
+      loadedImg.setAttribute('height', loadedImg.naturalHeight);
       ov.querySelector('.ex-preview-head').after(loadedImg);
     }
     // Тап по тёмному фону закрывает превью. Касания по карточке игнорируем:
@@ -1263,13 +1267,18 @@ function showExPreview(name) {
 
   // Ждём готовности гифки до 2 секунд; дольше — открываем без анимации
   const timeout = new Promise(r => setTimeout(() => r(null), 2000));
-  Promise.race([preloadExImage(name), timeout]).then(build);
+  Promise.race([
+    // decode() дожидается отрисовки первого кадра: карточка открывается
+    // сразу с готовым изображением, без «пустого» или растянутого кадра
+    preloadExImage(name).then(im => im ? im.decode().then(() => im).catch(() => im) : null),
+    timeout
+  ]).then(build);
 }
 
 function quickAddExercise(name) {
   const newExercise = { id: uid(), name: name, sets: [] };
   getCurrentTraining().exercises.push(newExercise);
-  persist(); exPreviewOpen = false; closeModal(); 
+  persist(); closeExPreview(); closeModal(); 
   state.currentExerciseId = newExercise.id; state.view = 'exercise'; render();
   setTimeout(() => openAddSet(), 300);
 }
