@@ -1239,17 +1239,17 @@ function showExPreview(name) {
           <button class="ex-preview-cancel" onclick="closeExPreview()">Закрыть</button>
         </div>
       </div>`;
-    // Готовая гифка вставляется в уже собранную карточку: она декодирована,
-    // поэтому появляется мгновенно и сразу в правильных пропорциях
+    // Карточка сначала вставляется в страницу, затем измеряется её
+    // фактическая внутренняя ширина: гифка всегда точно вписана,
+    // какие бы размеры карточки ни были заданы в стилях
+    document.body.appendChild(ov);
+    const cardEl = ov.querySelector('.ex-preview-card');
     if (loadedImg) {
-      // Размер области под гифку вычисляем заранее по пропорциям файла
-      // и фиксируем пикселями: боксу нечего пересчитывать — нет ни
-      // растяжения, ни сдвига, область всегда по центру карточки
-      // Гифка занимает всю внутреннюю ширину карточки; высоту считаем
-      // по пропорциям файла и ограничиваем, чтобы карточка не вылезла за экран
-      const innerW = Math.min(336, window.innerWidth - 24) - 34;
+      // Внутренняя ширина = clientWidth минус паддинги 16×2 и рамка 1×2
+      // (box-sizing: border-box включает их в clientWidth)
+      const innerW = Math.max(120, cardEl.clientWidth - 34);
       const maxH = Math.max(180, Math.round(window.innerHeight * 0.5));
-      let w = Math.max(120, innerW);
+      let w = innerW;
       let h = Math.round(w * loadedImg.naturalHeight / loadedImg.naturalWidth);
       if (h > maxH) { h = maxH; w = Math.round(h * loadedImg.naturalWidth / loadedImg.naturalHeight); }
       const wrap = document.createElement('div');
@@ -1263,19 +1263,6 @@ function showExPreview(name) {
       wrap.appendChild(loadedImg);
       ov.querySelector('.ex-preview-head').after(wrap);
     }
-    // Тап по тёмному фону закрывает превью. Касания по карточке игнорируем:
-    // preventDefault на touchend внутри карточки гасил бы клики кнопок —
-    // «Добавить» не срабатывала именно поэтому
-    ov.addEventListener('touchend', e => {
-      if (e.target.closest('.ex-preview-card')) return;
-      e.preventDefault();
-      closeExPreview();
-    }, { passive: false });
-    ov.addEventListener('click', e => {
-      if (e.target.closest('.ex-preview-card')) return;
-      closeExPreview();
-    });
-    document.body.appendChild(ov);
   };
 
   // Ждём готовности гифки до 2 секунд; дольше — открываем без анимации
