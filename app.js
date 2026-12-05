@@ -1844,12 +1844,13 @@ async function startGymPassScan() {
     <div class="gym-scan-top">Наведи код в рамку и держи ровно</div>
     <div class="gym-scan-frame"><div class="gym-scan-laser"></div></div>
     <div class="gym-scan-status" id="gym-scan-status">Включаем камеру…</div>
-    <div class="gym-scan-actions">
-      <button class="gym-pass-btn gym-pass-btn-dark" onclick="closeGymPassViews()">Отмена</button>
-      <button class="gym-pass-btn" onclick="manualGymPassInput()">Ввести вручную</button>
-      <button class="gym-pass-btn" onclick="document.getElementById('gym-scan-photo').click()">Фото кода</button>
-      <button class="gym-pass-btn gym-pass-btn-dark" id="gym-torch-btn" onclick="toggleGymTorch()" style="display:none">Фонарик</button>
+    <div class="gym-scan-actions" style="display:flex; flex-direction:row; gap:8px; margin-top:14px; width:100%;">
+      <button class="gym-pass-btn" onclick="closeGymPassViews()" style="flex:1 1 0; margin:0; padding:14px 4px;">Отмена</button>
+      <button class="gym-pass-btn" onclick="manualGymPassInput()" style="flex:1.3 1 0; margin:0; padding:14px 4px; background:#0a84ff; color:#fff;">Ввести вручную</button>
+      <button class="gym-pass-btn" onclick="document.getElementById('gym-scan-photo').click()" style="flex:1.3 1 0; margin:0; padding:14px 4px; background:#0a84ff; color:#fff;">Фото кода</button>
+      <button class="gym-pass-btn gym-pass-btn-dark" id="gym-torch-btn" onclick="toggleGymTorch()" style="flex:1 1 0; margin:0; padding:14px 4px; visibility:hidden">Фонарик</button>
     </div>
+
     <input id="gym-scan-photo" type="file" accept="image/*" capture="environment" style="display:none" onchange="gymPassPhoto(this)">`;
   document.body.appendChild(ov);
 
@@ -1863,7 +1864,7 @@ async function startGymPassScan() {
   const track = stream.getVideoTracks()[0];
   try {
     const caps = track && track.getCapabilities ? track.getCapabilities() : null;
-    if (caps && caps.torch) { const tb = document.getElementById('gym-torch-btn'); if (tb) tb.style.display = ''; }
+    if (caps && caps.torch) { const tb = document.getElementById('gym-torch-btn'); if (tb) tb.style.visibility = ''; }
     if (caps && caps.focusMode && caps.focusMode.includes('continuous')) {
       track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
     }
