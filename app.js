@@ -889,13 +889,18 @@ let isCalendarSwipe = false;
 let suppressClickUntil = 0;
 let calDrag = null; // активный драг месяца пальцем
 
+// Смещения панелей считаются в пикселях от измеренной ширины вьюпорта.
+// Раньше соседние панели позиционировались через calc(-100% + x): проценты
+// и пиксели округляются независимо, на долях пикселя панели расходятся —
+// при медленном драге это выглядит как дрожь и «разъезжание» панелей
 function setCalPanels(x) {
   const cur = document.querySelector('.cal-current');
   const prev = document.querySelector('.cal-prev');
   const next = document.querySelector('.cal-next');
+  const w = (cur && cur.parentElement.clientWidth) || 300;
   if (cur) cur.style.transform = `translateX(${x}px)`;
-  if (prev) prev.style.transform = `translateX(calc(-100% + ${x}px))`;
-  if (next) next.style.transform = `translateX(calc(100% + ${x}px))`;
+  if (prev) prev.style.transform = `translateX(${x - w}px)`;
+  if (next) next.style.transform = `translateX(${x + w}px)`;
 }
 
 // Отпускание пальца: дотягиваем до соседнего месяца или откатываем
@@ -926,7 +931,8 @@ function calFlip(x, delta) {
   const prev = document.querySelector('.cal-prev');
   const next = document.querySelector('.cal-next');
   [cur, prev, next].forEach(p => { if (p) p.style.transition = tr; });
-  if (delta === 0) { setCalPanels(0); return; } // откат на место
+  if (delta === 0) { setCalPanels(0); return; } // откат на место — без блокировки драга
+  calAnimating = true; // до конца анимации новые драги не берём
   const incoming = delta === 1 ? next : prev;
   const other = delta === 1 ? prev : next;
   cur.style.transform = `translateX(${delta === 1 ? -w : w}px)`;
@@ -939,6 +945,7 @@ function calFlip(x, delta) {
     }
     const card = document.getElementById('calendar-card');
     if (card) card.outerHTML = getHeatmap(); // чистая пересборка, прокрутка не сбрасывается
+    calAnimating = false;
   }, 320);
 }
 
@@ -950,8 +957,10 @@ function initGestures() {
     touchStartY = touch.clientY;
     
     isCalendarSwipe = !!e.target.closest('#calendar-card');
-    if (isCalendarSwipe && !activeSwipeElement) {
-      calDrag = { sx: touch.clientX, sy: touch.clientY, engaged: false, dx: 0, w: 0, lastDx: 0, lastT: performance.now(), v: 0 };
+    // Во время анимации пролистывания новый драг не берём: на панелях
+    // активны inline-переходы, драг с ними дёргается
+    if (isCalendarSwipe && !activeSwipeElement && !calAnimating) {
+      calDrag = { sx: touch.clientX, sy: touch.clientY, engaged: false, dx: 0, w: 0, lastDx: 0, lastT: performance.now(), v: 0, raf: 0 };
     } else {
       calDrag = null;
     }
@@ -973,10 +982,20 @@ function initGestures() {
       const dy = touch.clientY - calDrag.sy;
       // Включаем драг только при явном горизонтальном жесте —
       // вертикальный скролл по календарю остаётся скроллом страницы
-      if (!calDrag.engaged && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+      // e.cancelable=false значит: браузер уже забрал жест под вертикальный
+      // скролл. Такой жест драгом не становимся — иначе страница едет
+      // вверх-вниз одновременно со слайдом панелей (ощущение дрожи)
+      if (!calDrag.engaged && e.cancelable && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
         calDrag.engaged = true;
         const vp = document.getElementById('cal-viewport');
-        if (vp) { calDrag.w = vp.clientWidth; vp.classList.add('cal-dragging'); }
+        if (vp) {
+          calDrag.w = vp.clientWidth;
+          vp.classList.add('cal-dragging');
+          // гасим inline-переходы, оставшиеся от предыдущего пролистывания:
+          // они сильнее класса .cal-dragging и заставляли панели догонять
+          // палец с пружинным запаздыванием
+          vp.querySelectorAll('.cal-panel').forEach(p => { p.style.transition = 'none'; });
+        }
       }
       if (calDrag.engaged) {
         e.preventDefault();
@@ -990,7 +1009,14 @@ function initGestures() {
           calDrag.v = (x - calDrag.lastDx) / (t - calDrag.lastT); // скорость для флика
           calDrag.lastDx = x; calDrag.lastT = t;
         }
-        setCalPanels(x);
+        // одна перерисовка на кадр: пачка touchmove за кадр не должна
+        // перезаписывать стили несколько раз — на слабых устройствах это рывки
+        if (!calDrag.raf) {
+          calDrag.raf = requestAnimationFrame(() => {
+            calDrag.raf = 0;
+            if (calDrag) setCalPanels(calDrag.dx);
+          });
+        }
         return;
       }
       return;
