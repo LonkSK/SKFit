@@ -607,7 +607,7 @@ function renderTrainingList(sorted) {
     listHtml += `<div class="month-header">${month}</div>`;
     listHtml += trainings.map(t => {
       return `
-        <div class="swipe-container">
+        <div class="swipe-container" data-training-id="${t.id}">
           <button class="repeat-action" onclick="event.stopPropagation(); repeatTraining('${t.id}', this.closest('.swipe-container'))">Повторить</button>
           <button class="delete-action" onclick="event.stopPropagation(); deleteTraining('${t.id}', this.closest('.swipe-container'))">Удалить</button>
           <div class="swipe-content list-item" onclick="handleListItemClick(event, 'openTraining', '${t.id}')">
@@ -1107,10 +1107,21 @@ function initGestures() {
       el.classList.remove('dragging');
       el.style.transform = '';
       const totalX = dragBase + deltaX;
-      if (totalX < -40) { el.classList.add('swiped'); el.classList.remove('swiped-rep'); }
+      suppressClickUntil = Date.now() + 400; // тап после перетаскивания не открывает строку
+      const cont = el.closest('.swipe-container');
+      const tid = cont ? cont.getAttribute('data-training-id') : null;
+      // Дожатие дальше полного открытия (зона сопротивления) — действие
+      // срабатывает само по отпусканию пальца, как в нативных списках iOS.
+      // Вправо — «Повторить» сразу; влево — «Удалить» с подтверждением
+      if (tid && totalX > 110) {
+        el.classList.remove('swiped'); el.classList.remove('swiped-rep');
+        repeatTraining(tid, cont);
+      } else if (tid && totalX < -110) {
+        el.classList.remove('swiped'); el.classList.remove('swiped-rep');
+        deleteTraining(tid, cont);
+      } else if (totalX < -40) { el.classList.add('swiped'); el.classList.remove('swiped-rep'); }
       else if (canRepeat && totalX > 40) { el.classList.add('swiped-rep'); el.classList.remove('swiped'); }
       else { el.classList.remove('swiped'); el.classList.remove('swiped-rep'); }
-      suppressClickUntil = Date.now() + 400; // тап после перетаскивания не открывает строку
     } else if (activeSwipeElement && deltaY < 60) {
       // быстрый флик без перетаскивания — прежнее пороговое поведение
       const total = dragBase + deltaX;
