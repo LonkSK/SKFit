@@ -1504,6 +1504,34 @@ function getCustomExercisesForTitle(title) {
 // строки-кнопки обращаются к нему по индексу, чтобы не подставлять
 // названия прямо в атрибуты onclick
 let exPickerNames = [];
+// Аккордеон категорий в мультигрупповых тренировках:
+// открыта не более чем одна секция за раз
+function toggleExAccordion(header) {
+  if (exPreviewOpen) return; // долгий тап по строке не должен сворачивать секцию
+  const acc = header.closest('.ex-acc');
+  if (!acc) return;
+  const body = acc.querySelector('.ex-acc-body');
+  const wasOpen = acc.classList.contains('open');
+  // Сворачиваем прочие открытые секции — в каждый момент открыта одна
+  const picker = header.closest('.ex-picker');
+  if (picker) {
+    picker.querySelectorAll('.ex-acc.open').forEach(other => {
+      if (other === acc) return;
+      other.classList.remove('open');
+      const ob = other.querySelector('.ex-acc-body');
+      if (ob) ob.style.maxHeight = '0px';
+    });
+  }
+  if (wasOpen) {
+    acc.classList.remove('open');
+    body.style.maxHeight = '0px';
+  } else {
+    acc.classList.add('open');
+    body.style.maxHeight = body.scrollHeight + 'px';
+    // Доскролл к открытой секции после завершения анимации
+    setTimeout(() => acc.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 330);
+  }
+}
 
 function buildExGroupRows(label, names, currentExNames) {
   const available = names.filter(n => !currentExNames.includes(n));
@@ -1528,18 +1556,22 @@ function openAddExercise() {
   let recommendedRowsHTML = '';
 
   const customExercises = getCustomExercisesForTitle(t.title);
-  if (customExercises.length) recommendedRowsHTML += buildExGroupRows('Свои', customExercises, currentExNames);
 
   // В режиме «Другое» показываются секции всех групп — известные упражнения целиком
   const titleGroups = t.title === OTHER_CHIP ? [...MUSCLE_GROUPS] : t.title.split(' - ');
+  // Две и более групп — категории показываются свёрнутыми (аккордеон):
+  // тап по категории раскрывает её, остальные остаются свёрнутыми
+  const isMulti = titleGroups.length > 1;
+  const buildRows = isMulti ? buildExAccordion : buildExGroupRows;
+
+  if (customExercises.length) recommendedRowsHTML += buildRows('Свои', customExercises, currentExNames);
   for (const g of titleGroups) {
     const exercises = exercisesByGroup[g.trim()];
     if (!exercises) continue;
-    recommendedRowsHTML += buildExGroupRows(g.trim(), exercises, currentExNames);
+    recommendedRowsHTML += buildRows(g.trim(), exercises, currentExNames);
   }
-
   for (const [g, exercises] of Object.entries(universalExercises)) {
-    recommendedRowsHTML += buildExGroupRows(g, exercises, currentExNames);
+    recommendedRowsHTML += buildRows(g, exercises, currentExNames);
   }
 
   const allNames = allExerciseNames().filter(n => !currentExNames.includes(n));
@@ -1548,7 +1580,7 @@ function openAddExercise() {
     ${recommendedRowsHTML ? `
       <div class="ex-group-title">Рекомендованные для «${escapeHtml(t.title)}»</div>
       <div class="ex-picker">${recommendedRowsHTML}</div>
-      <p class="ex-picker-hint">Тап — добавить · долгий тап — как делать</p>
+      <p class="ex-picker-hint">${isMulti ? 'Тап по категории — открыть список · ' : ''}тап — добавить · долгий тап — как делать</p>
     ` : ''}
     <form onsubmit="handleAddExercise(event)">
       <label>Введите вручную:</label>
@@ -1597,6 +1629,32 @@ function preloadExImage(name) {
 // Точка начала касания: если палец сдвинулся дальше порога — это скролл,
 // а не зажатие, и таймер превью отменяется
 let exPressX = 0, exPressY = 0;
+
+// Секция аккордеона: заголовок-категория со счётчиком и свёрнутый список.
+// Индексы exPickerNames назначаются при построении — сворачивание через CSS
+// на них не влияет, долгий тап и тап по строкам работают как раньше
+function buildExAccordion(label, names, currentExNames) {
+  const available = names.filter(n => !currentExNames.includes(n));
+  if (!available.length) return '';
+  let rows = '';
+  for (const n of available) {
+    const idx = exPickerNames.push(n) - 1;
+    const hint = exerciseMedia[n] ? '<span class="ex-option-hint">ⓘ</span>' : '';
+    rows += `<div class="ex-option" oncontextmenu="return false"
+      ontouchstart="startExPreview(event, this, ${idx})" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)"
+      onmousedown="startExPreview(event, this, ${idx})" onmouseup="endExPreview()" onmouseleave="endExPreview()"
+      onclick="exOptionClick(${idx})"><span>${escapeHtml(n)}</span>${hint}</div>`;
+  }
+  return `
+    <div class="ex-acc">
+      <div class="ex-acc-header" onclick="toggleExAccordion(this)">
+        <span class="ex-acc-name">${escapeHtml(label)}</span>
+        <span class="ex-acc-count">${available.length}</span>
+        <span class="ex-acc-chevron">›</span>
+      </div>
+      <div class="ex-acc-body">${rows}</div>
+    </div>`;
+}
 
 function startExPreview(ev, row, idx) {
   cancelExPress();
