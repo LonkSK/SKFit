@@ -1461,26 +1461,13 @@ function nextSetFromTimer() { stopTimer(); openAddSet(); }
 // на устройстве: при входе в зал достаточно открыть кнопку и показать код
 // с экрана сканеру на входе. Код привязан к аккаунту и синхронизируется
 // через облако вместе с тренировками, поэтому доступен на всех устройствах.
-// Распознавание — собственный декодер EAN-13: без внешних библиотек,
-// работает офлайн и не зависит от доступности CDN
+// Распознавание и отрисовка кода — собственные: без внешних библиотек,
+// работают офлайн и не зависят от доступности CDN
 const GYM_PASS_KEY = 'skfit_gym_pass';
-const JSBARCODE_CDN = 'https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js';
 let gymPassStream = null;
 let gymPassScanStop = false;
 let gymTorchOn = false;
 let profAvgBand = new Array(6).fill(null); // усреднение профиля по кадрам: шум оседает, полосы остаются
-
-function loadScript(src) {
-  return new Promise((resolve, reject) => {
-    if (document.querySelector('script[data-src="' + src + '"]')) return resolve();
-    const s = document.createElement('script');
-    s.src = src; s.async = true;
-    s.setAttribute('data-src', src);
-    s.onload = resolve;
-    s.onerror = () => { s.remove(); reject(new Error('load error: ' + src)); };
-    document.head.appendChild(s);
-  });
-}
 
 function gymPassKey() { return currentUser ? `skfit_gym_pass_${currentUser.id}` : GYM_PASS_KEY; }
 function getGymPass() {
@@ -1525,7 +1512,59 @@ function finishGymScan(value) {
   else stopGymPassScan();
 }
 
-async function showGymPass(code) {
+// Отрисовка штрихкода EAN-13 без внешних библиотек: модульная строка
+// строится из тех же таблиц, что использует распознаватель, поэтому
+// код на экране совпадает с форматом сканера в зале. Работает офлайн
+function renderEAN13(canvasEl, code) {
+  if (!/^\d{13}$/.test(code)) return false;
+  const PARITY = EAN_PARITY[+code[0]];
+  if (PARITY === undefined) return false;
+  let bits = '101'; // левый защитный
+  for (let d = 0; d < 6; d++) {
+    bits += PARITY[d] === 'L' ? EAN_L[+code[1 + d]] : EAN_G[+code[1 + d]];
+  }
+  bits += '01010'; // центральный защитный
+  for (let d = 0; d < 6; d++) bits += EAN_R[+code[7 + d]];
+  bits += '101';   // правый защитный
+  if (bits.length !== 95) return false;
+
+  const QUIET = 11; // свободные поля слева и справа, в модулях
+  const modules = 95 + QUIET * 2;
+  const box = canvasEl.parentElement || document.body;
+  const avail = Math.max(220, (box.clientWidth || 320) - 4);
+  const m = Math.max(2, Math.floor(avail / modules));
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const W = modules * m;
+  const barH = 110, guardExt = 8, padTop = 6, digitsH = 26;
+  const H = padTop + barH + guardExt + digitsH;
+  canvasEl.width = Math.round(W * dpr);
+  canvasEl.height = Math.round(H * dpr);
+  canvasEl.style.width = W + 'px';
+  canvasEl.style.height = H + 'px';
+  const ctx = canvasEl.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#000';
+  // Полосы: защитные длиннее обычных — так требует стандарт EAN-13
+  for (let i = 0; i < 95; i++) {
+    if (bits[i] !== '1') continue;
+    const x = (QUIET + i) * m;
+    const inGuard = i < 3 || (i >= 45 && i < 50) || i >= 92;
+    ctx.fillRect(x, padTop, m, barH + (inGuard ? guardExt : 0));
+  }
+  // Человекочитаемый номер: первая цифра в левом поле, группы по 6 под полосами
+  ctx.font = '16px monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  const digitY = padTop + barH + guardExt + 2;
+  ctx.fillText(code[0], (QUIET * m) / 2, digitY);
+  ctx.fillText(code.slice(1, 7), (QUIET + 3 + 21) * m, digitY);
+  ctx.fillText(code.slice(7), (QUIET + 50 + 21) * m, digitY);
+  return true;
+}
+
+function showGymPass(code) {
   stopGymPassScan();
   let ov = document.getElementById('gym-pass-overlay');
   if (!ov) {
@@ -1536,26 +1575,17 @@ async function showGymPass(code) {
   ov.innerHTML = `
     <div class="gym-pass-card">
       <div class="gym-pass-title">Пропуск в спортзал</div>
-      <div class="gym-pass-barcode-box"><svg id="gym-pass-barcode"></svg></div>
+      <div class="gym-pass-barcode-box"><canvas id="gym-pass-barcode"></canvas></div>
       <p class="gym-pass-hint">Покажи штрихкод сканеру на входе — прибавь яркость экрана</p>
       <div class="gym-pass-actions">
         <button class="gym-pass-btn gym-pass-btn-danger" onclick="resetGymPass()">Сбросить штрихкод</button>
         <button class="gym-pass-btn gym-pass-btn-dark" onclick="closeGymPassViews()">Закрыть</button>
       </div>
     </div>`;
-  // Сканер на входе читает не текст, а полосы: код отрисовываем
-  // настоящим штрихкодом (CODE128 понимает любые номера)
-  try {
-    await loadScript(JSBARCODE_CDN);
-    if (!document.getElementById('gym-pass-barcode')) return;
-    window.JsBarcode('#gym-pass-barcode', code, {
-      format: 'CODE128',
-      width: 2.4, height: 120,
-      displayValue: true, fontSize: 18, font: 'monospace',
-      background: '#fff', lineColor: '#000', margin: 12
-    });
-  } catch (e) {
-    // офлайн или библиотека не скачалась — покажем хотя бы номер текстом
+  // Номер рисуется собственным генератором EAN-13 — офлайн, без CDN.
+  // Не-13-значный код полосами показать нельзя честно: показываем текстом
+  const canvas = document.getElementById('gym-pass-barcode');
+  if (!canvas || !renderEAN13(canvas, code)) {
     const box = ov.querySelector('.gym-pass-barcode-box');
     if (box) box.innerHTML = '<div class="gym-pass-code-fallback">' + escapeHtml(code) + '</div>';
   }
@@ -1601,36 +1631,6 @@ function rotateCanvasAngle(srcCanvas, deg) {
   cx.rotate(rad);
   cx.drawImage(srcCanvas, -w / 2, -h / 2);
   return c;
-}
-
-function binarizeCanvas(srcCtx, dstCtx) {
-  const c = srcCtx.canvas;
-  const w = c.width, h = c.height;
-  const img = srcCtx.getImageData(0, 0, w, h);
-  const hist = new Uint32Array(256);
-  const gray = new Uint8Array(w * h);
-  for (let i = 0; i < w * h; i++) {
-    const g = (img.data[i * 4] * 77 + img.data[i * 4 + 1] * 151 + img.data[i * 4 + 2] * 28) >> 8;
-    gray[i] = g; hist[g]++;
-  }
-  let sum = 0;
-  for (let i = 0; i < 256; i++) sum += i * hist[i];
-  let sumB = 0, wB = 0, maxVar = 0, thr = 127;
-  for (let t = 0; t < 256; t++) {
-    wB += hist[t]; if (!wB) continue;
-    const wF = w * h - wB; if (!wF) break;
-    sumB += t * hist[t];
-    const mB = sumB / wB, mF = (sum - sumB) / wF;
-    const v = wB * wF * (mB - mF) * (mB - mF);
-    if (v > maxVar) { maxVar = v; thr = t; }
-  }
-  for (let i = 0; i < w * h; i++) {
-    const v = gray[i] > thr ? 255 : 0;
-    img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v;
-  }
-  dstCtx.canvas.width = w; dstCtx.canvas.height = h;
-  dstCtx.putImageData(img, 0, 0);
-  return dstCtx.canvas;
 }
 
 // ============ СОБСТВЕННЫЙ РАСПОЗНАВАТЕЛЬ EAN-13 ============
@@ -1887,7 +1887,6 @@ async function startGymPassScan() {
   };
 
   const zoneCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-  const binCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   const rotEanCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
 
   const SCAN_HINT = 'Держи карточку на ~10 см, ровно и неподвижно: автофокусу нужен 1–2 секунды';
