@@ -1566,6 +1566,17 @@ function resetGymPass() {
   startGymPassScan();
 }
 
+// Центральная зона прицела: 90% ширины и 45% высоты кадра.
+// Код в ней занимает в 3–4 раза больше пикселей, чем во всём кадре,
+// поэтому распознаватель находит его заметно чаще
+function drawVideoZone(video, ctx) {
+  const W = video.videoWidth, H = video.videoHeight;
+  const w = Math.round(W * 0.9), h = Math.round(H * 0.45);
+  ctx.canvas.width = w; ctx.canvas.height = h;
+  ctx.drawImage(video, Math.round((W - w) / 2), Math.round((H - h) / 2), w, h, 0, 0, w, h);
+  return ctx.canvas;
+}
+
 // --- Окно сканирования камерой ---
 async function startGymPassScan() {
   closeGymPassViews();
@@ -1575,7 +1586,7 @@ async function startGymPassScan() {
   }
   let stream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } });
   } catch (e) {
     alert('Нет доступа к камере. Разреши камеру для этого сайта в настройках браузера.');
     return;
@@ -1616,14 +1627,26 @@ async function startGymPassScan() {
       detector = new BarcodeDetector({ formats: ['ean_13','ean_8','upc_a','upc_e','code_39','code_128','itf','codabar','qr_code'] });
     } catch (e) { detector = null; }
     if (detector) {
+      const zoneCanvas = document.createElement('canvas');
+      const zoneCtx = zoneCanvas.getContext('2d', { willReadFrequently: true });
+      const detectOn = async (source) => {
+        try {
+          const found = await detector.detect(source);
+          if (found && found.length) return found[0].rawValue;
+        } catch (e) {}
+        return null;
+      };
+      let frameNo = 0;
       const tick = async () => {
         if (gymPassScanStop) return;
-        if (video.readyState < 2) { setTimeout(tick, 150); return; }
-        try {
-          const found = await detector.detect(video);
-          if (found && found.length) return done(found[0].rawValue);
-        } catch (e) {}
-        setTimeout(tick, 150);
+        if (video.readyState < 2) { setTimeout(tick, 120); return; }
+        // Сначала зона прицела, раз в 4 попытки — весь кадр на случай,
+        // если карточка не по центру
+        let value = await detectOn(drawVideoZone(video, zoneCtx));
+        if (!value && frameNo % 4 === 3) value = await detectOn(video);
+        frameNo++;
+        if (value) return done(value);
+        setTimeout(tick, 120);
       };
       tick();
       return;
@@ -1639,20 +1662,32 @@ async function startGymPassScan() {
   }
   if (gymPassScanStop) return;
   try {
-    const reader = new ZXing.BrowserMultiFormatReader();
+    const hints = new Map();
+    if (ZXing.DecodeHintType) hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+    const reader = new ZXing.BrowserMultiFormatReader(hints);
     if (typeof reader.decodeFromCanvas === 'function') {
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      let frameNo = 0;
       const tick = () => {
         if (gymPassScanStop) return;
         if (video.readyState >= 2 && video.videoWidth) {
-          canvas.width = video.videoWidth; canvas.height = video.videoHeight;
-          ctx.drawImage(video, 0, 0);
-          try {
-            return done(reader.decodeFromCanvas(canvas).getText());
-          } catch (e) {}
+          // Сначала зона прицела, раз в 4 попытки — весь кадр
+          const zone = drawVideoZone(video, ctx);
+          let zones = [zone];
+          if (frameNo % 4 === 3) {
+            canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+            ctx.drawImage(video, 0, 0);
+            zones.push(canvas);
+          }
+          frameNo++;
+          for (const z of zones) {
+            try {
+              return done(reader.decodeFromCanvas(z).getText());
+            } catch (e) {}
+          }
         }
-        setTimeout(tick, 150);
+        setTimeout(tick, 120);
       };
       tick();
     } else {
