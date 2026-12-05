@@ -288,6 +288,9 @@ async function syncFromCloud() {
       state.trainings = data.data.trainings;
       normalizeTitles();
       persistLocal();
+      // пропуск подтягиваем с аккаунта, только если на устройстве его нет:
+      // так код, отсканированный офлайн, не перетирается облачным
+      if (data.data.gymPass && !getGymPass()) saveGymPass(data.data.gymPass);
       render();
     } else if (state.trainings.length) {
       // в облаке пусто — выгружаем локальные данные
@@ -327,7 +330,7 @@ async function pushToCloud() {
     await sb.from('user_state').upsert({
       user_id: currentUser.id,
       email: currentUser.email || null,
-      data: { trainings: state.trainings, version: 1 },
+      data: { trainings: state.trainings, gymPass: getGymPass(), version: 1 },
       updated_at: new Date().toISOString()
     });
   } catch (e) { console.error('cloud push error', e); }
@@ -1455,8 +1458,9 @@ function nextSetFromTimer() { stopTimer(); openAddSet(); }
 
 // ============ ПРОПУСК В СПОРТЗАЛ ============
 // Штрихкод клубной карточки сканируется камерой один раз и хранится
-// локально: при входе в зал достаточно открыть кнопку и показать код
-// с экрана сканеру на входе. В облако номер не уходит — это личные данные.
+// на устройстве: при входе в зал достаточно открыть кнопку и показать код
+// с экрана сканеру на входе. Код привязан к аккаунту и синхронизируется
+// через облако вместе с тренировками, поэтому доступен на всех устройствах.
 const GYM_PASS_KEY = 'skfit_gym_pass';
 const ZXING_CDN = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
 const JSBARCODE_CDN = 'https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js';
@@ -1477,8 +1481,26 @@ function loadScript(src) {
   return gymLoadedScripts[src];
 }
 
-function getGymPass() { try { return localStorage.getItem(GYM_PASS_KEY) || ''; } catch (e) { return ''; } }
-function saveGymPass(v) { try { localStorage.setItem(GYM_PASS_KEY, v); } catch (e) {} }
+// Ключ персональный: у каждого аккаунта свой пропуск. Старый общий ключ
+// мигрирует в персональный при первом чтении — ранее сохранённый код не теряется.
+function gymPassKey() { return currentUser ? `skfit_gym_pass_${currentUser.id}` : GYM_PASS_KEY; }
+function getGymPass() {
+  try {
+    let v = localStorage.getItem(gymPassKey()) || '';
+    if (!v && currentUser && localStorage.getItem(GYM_PASS_KEY)) {
+      v = localStorage.getItem(GYM_PASS_KEY);
+      localStorage.setItem(gymPassKey(), v);
+      localStorage.removeItem(GYM_PASS_KEY);
+    }
+    return v;
+  } catch (e) { return ''; }
+}
+function saveGymPass(v) {
+  try {
+    localStorage.setItem(gymPassKey(), v);
+    if (currentUser) localStorage.removeItem(GYM_PASS_KEY);
+  } catch (e) {}
+}
 
 function openGymPass() {
   const code = getGymPass();
@@ -1539,6 +1561,7 @@ async function showGymPass(code) {
 function resetGymPass() {
   if (!confirm('Сбросить сохранённый штрихкод?')) return;
   saveGymPass('');
+  persist(); // сброс уходит и в облако — код не «воскреснет» при следующей синхронизации
   closeGymPassViews();
   startGymPassScan();
 }
@@ -1582,7 +1605,7 @@ async function startGymPassScan() {
   const done = (value) => {
     if (gymPassScanStop) return;
     gymPassScanStop = true;
-    if (value) { saveGymPass(value); showGymPass(value); }
+    if (value) { saveGymPass(value); persist(); showGymPass(value); }
     else stopGymPassScan();
   };
 
@@ -1656,6 +1679,7 @@ function manualGymPassInput() {
   const v = prompt('Номер со штрихкода карточки:');
   if (!v || !v.trim()) return;
   saveGymPass(v.trim());
+  persist();
   showGymPass(v.trim());
 }
 
