@@ -1566,16 +1566,23 @@ function openAddExercise() {
   // Две и более групп — категории показываются свёрнутыми (аккордеон):
   // тап по категории раскрывает её, остальные остаются свёрнутыми
   const isMulti = titleGroups.length > 1;
-  const buildRows = isMulti ? buildExAccordion : buildExGroupRows;
-
-  if (customExercises.length) recommendedRowsHTML += buildRows('Свои', customExercises, currentExNames);
+  // Все секции рендерятся аккордеоном. В одиночной группе первая непустая
+  // секция сразу раскрыта (класс open) — та же панель, просто развёрнутая
+  const sectionDefs = [];
+  if (customExercises.length) sectionDefs.push(['Свои', customExercises]);
   for (const g of titleGroups) {
     const exercises = exercisesByGroup[g.trim()];
-    if (!exercises) continue;
-    recommendedRowsHTML += buildRows(g.trim(), exercises, currentExNames);
+    if (exercises) sectionDefs.push([g.trim(), exercises]);
   }
   for (const [g, exercises] of Object.entries(universalExercises)) {
-    recommendedRowsHTML += buildRows(g, exercises, currentExNames);
+    sectionDefs.push([g, exercises]);
+  }
+  let firstAvailableLabel = '';
+  for (const [label, names] of sectionDefs) {
+    if (names.some(n => !currentExNames.includes(n))) { firstAvailableLabel = label; break; }
+  }
+  for (const [label, names] of sectionDefs) {
+    recommendedRowsHTML += buildExAccordion(label, names, currentExNames, !isMulti && label === firstAvailableLabel);
   }
 
   const allNames = allExerciseNames().filter(n => !currentExNames.includes(n));
@@ -1584,7 +1591,7 @@ function openAddExercise() {
     ${recommendedRowsHTML ? `
       <div class="ex-group-title">Рекомендованные для «${escapeHtml(t.title)}»</div>
       <div class="ex-picker">${recommendedRowsHTML}</div>
-      <p class="ex-picker-hint">${isMulti ? 'Тап по категории — открыть список · ' : ''}тап — добавить · долгий тап — как делать</p>
+      <p class="ex-picker-hint">Тап по категории — свернуть/развернуть · тап — добавить · долгий тап — как делать</p>
     ` : ''}
     <form onsubmit="handleAddExercise(event)">
       <label>Введите вручную:</label>
@@ -1596,6 +1603,14 @@ function openAddExercise() {
       </div>
     </form>
   `);
+  // Авто-раскрытие: выставляем высоту тела открытой секции после вставки в DOM
+  requestAnimationFrame(() => {
+    const picker = document.querySelector('.ex-picker');
+    if (!picker) return;
+    picker.querySelectorAll('.ex-acc.open .ex-acc-body').forEach(body => {
+      body.style.maxHeight = body.scrollHeight + 'px';
+    });
+  });
   // Автофокус на поле ввода только если список рекомендованных пуст,
   // иначе клавиатура закроет собой список упражнений
   if (!recommendedRowsHTML) setTimeout(() => $('input[name=name]')?.focus(), 100);
@@ -1637,7 +1652,7 @@ let exPressX = 0, exPressY = 0;
 // Секция аккордеона: заголовок-категория со счётчиком и свёрнутый список.
 // Индексы exPickerNames назначаются при построении — сворачивание через CSS
 // на них не влияет, долгий тап и тап по строкам работают как раньше
-function buildExAccordion(label, names, currentExNames) {
+function buildExAccordion(label, names, currentExNames, isOpen = false) {
   const available = names.filter(n => !currentExNames.includes(n));
   if (!available.length) return '';
   let rows = '';
@@ -1650,7 +1665,7 @@ function buildExAccordion(label, names, currentExNames) {
       onclick="exOptionClick(${idx})"><span>${escapeHtml(n)}</span>${hint}</div>`;
   }
   return `
-    <div class="ex-acc">
+    <div class="ex-acc${isOpen ? ' open' : ''}">
       <div class="ex-acc-header" onclick="toggleExAccordion(this)">
         <span class="ex-acc-name">${escapeHtml(label)}</span>
         <span class="ex-acc-count">${available.length}</span>
