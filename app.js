@@ -1427,10 +1427,16 @@ function openAddTraining() {
     <form onsubmit="handleAddTraining(event)">
       <label>Группы мышц</label>
       <div class="muscle-chips" id="muscle-chips">${chips}</div>
-      <label>Дата</label>
-      <input name="date" type="date" value="${today}" required>
-      <label>Вес тела (кг)</label>
-      <input name="bodyWeight" type="number" step="0.1" inputmode="decimal" placeholder="необязательно">
+      <div class="meta-fields">
+        <div class="meta-field">
+          <label>Дата</label>
+          <input name="date" type="date" value="${today}" required>
+        </div>
+        <div class="meta-field">
+          <label>Вес (кг)</label>
+          <input name="bodyWeight" type="number" step="0.1" inputmode="decimal" placeholder="кг">
+        </div>
+      </div>
       <div class="modal-actions">
         <button type="button" onclick="closeModal()">Отмена</button>
         <button type="submit" class="primary">Создать</button>
