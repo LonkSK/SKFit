@@ -420,6 +420,56 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 .ex-option-hint { color: var(--fg-2); font-size: 14px; }
 .ex-picker-hint { text-align: center; color: var(--fg-2); font-size: 12px; margin: 4px 0 16px; }
 
+/* --- АККОРДЕОН КАТЕГОРИЙ (мультигрупповые тренировки) ---
+   Свёрнутая категория — компактная плашка, как строка упражнения
+   (отличия: полужирное название и шеврон «›» вместо «ⓘ»).
+   Тап раскрывает секцию: весь блок становится единой панелью,
+   упражнения внутри — плоские строки с тонкими разделителями,
+   как в настройках iOS. Открыта не более одной секции за раз;
+   шторка растёт до max-height (90vh). */
+.ex-acc { margin-bottom: 10px; border-radius: 12px; background: transparent; transition: background .25s ease; }
+.ex-acc-header {
+  display: flex; align-items: center; gap: 8px;
+  padding: 13px 14px;
+  background: var(--bg-3);
+  border-radius: 12px;
+  cursor: pointer;
+  -webkit-user-select: none; user-select: none;
+  transition: background .25s ease, opacity .15s ease;
+}
+.ex-acc-header:active { opacity: .55; }
+.ex-acc-name { font-weight: 600; font-size: 16px; color: var(--fg); }
+.ex-acc-count { font-size: 14px; color: var(--fg-2); }
+.ex-acc-chevron { margin-left: auto; color: var(--fg-2); font-size: 18px; transition: transform .25s ease, color .2s ease; }
+
+/* Раскрытая секция — единая панель на всю ширину */
+.ex-acc.open { background: var(--bg-3); }
+.ex-acc.open .ex-acc-header { background: transparent; border-radius: 14px 14px 0 0; }
+.ex-acc.open .ex-acc-name,
+.ex-acc.open .ex-acc-count,
+.ex-acc.open .ex-acc-chevron { color: var(--accent); }
+.ex-acc.open .ex-acc-chevron { transform: rotate(90deg); }
+
+/* Строки упражнений внутри раскрытой панели — плоские, с разделителями */
+.ex-acc-body { max-height: 0; overflow: hidden; transition: max-height .3s ease; }
+.ex-acc.open .ex-acc-body { padding-bottom: 4px; }
+.ex-acc-body .ex-option {
+  background: transparent;
+  border-radius: 0;
+  margin: 0;
+  padding: 12px 14px;
+  position: relative;
+  transition: background .15s ease;
+}
+.ex-acc-body .ex-option:active { transform: none; filter: none; background: rgba(255,255,255,.07); }
+.ex-acc-body .ex-option:not(:first-child)::before {
+  content: '';
+  position: absolute;
+  left: 14px; right: 0; top: 0;
+  height: 1px;
+  background: var(--border);
+}
+
 /* --- ПРЕВЬЮ УПРАЖНЕНИЯ (полноэкранный оверлей) --- */
 #ex-preview-overlay {
   position: fixed; inset: 0; z-index: 300;
@@ -547,7 +597,9 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 
 /* --- ВЫБОР ГРУПП МЫШЦ (новая тренировка) --- */
 /* Сетка плашек: 4 в ряд одинаковой ширины — 7 групп + «Другое» дают ровные два ряда */
-.muscle-chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+.muscle-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+/* «Другое» — третий ряд во всю ширину сетки */
+.muscle-chip.chip-wide { grid-column: 1 / -1; }
 .muscle-chip {
   padding: 13px 4px; border-radius: 14px;
   border: 1px solid var(--border); background: var(--bg-3); color: var(--fg);
@@ -556,3 +608,83 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 }
 .muscle-chip.selected { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .muscle-title-preview { margin: -4px 0 12px; font-size: 13px; color: var(--accent); }
+
+/* --- ДИАЛОГ ПОДТВЕРЖДЕНИЯ (вместо нативного confirm) ---
+   Нативный confirm() блокирует страницу, и свайпнутая плашка «замерзает»
+   открытой. Свой диалог ничего не блокирует: строка успевает отъехать
+   на место. Вид — как у системного алерта: затемнение с блюром,
+   карточка слегка «выпрыгивает» из масштаба 1.08. */
+.ios-confirm-overlay {
+  position: fixed; inset: 0; z-index: 500;
+  background: rgba(0,0,0,.4);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  display: flex; align-items: center; justify-content: center;
+  padding: 40px;
+  opacity: 0;
+  transition: opacity .2s ease;
+  pointer-events: auto;
+}
+.ios-confirm-overlay.open { opacity: 1; }
+.ios-confirm {
+  width: 100%; max-width: 270px;
+  background: rgba(28,28,30,.94);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 10px 40px rgba(0,0,0,.5);
+  transform: scale(1.08);
+  opacity: 0;
+  transition: transform .2s cubic-bezier(0.2, 0.8, 0.2, 1), opacity .2s ease;
+}
+.ios-confirm-overlay.open .ios-confirm { transform: scale(1); opacity: 1; }
+.ios-confirm-msg { padding: 20px 16px 16px; text-align: center; font-size: 15px; line-height: 1.35; }
+.ios-confirm-actions { display: flex; border-top: .5px solid var(--border); }
+.ios-confirm-actions button {
+  flex: 1;
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-size: 16px;
+  font-family: inherit;
+  padding: 12px 0;
+  cursor: pointer;
+  min-height: 44px;
+}
+.ios-confirm-actions button + button { border-left: .5px solid var(--border); }
+.ios-confirm-ok { font-weight: 600; }
+/* Деструктивные действия — как в iOS: подтверждение красным */
+.ios-confirm-ok.danger { color: var(--danger); }
+
+/* --- МОДАЛКА «НОВАЯ ТРЕНИРОВКА»: ДАТА И ВЕС ---
+   Два поля в один ряд плашками: дата слева, вес справа.
+   Вид — как у чипов групп мышц: тот же радиус, бордер, фон и высота.
+   Селектор с .meta-field специфичнее общего .modal-sheet form input,
+   чтобы перебить его border:none и радиус 10px.
+   min-width: 0 обязателен: у инпута даты на iOS большое собственное
+   min-width, без сброса он раздувает свою колонку грида — плашки
+   слипаются и пересекаются. */
+.meta-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.meta-field { min-width: 0; }
+.modal-sheet form .meta-field label { margin: 0 0 6px; }
+.modal-sheet form .meta-field input {
+  width: 100%;
+  min-width: 0;
+  height: 46px;
+  box-sizing: border-box;
+  background: var(--bg-3);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 0 12px;
+  font-size: 16px;
+  font-family: inherit;
+  text-align: left;
+  -webkit-appearance: none;
+  appearance: none;
+  color-scheme: dark;
+}
