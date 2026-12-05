@@ -1578,9 +1578,10 @@ function showGymPass(code) {
       <div class="gym-pass-barcode-box"><canvas id="gym-pass-barcode"></canvas></div>
       <p class="gym-pass-hint">Покажи штрихкод сканеру на входе — прибавь яркость экрана</p>
       <div class="gym-pass-actions" style="display:flex; flex-direction:row; gap:10px; margin-top:14px;">
-        <button class="gym-pass-btn" onclick="closeGymPassViews()" style="flex:1 1 0; margin:0; padding:14px 10px; background:#0a84ff; color:#fff;">Закрыть</button>
-        <button class="gym-pass-btn gym-pass-btn-dark" onclick="resetGymPass()" style="flex:1 1 0; margin:0; padding:14px 10px;">Сбросить</button>
+        <button class="gym-pass-btn gym-pass-btn-dark" onclick="resetGymPass()" style="flex:1 1 0; margin:0; padding:14px 10px; height:50px; box-sizing:border-box; border:none; line-height:1.2;">Сбросить</button>
+        <button class="gym-pass-btn" onclick="closeGymPassViews()" style="flex:1 1 0; margin:0; padding:14px 10px; height:50px; box-sizing:border-box; background:#0a84ff; color:#fff; border:none; line-height:1.2;">Закрыть</button>
       </div>
+
 
     </div>`;
   // Номер рисуется собственным генератором EAN-13 — офлайн, без CDN.
@@ -1844,12 +1845,17 @@ async function startGymPassScan() {
     <div class="gym-scan-top">Наведи код в рамку и держи ровно</div>
     <div class="gym-scan-frame"><div class="gym-scan-laser"></div></div>
     <div class="gym-scan-status" id="gym-scan-status">Включаем камеру…</div>
-    <div class="gym-scan-actions" style="display:flex; flex-direction:row; gap:8px; margin-top:14px; width:100%;">
-      <button class="gym-pass-btn" onclick="closeGymPassViews()" style="flex:1 1 0; margin:0; padding:14px 4px;">Отмена</button>
-      <button class="gym-pass-btn" onclick="manualGymPassInput()" style="flex:1.3 1 0; margin:0; padding:14px 4px; background:#0a84ff; color:#fff;">Ввести вручную</button>
-      <button class="gym-pass-btn" onclick="document.getElementById('gym-scan-photo').click()" style="flex:1.3 1 0; margin:0; padding:14px 4px; background:#0a84ff; color:#fff;">Фото кода</button>
-      <button class="gym-pass-btn gym-pass-btn-dark" id="gym-torch-btn" onclick="toggleGymTorch()" style="flex:1 1 0; margin:0; padding:14px 4px; visibility:hidden">Фонарик</button>
+    <div class="gym-scan-actions" style="display:flex; flex-direction:column; gap:8px; margin-top:14px; width:100%;">
+      <div style="display:flex; gap:8px;">
+        <button class="gym-pass-btn" onclick="manualGymPassInput()" style="flex:1 1 0; margin:0; padding:14px 4px; background:#0a84ff; color:#fff; border:none; line-height:1.2;">Ввести вручную</button>
+        <button class="gym-pass-btn" onclick="document.getElementById('gym-scan-photo').click()" style="flex:1 1 0; margin:0; padding:14px 4px; background:#0a84ff; color:#fff; border:none; line-height:1.2;">Фото кода</button>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="gym-pass-btn gym-pass-btn-dark" onclick="closeGymPassViews()" style="flex:1 1 0; margin:0; padding:14px 4px; border:none; line-height:1.2;">Отмена</button>
+        <button class="gym-pass-btn gym-pass-btn-dark" id="gym-torch-btn" onclick="toggleGymTorch()" style="flex:1 1 0; margin:0; padding:14px 4px; border:none; line-height:1.2; visibility:hidden">Фонарик</button>
+      </div>
     </div>
+
 
     <input id="gym-scan-photo" type="file" accept="image/*" capture="environment" style="display:none" onchange="gymPassPhoto(this)">`;
   document.body.appendChild(ov);
