@@ -987,10 +987,26 @@ function openWorkoutPreview(id) {
 function renderModal() {
   let el = $('#modal-root');
   if (!el) { el = document.createElement('div'); el.id = 'modal-root'; document.body.appendChild(el); }
-  if (!state.modal) { el.innerHTML = ''; el.classList.remove('open'); return; }
+  if (!state.modal) {
+    // Закрытие: шторка уезжает вниз по CSS-переходу, DOM чистим после анимации
+    if (el.classList.contains('open')) {
+      el.classList.remove('open');
+      clearTimeout(el._closeTimer);
+      el._closeTimer = setTimeout(() => { el.innerHTML = ''; }, 260);
+    } else {
+      el.innerHTML = '';
+    }
+    return;
+  }
+  clearTimeout(el._closeTimer); // открытие поверх закрывающегося — отменяем очистку
   el.innerHTML = `<div class="modal-backdrop" onclick="closeModal()"></div><div class="modal-sheet">${state.modal}</div>`;
+  // Принудительный reflow: заставляем браузер отрисовать стартовое состояние
+  // (шторка за экраном, фон прозрачный), иначе переход с классом .open
+  // не сработает и окно появится мгновенно
+  void el.offsetHeight;
   el.classList.add('open');
 }
+
 function openModal(content) { state.modal = content; renderModal(); }
 function closeModal() { state.modal = null; renderModal(); }
 
