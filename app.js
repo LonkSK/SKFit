@@ -1577,10 +1577,11 @@ function showGymPass(code) {
       <div class="gym-pass-title">Пропуск в спортзал</div>
       <div class="gym-pass-barcode-box"><canvas id="gym-pass-barcode"></canvas></div>
       <p class="gym-pass-hint">Покажи штрихкод сканеру на входе — прибавь яркость экрана</p>
-      <div class="gym-pass-actions">
-        <button class="gym-pass-btn gym-pass-btn-danger" onclick="resetGymPass()">Сбросить штрихкод</button>
-        <button class="gym-pass-btn gym-pass-btn-dark" onclick="closeGymPassViews()">Закрыть</button>
+      <div class="gym-pass-actions" style="display:flex; flex-direction:row; gap:10px; margin-top:14px;">
+        <button class="gym-pass-btn" onclick="closeGymPassViews()" style="flex:1 1 0; margin:0; padding:14px 10px; background:#0a84ff; color:#fff;">Закрыть</button>
+        <button class="gym-pass-btn gym-pass-btn-dark" onclick="resetGymPass()" style="flex:1 1 0; margin:0; padding:14px 10px;">Сбросить</button>
       </div>
+
     </div>`;
   // Номер рисуется собственным генератором EAN-13 — офлайн, без CDN.
   // Не-13-значный код полосами показать нельзя честно: показываем текстом
