@@ -594,7 +594,9 @@ function viewHome() {
 
   return `
     <header class="header">
-      <div style="width:40px"></div>
+      <button class="icon-btn" onclick="openGymPass()" aria-label="Пропуск в спортзал">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5v14M7.5 5v14M11 5v10M14.5 5v14M18 5v10M21 5v14"/></svg>
+      </button>
       <h1>SKFit</h1>
       <div class="header-actions">
         <button class="icon-btn" onclick="showProgress()" aria-label="Прогресс">
@@ -927,6 +929,11 @@ function initGestures() {
 }
 
 function handleSwipeBack() {
+  // свайп с края сначала закрывает пропуск/сканер, потом модалки, потом экраны
+  if (document.getElementById('gym-pass-scan-overlay') || document.getElementById('gym-pass-overlay')) {
+    closeGymPassViews();
+    return;
+  }
   if (state.modal) {
     closeModal();
   } else if (state.view === 'exercise') {
@@ -1445,6 +1452,212 @@ function renderTimer() {
   el.classList.add('open');
 }
 function nextSetFromTimer() { stopTimer(); openAddSet(); }
+
+// ============ ПРОПУСК В СПОРТЗАЛ ============
+// Штрихкод клубной карточки сканируется камерой один раз и хранится
+// локально: при входе в зал достаточно открыть кнопку и показать код
+// с экрана сканеру на входе. В облако номер не уходит — это личные данные.
+const GYM_PASS_KEY = 'skfit_gym_pass';
+const ZXING_CDN = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+const JSBARCODE_CDN = 'https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js';
+let gymPassStream = null;
+let gymPassScanStop = false;
+
+const gymLoadedScripts = {};
+function loadScript(src) {
+  if (!gymLoadedScripts[src]) {
+    gymLoadedScripts[src] = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.onload = resolve;
+      s.onerror = () => reject(new Error('script load error: ' + src));
+      document.head.appendChild(s);
+    });
+  }
+  return gymLoadedScripts[src];
+}
+
+function getGymPass() { try { return localStorage.getItem(GYM_PASS_KEY) || ''; } catch (e) { return ''; } }
+function saveGymPass(v) { try { localStorage.setItem(GYM_PASS_KEY, v); } catch (e) {} }
+
+function openGymPass() {
+  const code = getGymPass();
+  if (code) showGymPass(code);
+  else startGymPassScan();
+}
+
+function closeGymPassViews() {
+  stopGymPassScan();
+  const p = document.getElementById('gym-pass-overlay');
+  if (p) p.remove();
+}
+
+function gymScanStatus(text) {
+  const el = document.getElementById('gym-scan-status');
+  if (el) el.textContent = text;
+}
+
+// --- Экран с пропуском: штрихкод, перерисованный библиотекой ---
+async function showGymPass(code) {
+  stopGymPassScan();
+  let ov = document.getElementById('gym-pass-overlay');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'gym-pass-overlay';
+    document.body.appendChild(ov);
+  }
+  ov.innerHTML = `
+    <div class="gym-pass-card">
+      <div class="gym-pass-title">Пропуск в спортзал</div>
+      <div class="gym-pass-barcode-box"><svg id="gym-pass-barcode"></svg></div>
+      <div class="gym-pass-code">${escapeHtml(code)}</div>
+      <p class="gym-pass-hint">Покажи штрихкод сканеру на входе — прибавь яркость экрана</p>
+      <div class="gym-pass-actions">
+        <button class="gym-pass-btn" onclick="startGymPassScan()">Сканировать заново</button>
+        <button class="gym-pass-btn gym-pass-btn-danger" onclick="resetGymPass()">Сбросить штрихкод</button>
+        <button class="gym-pass-btn gym-pass-btn-dark" onclick="closeGymPassViews()">Закрыть</button>
+      </div>
+    </div>`;
+  // Сканер читает не текст, а полосы: код с карточки отрисовываем
+  // настоящим штрихкодом (CODE128 понимает любые номера)
+  try {
+    await loadScript(JSBARCODE_CDN);
+    if (!document.getElementById('gym-pass-barcode')) return; // окно уже закрыли
+    window.JsBarcode('#gym-pass-barcode', code, {
+      format: 'CODE128',
+      width: 2.4, height: 120,
+      displayValue: true, fontSize: 18, font: 'monospace',
+      background: '#fff', lineColor: '#000', margin: 12
+    });
+  } catch (e) {
+    // офлайн или библиотека не скачалась — покажем хотя бы номер текстом
+    const box = ov.querySelector('.gym-pass-barcode-box');
+    if (box) box.innerHTML = '<div class="gym-pass-code-fallback">' + escapeHtml(code) + '</div>';
+  }
+}
+
+function resetGymPass() {
+  if (!confirm('Сбросить сохранённый штрихкод?')) return;
+  saveGymPass('');
+  closeGymPassViews();
+  startGymPassScan();
+}
+
+// --- Окно сканирования камерой ---
+async function startGymPassScan() {
+  closeGymPassViews();
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    alert('Камера недоступна в этом браузере. Введи номер вручную из окна пропуска.');
+    return;
+  }
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+  } catch (e) {
+    alert('Нет доступа к камере. Разреши камеру для этого сайта в настройках браузера.');
+    return;
+  }
+  gymPassStream = stream;
+  gymPassScanStop = false;
+
+  const ov = document.createElement('div');
+  ov.id = 'gym-pass-scan-overlay';
+  ov.innerHTML = `
+    <div class="gym-scan-top">Наведи камеру на штрихкод карточки</div>
+    <div class="gym-scan-frame"><div class="gym-scan-laser"></div></div>
+    <div class="gym-scan-status" id="gym-scan-status">Ищем штрихкод…</div>
+    <div class="gym-scan-actions">
+      <button class="gym-pass-btn gym-pass-btn-dark" onclick="closeGymPassViews()">Отмена</button>
+      <button class="gym-pass-btn" onclick="manualGymPassInput()">Ввести вручную</button>
+    </div>`;
+  document.body.appendChild(ov);
+
+  const video = document.createElement('video');
+  video.className = 'gym-scan-video';
+  video.setAttribute('playsinline', '');
+  video.muted = true;
+  ov.prepend(video);
+  try { video.srcObject = stream; await video.play(); } catch (e) {}
+
+  const done = (value) => {
+    if (gymPassScanStop) return;
+    gymPassScanStop = true;
+    if (value) { saveGymPass(value); showGymPass(value); }
+    else stopGymPassScan();
+  };
+
+  // Нативный распознаватель браузера, если он есть (быстрее и без CDN)
+  if ('BarcodeDetector' in window) {
+    let detector = null;
+    try {
+      detector = new BarcodeDetector({ formats: ['ean_13','ean_8','upc_a','upc_e','code_39','code_128','itf','codabar','qr_code'] });
+    } catch (e) { detector = null; }
+    if (detector) {
+      const tick = async () => {
+        if (gymPassScanStop) return;
+        if (video.readyState < 2) { setTimeout(tick, 150); return; }
+        try {
+          const found = await detector.detect(video);
+          if (found && found.length) return done(found[0].rawValue);
+        } catch (e) {}
+        setTimeout(tick, 150);
+      };
+      tick();
+      return;
+    }
+  }
+
+  // Резервный распознаватель ZXing с CDN (подгружается один раз)
+  try {
+    await loadScript(ZXING_CDN);
+  } catch (e) {
+    gymScanStatus('Распознавание недоступно — введи номер вручную');
+    return;
+  }
+  if (gymPassScanStop) return;
+  try {
+    const reader = new ZXing.BrowserMultiFormatReader();
+    if (typeof reader.decodeFromCanvas === 'function') {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const tick = () => {
+        if (gymPassScanStop) return;
+        if (video.readyState >= 2 && video.videoWidth) {
+          canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+          ctx.drawImage(video, 0, 0);
+          try {
+            return done(reader.decodeFromCanvas(canvas).getText());
+          } catch (e) {}
+        }
+        setTimeout(tick, 150);
+      };
+      tick();
+    } else {
+      reader.decodeFromVideoElement(video, (result, err) => {
+        if (result && !gymPassScanStop) done(result.getText());
+      });
+    }
+  } catch (e) {
+    gymScanStatus('Распознавание недоступно — введи номер вручную');
+  }
+}
+
+function stopGymPassScan() {
+  gymPassScanStop = true;
+  if (gymPassStream) {
+    gymPassStream.getTracks().forEach(t => t.stop());
+    gymPassStream = null;
+  }
+  const ov = document.getElementById('gym-pass-scan-overlay');
+  if (ov) ov.remove();
+}
+
+function manualGymPassInput() {
+  const v = prompt('Номер со штрихкода карточки:');
+  if (!v || !v.trim()) return;
+  saveGymPass(v.trim());
+  showGymPass(v.trim());
+}
 
 // ============ SETTINGS, IMPORT/EXPORT ============
 function openSettings() {
