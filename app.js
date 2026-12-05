@@ -1537,10 +1537,8 @@ async function showGymPass(code) {
     <div class="gym-pass-card">
       <div class="gym-pass-title">Пропуск в спортзал</div>
       <div class="gym-pass-barcode-box"><svg id="gym-pass-barcode"></svg></div>
-      <div class="gym-pass-code">${escapeHtml(code)}</div>
       <p class="gym-pass-hint">Покажи штрихкод сканеру на входе — прибавь яркость экрана</p>
       <div class="gym-pass-actions">
-        <button class="gym-pass-btn" onclick="startGymPassScan()">Сканировать заново</button>
         <button class="gym-pass-btn gym-pass-btn-danger" onclick="resetGymPass()">Сбросить штрихкод</button>
         <button class="gym-pass-btn gym-pass-btn-dark" onclick="closeGymPassViews()">Закрыть</button>
       </div>
@@ -1908,7 +1906,7 @@ async function startGymPassScan() {
     if (video.readyState < 2) { scheduleTick(); return; }
     if (!resShown && video.videoWidth) {
       resShown = true;
-      gymScanStatus(`Камера ${video.videoWidth}×${video.videoHeight} — ищем штрихкод…`);
+      gymScanStatus('Ищем штрихкод…');
     }
     if (frameNo > 0 && frameNo % 20 === 0) nudgeFocus(track);
     const zone = drawVideoZone(video, zoneCtx);
