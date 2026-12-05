@@ -763,7 +763,7 @@ function viewTraining() {
       </div>
       <h2 class="section-title">Упражнения</h2>
       ${t.exercises.length === 0 ? '<p class="muted">Нет упражнений. Добавь первое!</p>' : t.exercises.map(e => `
-        <div class="swipe-container">
+        <div class="swipe-container" data-exercise-id="${e.id}">
           <button class="delete-action" onclick="event.stopPropagation(); deleteExercise('${e.id}', this.closest('.swipe-container'))">Удалить</button>
           <div class="swipe-content list-item" onclick="handleListItemClick(event, 'openExercise', '${e.id}')">
             <div class="list-item-main">
@@ -799,7 +799,7 @@ function viewExercise() {
       ` : ''}
       <h2 class="section-title">Подходы</h2>
       ${e.sets.length === 0 ? '<p class="muted">Нет подходов</p>' : e.sets.map((s, i) => `
-        <div class="swipe-container">
+        <div class="swipe-container" data-set-id="${s.id}">
           <button class="delete-action" onclick="event.stopPropagation(); deleteSet('${s.id}', this.closest('.swipe-container'))">Удалить</button>
           <div class="swipe-content list-item" onclick="handleListItemClick(event, 'editSet', '${s.id}')">
             <div class="set-index">${i + 1}</div>
@@ -1129,12 +1129,22 @@ function initGestures() {
       // Дожатие дальше полного открытия (зона сопротивления) — действие
       // срабатывает само по отпусканию пальца, как в нативных списках iOS.
       // Вправо — «Повторить» сразу; влево — «Удалить» с подтверждением
+      const eid = cont ? cont.getAttribute('data-exercise-id') : null;
+      const sid = cont ? cont.getAttribute('data-set-id') : null;
+      // вправо — «Повторить» только у тренировок; у упражнений и подходов
+      // правый жест всегда возвращает строку на место
       if (tid && totalX > 110) {
         el.classList.remove('swiped'); el.classList.remove('swiped-rep');
         repeatTraining(tid, cont);
       } else if (tid && totalX < -110) {
         el.classList.remove('swiped'); el.classList.remove('swiped-rep');
         deleteTraining(tid, cont);
+      } else if (eid && totalX < -110) {
+        el.classList.remove('swiped'); el.classList.remove('swiped-rep');
+        deleteExercise(eid, cont);
+      } else if (sid && totalX < -110) {
+        el.classList.remove('swiped'); el.classList.remove('swiped-rep');
+        deleteSet(sid, cont);
       } else if (totalX < -40) { el.classList.add('swiped'); el.classList.remove('swiped-rep'); }
       else if (canRepeat && totalX > 40) { el.classList.add('swiped-rep'); el.classList.remove('swiped'); }
       else { el.classList.remove('swiped'); el.classList.remove('swiped-rep'); }
@@ -1654,6 +1664,7 @@ function handleSet(ev, editId) {
 }
 function editSet(id) { const e = getCurrentExercise(); const s = e.sets.find(x => x.id === id); if (s) openAddSet(s); }
 function deleteSet(id, el) {
+  if (!confirm('Удалить подход?')) return;
   animateRemove(el, () => {
     const e = getCurrentExercise();
     if (e) e.sets = e.sets.filter(s => s.id !== id);
