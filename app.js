@@ -1312,6 +1312,7 @@ function deleteTraining(id, el) {
 // Повтор тренировки: копия с тем же названием и тем же набором упражнений
 // (в том же порядке), но подходы пустые — заполняются заново. Дата — сегодня
 function repeatTraining(id, el) {
+  if (!confirm('Повторить тренировку?')) return;
   const srcTraining = state.trainings.find(t => t.id === id);
   if (!srcTraining) return;
   const copy = {
