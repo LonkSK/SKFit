@@ -497,11 +497,13 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 
 
 /* --- ВЫБОР ГРУПП МЫШЦ (новая тренировка) --- */
-.muscle-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+/* Сетка плашек: 4 в ряд одинаковой ширины — 7 групп + «Другое» дают ровные два ряда */
+.muscle-chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
 .muscle-chip {
-  padding: 9px 16px; border-radius: 16px;
+  padding: 13px 4px; border-radius: 14px;
   border: 1px solid var(--border); background: var(--bg-3); color: var(--fg);
   font-size: 15px; font-family: inherit; cursor: pointer;
+  text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .muscle-chip.selected { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .muscle-title-preview { margin: -4px 0 12px; font-size: 13px; color: var(--accent); }
