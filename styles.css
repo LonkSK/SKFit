@@ -659,18 +659,32 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
    Два поля в один ряд плашками: дата слева, вес справа.
    Вид — как у чипов групп мышц: тот же радиус, бордер, фон и высота.
    Селектор с .meta-field специфичнее общего .modal-sheet form input,
-   чтобы перебить его border:none и радиус 10px. */
+   чтобы перебить его border:none и радиус 10px.
+   min-width: 0 обязателен: у инпута даты на iOS большое собственное
+   min-width, без сброса он раздувает свою колонку грида — плашки
+   слипаются и пересекаются. */
 .meta-fields {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
   margin-bottom: 16px;
 }
+.meta-field { min-width: 0; }
 .modal-sheet form .meta-field label { margin: 0 0 6px; }
 .modal-sheet form .meta-field input {
+  width: 100%;
+  min-width: 0;
   height: 46px;
+  box-sizing: border-box;
+  background: var(--bg-3);
+  color: var(--fg);
   border: 1px solid var(--border);
   border-radius: 14px;
   padding: 0 12px;
+  font-size: 16px;
+  font-family: inherit;
+  text-align: left;
+  -webkit-appearance: none;
+  appearance: none;
   color-scheme: dark;
 }
