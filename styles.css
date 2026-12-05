@@ -420,6 +420,26 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 .ex-option-hint { color: var(--fg-2); font-size: 14px; }
 .ex-picker-hint { text-align: center; color: var(--fg-2); font-size: 12px; margin: 4px 0 16px; }
 
+/* --- АККОРДЕОН КАТЕГОРИЙ (мультигрупповые тренировки) ---
+   Секции групп показываются свёрнутыми; тап раскрывает одну,
+   остальные остаются свёрнутыми. Шторка растёт до max-height (90vh). */
+.ex-acc { margin-bottom: 8px; }
+.ex-acc-header {
+  display: flex; align-items: center; gap: 8px;
+  padding: 13px 14px;
+  background: var(--bg-3); border-radius: 10px;
+  cursor: pointer;
+  -webkit-user-select: none; user-select: none;
+  transition: transform .08s ease, filter .08s ease;
+}
+.ex-acc-header:active { transform: scale(0.97); filter: brightness(0.8); }
+.ex-acc-name { font-weight: 600; font-size: 15px; }
+.ex-acc-count { font-size: 13px; color: var(--fg-2); }
+.ex-acc-chevron { margin-left: auto; color: var(--fg-2); font-size: 18px; transition: transform .25s ease; }
+.ex-acc.open .ex-acc-chevron { transform: rotate(90deg); }
+.ex-acc-body { max-height: 0; overflow: hidden; transition: max-height .3s ease; }
+.ex-acc-body .ex-option:last-child { margin-bottom: 0; }
+
 /* --- ПРЕВЬЮ УПРАЖНЕНИЯ (полноэкранный оверлей) --- */
 #ex-preview-overlay {
   position: fixed; inset: 0; z-index: 300;
