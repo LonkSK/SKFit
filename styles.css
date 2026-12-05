@@ -257,6 +257,10 @@ html, body {
   position: relative;
   overflow: hidden;
   border-radius: 12px;
+  /* clip-path дублирует обрезку: на iOS overflow:hidden может не срезать
+     композитные слои (трансформированная плашка) — clip-path надёжнее */
+  -webkit-clip-path: inset(0 round 12px);
+  clip-path: inset(0 round 12px);
   margin-bottom: 8px;
   background: var(--bg);
 }
