@@ -1569,28 +1569,22 @@ function openAddExercise() {
   const isMulti = titleGroups.length > 1;
   // Все секции рендерятся аккордеоном. В одиночной группе первая непустая
   // секция сразу раскрыта (класс open) — та же панель, просто развёрнутая
-  // Секции собираются в каноническом порядке MUSCLE_GROUPS: группы из
-  // названия, затем универсальные (Кардио) — на своей позиции в общем
-  // порядке, а не в конце списка. Кардио живёт в universalExercises,
-  // поэтому в «Другом» она подтягивается прямо на четвёртую позицию
+  // Секции пикера: сначала группы из названия в каноническом порядке
+  // MUSCLE_GROUPS, затем Кардио — всегда в конце списка, после неё — «Свои».
+  // Кардио живёт в universalExercises, поэтому из цикла групп она исключена
+  // и добавляется один раз перед «Своими».
   const sectionDefs = [];
-  if (customExercises.length) sectionDefs.push(['Свои', customExercises]);
   const isOther = t.title === OTHER_CHIP;
-  const usedUniversal = new Set();
   for (const raw of MUSCLE_GROUPS) {
     const g = raw.trim();
     const inTitle = titleGroups.some(x => x.trim() === g);
     if (!inTitle && !isOther) continue;
-    if (exercisesByGroup[g]) {
-      sectionDefs.push([g, exercisesByGroup[g]]);
-    } else if (universalExercises[g]) {
-      sectionDefs.push([g, universalExercises[g]]);
-      usedUniversal.add(g);
-    }
+    if (exercisesByGroup[g]) sectionDefs.push([g, exercisesByGroup[g]]);
   }
   for (const [g, exercises] of Object.entries(universalExercises)) {
-    if (!usedUniversal.has(g)) sectionDefs.push([g, exercises]);
+    sectionDefs.push([g, exercises]);
   }
+  if (customExercises.length) sectionDefs.push(['Свои', customExercises]);
   let firstAvailableLabel = '';
   for (const [label, names] of sectionDefs) {
     if (names.some(n => !currentExNames.includes(n))) { firstAvailableLabel = label; break; }
