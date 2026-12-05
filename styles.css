@@ -257,18 +257,30 @@ html, body {
   position: relative;
   overflow: hidden;
   border-radius: 12px;
-  /* Фикс WebKit bug 50072: у позиционированного контейнера
-     absolute-дети и трансформированная плашка не обрезаются
-     border-radius+overflow. Перевод контейнера в собственный
-     слой композиции делает обрезку работающей */
-  transform: translateZ(0);
-  -webkit-mask-image: -webkit-radial-gradient(#fff, #000);
-  mask-image: radial-gradient(#fff, #000);
-  -webkit-clip-path: inset(0 round 12px);
-  clip-path: inset(0 round 12px);
   margin-bottom: 8px;
   background: var(--bg);
 }
+/* Заливка действия на всю ширину строки, позади плашки: видимой границей
+   подложки становится скруглённый край самой плашки — прямых срезов и чёрных
+   щелей в углах не остаётся ни при открытии, ни при перетягивании дальше
+   (так же ведут себя нативные списки iOS) */
+.swipe-container::before,
+.swipe-container::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .15s ease;
+  z-index: 0;
+}
+.swipe-container::before { background: var(--accent); } /* Повторить */
+.swipe-container::after  { background: var(--danger); } /* Удалить */
+.swipe-container:has(.swiped-rep)::before,
+.swipe-container.drag-rep::before { opacity: 1; }
+.swipe-container:has(.swiped)::after,
+.swipe-container.drag-del::after { opacity: 1; }
 
 .swipe-content {
   position: relative;
@@ -293,16 +305,14 @@ html, body {
 .swipe-container .repeat-action {
   background: transparent;
   color: transparent;
-  transition: background .15s ease, color .15s ease;
+  transition: color .15s ease;
 }
 .swipe-container:has(.swiped) .delete-action,
-.swipe-container:has(.dragging) .delete-action {
-  background: var(--danger);
+.swipe-container.drag-del .delete-action {
   color: #fff;
 }
 .swipe-container:has(.swiped-rep) .repeat-action,
-.swipe-container:has(.dragging) .repeat-action {
-  background: var(--accent);
+.swipe-container.drag-rep .repeat-action {
   color: #fff;
 }
 /* Анимация нажатия плашки — как у всех кнопок приложения:
@@ -317,8 +327,7 @@ html, body {
 .repeat-action {
   position: absolute;
   left: 0; top: 0; bottom: 0;
-  width: 92px; /* 80px видимая часть + 12px под плашкой для дуги углов */
-  padding-right: 12px; /* центр текста остаётся в видимой части */
+  width: 80px;
   background: var(--accent);
   color: #fff;
   border: none;
@@ -335,8 +344,7 @@ html, body {
 .delete-action {
   position: absolute;
   right: 0; top: 0; bottom: 0;
-  width: 92px; /* 80px видимая часть + 12px под плашкой для дуги углов */
-  padding-left: 12px; /* центр текста остаётся в видимой части */
+  width: 80px;
   background: var(--danger);
   color: #fff;
   border: none;
@@ -548,16 +556,3 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 }
 .muscle-chip.selected { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .muscle-title-preview { margin: -4px 0 12px; font-size: 13px; color: var(--accent); }
-
-/* === СКРУГЛЕНИЕ ПОДЛОЖЕК СВАЙПА: финальные правила, ставятся в конец
-   файла, чтобы перекрыть любые совпадения выше по каскаду === */
-.swipe-container .repeat-action {
-  border-radius: 12px 0 0 12px !important;
-  -webkit-appearance: none;
-  appearance: none;
-}
-.swipe-container .delete-action {
-  border-radius: 0 12px 12px 0 !important;
-  -webkit-appearance: none;
-  appearance: none;
-}
