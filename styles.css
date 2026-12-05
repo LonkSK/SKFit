@@ -340,9 +340,25 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 .ex-option-hint { color: var(--fg-2); font-size: 14px; }
 .ex-picker-hint { text-align: center; color: var(--fg-2); font-size: 12px; margin: 4px 0 16px; }
 
-/* --- ПРЕВЬЮ УПРАЖНЕНИЯ (долгий тап) --- */
-.ex-preview-scrim { position: absolute; top: 0; left: 0; right: 0; z-index: 4; background: rgba(0,0,0,.55); }
-.ex-preview { position: absolute; z-index: 5; background: var(--bg-3); border: 1px solid var(--border); border-radius: 14px; padding: 14px; box-shadow: 0 10px 40px rgba(0,0,0,.6); max-height: 70%; overflow-y: auto; animation: ex-preview-in .18s ease; }
+/* --- ПРЕВЬЮ УПРАЖНЕНИЯ (полноэкранный оверлей) --- */
+#ex-preview-overlay {
+  position: fixed; inset: 0; z-index: 300;
+  background: rgba(0,0,0,.6);
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px;
+  animation: ex-fade .18s ease;
+}
+@keyframes ex-fade { from { opacity: 0; } to { opacity: 1; } }
+.ex-preview-card {
+  background: var(--bg-3);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 16px;
+  width: 100%; max-width: 360px;
+  max-height: 80vh; overflow-y: auto;
+  box-shadow: 0 10px 40px rgba(0,0,0,.6);
+  animation: ex-preview-in .18s ease;
+}
 @keyframes ex-preview-in { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
 .ex-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .ex-preview-title { font-weight: 600; font-size: 15px; }
