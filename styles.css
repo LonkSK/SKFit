@@ -211,6 +211,21 @@ html, body {
   margin: 24px 0 12px;
 }
 
+/* --- КАРУСЕЛЬ КАЛЕНДАРЯ ---
+   Внутри карточки — вьюпорт с тремя панелями-месяцами: соседние месяцы
+   стоят сразу за краями и выезжают за пальцем при горизонтальном драге */
+#cal-viewport {
+  position: relative;
+  overflow: hidden;
+  margin: -12px; /* компенсирует паддинг карточки: панели ездят от края до края */
+  touch-action: pan-y; /* вертикальный скролл страницы остаётся нативным */
+}
+.cal-panel { padding: 12px; background: var(--bg-2); }
+.cal-panel.cal-side { position: absolute; top: 0; left: 0; width: 100%; }
+.cal-prev { transform: translateX(-100%); }
+.cal-next { transform: translateX(100%); }
+.cal-dragging .cal-panel { transition: none; }
+
 /* --- СПИСКИ И СВАЙПЫ --- */
 .list-item {
   display: flex; align-items: center; gap: 12px;
@@ -380,10 +395,8 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 .ex-preview-cancel { background: var(--bg-2); color: var(--fg); }
 
 /* --- ПРОПУСК В СПОРТЗАЛ ---
-   Полноэкранный оверлей с карточкой пропуска: белое поле со штрихкодом
-   (рисуется на канве собственным генератором EAN-13) и кнопки управления.
-   Геометрию кнопок задают инлайн-стили из app.js — здесь только база.
-   Код хранится локально. */
+   Полноэкранный оверлей с карточкой пропуска: белое поле со штрихкодом,
+   номер цифрами и кнопки управления. Код хранится локально. */
 #gym-pass-overlay {
   position: fixed; inset: 0; z-index: 400;
   background: rgba(0,0,0,.85);
@@ -419,9 +432,7 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 .gym-pass-btn-dark { background: var(--bg-2); color: var(--fg); }
 
 /* --- ОКНО СКАНИРОВАНИЯ ШТРИХКОДА ---
-   Камера на весь экран, рамка прицела с бегущей лазерной линией.
-   Кнопки и статус управляются инлайн-стилями из app.js (сетка 2×2),
-   здесь — только фон, рамка и лазер. */
+   Камера на весь экран, рамка прицела с бегущей лазерной линией. */
 #gym-pass-scan-overlay {
   position: fixed; inset: 0; z-index: 400;
   background: #000;
@@ -458,12 +469,12 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 @keyframes gym-scan-move { 0% { top: 4px; } 50% { top: calc(100% - 6px); } 100% { top: 4px; } }
 .gym-scan-status {
   position: relative; z-index: 2;
-  color: var(--fg-2); font-size: 14px; line-height: 1.4;
-  text-align: center; margin-top: 16px;
-  max-width: min(78vw, 420px);
+  color: var(--fg-2); font-size: 13px;
+  margin-top: 14px; min-height: 18px; text-align: center;
 }
 .gym-scan-actions {
   position: relative; z-index: 2;
-  display: flex; flex-direction: column; gap: 8px;
-  margin-top: 14px; width: 100%;
+  display: flex; gap: 8px; width: 100%; max-width: 420px;
+  margin-top: 18px;
 }
+.gym-scan-actions .gym-pass-btn { flex: 1; width: auto; }
