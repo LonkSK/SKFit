@@ -380,8 +380,10 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 .ex-preview-cancel { background: var(--bg-2); color: var(--fg); }
 
 /* --- ПРОПУСК В СПОРТЗАЛ ---
-   Полноэкранный оверлей с карточкой пропуска: белое поле со штрихкодом,
-   номер цифрами и кнопки управления. Код хранится локально. */
+   Полноэкранный оверлей с карточкой пропуска: белое поле со штрихкодом
+   (рисуется на канве собственным генератором EAN-13) и кнопки управления.
+   Геометрию кнопок задают инлайн-стили из app.js — здесь только база.
+   Код хранится локально. */
 #gym-pass-overlay {
   position: fixed; inset: 0; z-index: 400;
   background: rgba(0,0,0,.85);
@@ -409,17 +411,17 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
   display: flex; align-items: center; justify-content: center;
   margin-bottom: 10px;
 }
-.gym-pass-barcode-box svg { max-width: 100%; height: auto; }
-.gym-pass-code { font-family: monospace; font-size: 16px; letter-spacing: 1px; margin-bottom: 6px; }
+.gym-pass-barcode-box canvas { max-width: 100%; height: auto; }
 .gym-pass-code-fallback { font-family: monospace; font-size: 15px; letter-spacing: 1px; padding: 24px 10px; word-break: break-all; text-align: center; color: #000; }
 .gym-pass-hint { font-size: 12px; color: var(--fg-2); text-align: center; margin: 0 0 14px; line-height: 1.4; }
-.gym-pass-actions { display: flex; flex-direction: column; gap: 8px; width: 100%; }
-.gym-pass-btn { width: 100%; padding: 13px; border: none; border-radius: 10px; font-size: 15px; font-weight: 600; font-family: inherit; cursor: pointer; background: var(--accent); color: #fff; }
-.gym-pass-btn-danger { background: var(--danger); color: #fff; }
+.gym-pass-actions { display: flex; flex-direction: row; gap: 10px; width: 100%; }
+.gym-pass-btn { border: none; border-radius: 10px; font-size: 15px; font-weight: 600; font-family: inherit; cursor: pointer; background: var(--accent); color: #fff; }
 .gym-pass-btn-dark { background: var(--bg-2); color: var(--fg); }
 
 /* --- ОКНО СКАНИРОВАНИЯ ШТРИХКОДА ---
-   Камера на весь экран, рамка прицела с бегущей лазерной линией. */
+   Камера на весь экран, рамка прицела с бегущей лазерной линией.
+   Кнопки и статус управляются инлайн-стилями из app.js (сетка 2×2),
+   здесь — только фон, рамка и лазер. */
 #gym-pass-scan-overlay {
   position: fixed; inset: 0; z-index: 400;
   background: #000;
@@ -456,12 +458,12 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 @keyframes gym-scan-move { 0% { top: 4px; } 50% { top: calc(100% - 6px); } 100% { top: 4px; } }
 .gym-scan-status {
   position: relative; z-index: 2;
-  color: var(--fg-2); font-size: 13px;
-  margin-top: 14px; min-height: 18px; text-align: center;
+  color: var(--fg-2); font-size: 14px; line-height: 1.4;
+  text-align: center; margin-top: 16px;
+  max-width: min(78vw, 420px);
 }
 .gym-scan-actions {
   position: relative; z-index: 2;
-  display: flex; gap: 8px; width: 100%; max-width: 420px;
-  margin-top: 18px;
+  display: flex; flex-direction: column; gap: 8px;
+  margin-top: 14px; width: 100%;
 }
-.gym-scan-actions .gym-pass-btn { flex: 1; width: auto; }
