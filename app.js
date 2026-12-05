@@ -189,6 +189,7 @@ function escapeHtml(s) {
       transition: transform .2s cubic-bezier(0.4,0,1,1), opacity .2s ease;
     }
     .swipe-container.removing .delete-action { opacity: 0; transition: opacity .2s ease; }
+    .swipe-container.removing::before, .swipe-container.removing::after { opacity: 0; }
     /* во время перетаскивания пальцем плавность отключена — плашка следует за пальцем 1:1 */
     .swipe-content.dragging { transition: none !important; }
   `;
@@ -1007,6 +1008,11 @@ function initGestures() {
     }
     isEdgeSwipe = touch.clientX < 30;
 
+    // Сброс драг-классов направления с прошлых перетаскиваний
+    document.querySelectorAll('.swipe-container.drag-rep, .swipe-container.drag-del').forEach(c => {
+      c.classList.remove('drag-rep'); c.classList.remove('drag-del');
+    });
+
     activeSwipeElement = e.target.closest('.swipe-content');
     if (activeSwipeElement) {
       document.querySelectorAll('.swipe-content.swiped, .swipe-content.swiped-rep').forEach(el => {
@@ -1084,6 +1090,12 @@ function initGestures() {
       if (x > 0) x = canRepeat ? (x > 80 ? 80 + (x - 80) * 0.3 : x) : x * 0.3; // вправо открывает «Повторить», иначе сопротивление
       if (x < -80) x = -80 + (x + 80) * 0.3;       // сопротивление дальше полного открытия
       activeSwipeElement.style.transform = `translateX(${x}px)`;
+      // направление драга в реальном времени: заливка следует за пальцем
+      const c = activeSwipeElement.closest('.swipe-container');
+      if (c) {
+        c.classList.toggle('drag-rep', canRepeat && x > 40);
+        c.classList.toggle('drag-del', x < -40);
+      }
     }
   }, { passive: false });
 
@@ -1106,6 +1118,10 @@ function initGestures() {
       const el = activeSwipeElement;
       el.classList.remove('dragging');
       el.style.transform = '';
+      // до подтверждения строка возвращается в закрытый вид: окно диалога
+      // не должно висеть над строкой, «залитой» цветом действия
+      const cont0 = el.closest('.swipe-container');
+      if (cont0) { cont0.classList.remove('drag-rep'); cont0.classList.remove('drag-del'); }
       const totalX = dragBase + deltaX;
       suppressClickUntil = Date.now() + 400; // тап после перетаскивания не открывает строку
       const cont = el.closest('.swipe-container');
@@ -1135,7 +1151,15 @@ function initGestures() {
     dragStarted = false;
   }, { passive: true });
 
-  document.addEventListener('touchcancel', () => { if (calDrag) endCalDrag(); });
+  document.addEventListener('touchcancel', () => {
+    if (activeSwipeElement) {
+      activeSwipeElement.classList.remove('dragging');
+      activeSwipeElement.style.transform = '';
+      const c = activeSwipeElement.closest('.swipe-container');
+      if (c) { c.classList.remove('drag-rep'); c.classList.remove('drag-del'); }
+    }
+    if (calDrag) endCalDrag();
+  });
 }
 
 function handleSwipeBack() {
