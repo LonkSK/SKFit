@@ -1247,7 +1247,7 @@ function showExPreview(name) {
       // растяжения, ни сдвига, область всегда по центру карточки
       // Гифка занимает всю внутреннюю ширину карточки; высоту считаем
       // по пропорциям файла и ограничиваем, чтобы карточка не вылезла за экран
-      const innerW = Math.min(360, window.innerWidth - 48) - 34;
+      const innerW = Math.min(336, window.innerWidth - 24) - 34;
       const maxH = Math.max(180, Math.round(window.innerHeight * 0.5));
       let w = Math.max(120, innerW);
       let h = Math.round(w * loadedImg.naturalHeight / loadedImg.naturalWidth);
