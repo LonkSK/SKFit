@@ -597,7 +597,9 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 
 /* --- ВЫБОР ГРУПП МЫШЦ (новая тренировка) --- */
 /* Сетка плашек: 4 в ряд одинаковой ширины — 7 групп + «Другое» дают ровные два ряда */
-.muscle-chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+.muscle-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+/* «Другое» — третий ряд во всю ширину сетки */
+.muscle-chip.chip-wide { grid-column: 1 / -1; }
 .muscle-chip {
   padding: 13px 4px; border-radius: 14px;
   border: 1px solid var(--border); background: var(--bg-3); color: var(--fg);
