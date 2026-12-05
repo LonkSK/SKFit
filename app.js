@@ -1513,9 +1513,10 @@ function repeatTraining(id, el) {
   };
   state.trainings.push(copy);
   persist();
-  state.currentTrainingId = copy.id;
-  state.view = 'training';
-  render();
+    state.currentTrainingId = copy.id;
+    state.view = 'training';
+    render();
+  });
 }
 function updateTrainingDate(id, v) { const t = state.trainings.find(t => t.id === id); if (t) { t.date = v; persist(); render(); } }
 function updateTrainingWeight(id, v) { const t = state.trainings.find(t => t.id === id); if (t) { t.bodyWeight = parseFloat(v) || null; persist(); render(); } }
