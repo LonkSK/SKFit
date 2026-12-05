@@ -1242,13 +1242,24 @@ function showExPreview(name) {
     // Готовая гифка вставляется в уже собранную карточку: она декодирована,
     // поэтому появляется мгновенно и сразу в правильных пропорциях
     if (loadedImg) {
+      // Размер области под гифку вычисляем заранее по пропорциям файла
+      // и фиксируем пикселями: боксу нечего пересчитывать — нет ни
+      // растяжения, ни сдвига, область всегда по центру карточки
+      const maxW = Math.min(window.innerWidth - 96, 300);
+      const maxH = 190;
+      const scale = Math.min(maxW / loadedImg.naturalWidth, maxH / loadedImg.naturalHeight);
+      const w = Math.max(80, Math.round(loadedImg.naturalWidth * scale));
+      const h = Math.max(80, Math.round(loadedImg.naturalHeight * scale));
+      const wrap = document.createElement('div');
+      wrap.className = 'ex-preview-img-wrap';
+      wrap.style.width = w + 'px';
+      wrap.style.height = h + 'px';
       loadedImg.className = 'ex-preview-img';
       loadedImg.alt = '';
-      // Явные пропорции из файла: размер карточки верный с первого кадра,
-      // растягивания на мгновение больше нет
-      loadedImg.setAttribute('width', loadedImg.naturalWidth);
-      loadedImg.setAttribute('height', loadedImg.naturalHeight);
-      ov.querySelector('.ex-preview-head').after(loadedImg);
+      loadedImg.setAttribute('width', w);
+      loadedImg.setAttribute('height', h);
+      wrap.appendChild(loadedImg);
+      ov.querySelector('.ex-preview-head').after(wrap);
     }
     // Тап по тёмному фону закрывает превью. Касания по карточке игнорируем:
     // preventDefault на touchend внутри карточки гасил бы клики кнопок —
