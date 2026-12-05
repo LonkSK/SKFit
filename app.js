@@ -1675,6 +1675,22 @@ function openAddExercise() {
   // Автофокус на поле ввода только если список рекомендованных пуст,
   // иначе клавиатура закроет собой список упражнений
   if (!recommendedRowsHTML) setTimeout(() => $('input[name=name]')?.focus(), 100);
+  // Пока пользователь листает и выбирает — все гифки тихо качаются в фон.
+  // exImgPreload дедуплицирует: повторные вызовы ничего не перекачивают
+  preloadAllExImages();
+}
+
+// Фоновая предзагрузка всех гифок из exerciseMedia: очередь с тремя
+// параллельными загрузками, чтобы не душить сеть и не мешать рендеру списка.
+// Разовая нагрузка за сессию: exImgPreload не даст качать файлы повторно
+function preloadAllExImages() {
+  const names = Object.keys(exerciseMedia);
+  let i = 0;
+  const worker = () => {
+    if (i >= names.length) return;
+    preloadExImage(names[i++]).then(worker);
+  };
+  worker(); worker(); worker();
 }
 
 // ============ ПРЕВЬЮ УПРАЖНЕНИЯ (долгий тап) ============
@@ -1773,56 +1789,61 @@ function showExPreview(name) {
 
   const addIdx = exPickerNames.indexOf(name);
 
-  const build = (loadedImg) => {
-    if (!exPreviewOpen) return; // превью закрыли, пока грузилась гифка
-    const ov = document.createElement('div');
-    ov.id = 'ex-preview-overlay';
-    ov.innerHTML = `
-      <div class="ex-preview-card">
-        <div class="ex-preview-head">
-          <div class="ex-preview-title">${escapeHtml(name)}</div>
-          <button class="ex-preview-close" onclick="closeExPreview()">\u2715</button>
-        </div>
-        <p class="ex-preview-desc">${escapeHtml(getExerciseDesc(name))}</p>
-        <div class="ex-preview-actions">
-          <button class="ex-preview-add" onclick="quickAddExercise(exPickerNames[${addIdx}])">Добавить</button>
-          <button class="ex-preview-cancel" onclick="closeExPreview()">Закрыть</button>
-        </div>
-      </div>`;
-    // Карточка сначала вставляется в страницу, затем измеряется её
-    // фактическая внутренняя ширина: гифка всегда точно вписана,
-    // какие бы размеры карточки ни были заданы в стилях
-    document.body.appendChild(ov);
-    const cardEl = ov.querySelector('.ex-preview-card');
-    if (loadedImg) {
-      // Внутренняя ширина = clientWidth минус паддинги 16×2 и рамка 1×2
-      // (box-sizing: border-box включает их в clientWidth)
-      const innerW = Math.max(120, cardEl.clientWidth - 34);
-      const maxH = Math.max(180, Math.round(window.innerHeight * 0.5));
-      let w = innerW;
-      let h = Math.round(w * loadedImg.naturalHeight / loadedImg.naturalWidth);
-      if (h > maxH) { h = maxH; w = Math.round(h * loadedImg.naturalWidth / loadedImg.naturalHeight); }
-      const wrap = document.createElement('div');
-      wrap.className = 'ex-preview-img-wrap';
-      wrap.style.width = w + 'px';
-      wrap.style.height = h + 'px';
-      loadedImg.className = 'ex-preview-img';
-      loadedImg.alt = '';
-      loadedImg.setAttribute('width', w);
-      loadedImg.setAttribute('height', h);
-      wrap.appendChild(loadedImg);
-      ov.querySelector('.ex-preview-head').after(wrap);
-    }
-  };
+  // Карточка открывается мгновенно, без ожидания сети: пока гифка качается,
+  // пользователь уже читает описание. Анимация доезжает следом и
+  // плавно проявляется в уже открытой карточке
+  const ov = document.createElement('div');
+  ov.id = 'ex-preview-overlay';
+  ov.innerHTML = `
+    <div class="ex-preview-card">
+      <div class="ex-preview-head">
+        <div class="ex-preview-title">${escapeHtml(name)}</div>
+        <button class="ex-preview-close" onclick="closeExPreview()">\u2715</button>
+      </div>
+      <p class="ex-preview-desc">${escapeHtml(getExerciseDesc(name))}</p>
+      <div class="ex-preview-actions">
+        <button class="ex-preview-add" onclick="quickAddExercise(exPickerNames[${addIdx}])">Добавить</button>
+        <button class="ex-preview-cancel" onclick="closeExPreview()">Закрыть</button>
+      </div>
+    </div>`;
+  document.body.appendChild(ov);
 
-  // Ждём готовности гифки до 2 секунд; дольше — открываем без анимации
-  const timeout = new Promise(r => setTimeout(() => r(null), 2000));
-  Promise.race([
-    // decode() дожидается отрисовки первого кадра: карточка открывается
-    // сразу с готовым изображением, без «пустого» или растянутого кадра
-    preloadExImage(name).then(im => im ? im.decode().then(() => im).catch(() => im) : null),
-    timeout
-  ]).then(build);
+  // Гифка вставляется, когда готова. decode() дожидается отрисовки первого
+  // кадра: без него в карточку успевает попасть «пустой» или растянутый кадр
+  preloadExImage(name).then(im => {
+    if (!im || !exPreviewOpen) return; // превью закрыли, пока грузилась гифка
+    im.decode().then(() => {
+      const ovNow = document.getElementById('ex-preview-overlay');
+      if (!exPreviewOpen || !ovNow) return;
+      insertExImg(ovNow, im);
+    }).catch(() => {});
+  });
+}
+
+// Вставка гифки в открытую карточку: измеряется её фактическая внутренняя
+// ширина, картинка вписывается точно — какие бы размеры карточки ни были
+// заданы в стилях. Повторная вставка исключена проверкой .ex-preview-img-wrap
+function insertExImg(ov, img) {
+  if (ov.querySelector('.ex-preview-img-wrap')) return;
+  const cardEl = ov.querySelector('.ex-preview-card');
+  if (!cardEl) return;
+  // Внутренняя ширина = clientWidth минус паддинги 16×2 и рамка 1×2
+  // (box-sizing: border-box включает их в clientWidth)
+  const innerW = Math.max(120, cardEl.clientWidth - 34);
+  const maxH = Math.max(180, Math.round(window.innerHeight * 0.5));
+  let w = innerW;
+  let h = Math.round(w * img.naturalHeight / img.naturalWidth);
+  if (h > maxH) { h = maxH; w = Math.round(h * img.naturalWidth / img.naturalHeight); }
+  const wrap = document.createElement('div');
+  wrap.className = 'ex-preview-img-wrap';
+  wrap.style.width = w + 'px';
+  wrap.style.height = h + 'px';
+  img.className = 'ex-preview-img';
+  img.alt = '';
+  img.setAttribute('width', w);
+  img.setAttribute('height', h);
+  wrap.appendChild(img);
+  ov.querySelector('.ex-preview-head').after(wrap);
 }
 
 function quickAddExercise(name) {
