@@ -508,11 +508,58 @@ function getHeatmap() {
   `;
 }
 
-function goToTodayMonth() {
-  state.calendarDate = new Date();
-  render();
+// Смена месяца с анимацией перелистывания: старая карточка уезжает
+// в сторону свайпа, новая въезжает с противоположной. Кривая — как у
+// модальных шторок: быстрый старт, мягкое торможение в конце.
+// Повторный свайп во время анимации игнорируется.
+let calAnimating = false;
+
+function changeCalendarMonth(delta) {
+  if (calAnimating || !delta) return;
+  const card = document.getElementById('calendar-card');
+  if (!card) { // календаря нет на экране — просто перерисовываем
+    const d = new Date(state.calendarDate);
+    d.setMonth(d.getMonth() + delta);
+    state.calendarDate = d;
+    render();
+    return;
+  }
+  calAnimating = true;
+  // Шаг 1: старый месяц уезжает. Свайп влево (delta>0) = листаем вперёд,
+  // карточка уходит влево; свайп вправо — уходит вправо
+  card.style.transition = 'transform .18s ease-in, opacity .18s ease-in';
+  card.style.transform = `translateX(${delta > 0 ? -70 : 70}px)`;
+  card.style.opacity = '0';
+  setTimeout(() => {
+    // Шаг 2: подменяем месяц и отрисовываем
+    const d = new Date(state.calendarDate);
+    d.setMonth(d.getMonth() + delta);
+    state.calendarDate = d;
+    render();
+    // Шаг 3: новый месяц ставится за краем (с противоположной стороны)
+    // и въезжает на место с разгоном
+    const nc = document.getElementById('calendar-card');
+    if (nc) {
+      nc.style.transition = 'none';
+      nc.style.transform = `translateX(${delta > 0 ? 70 : -70}px)`;
+      nc.style.opacity = '0';
+      void nc.offsetHeight; // reflow, чтобы стартовая позиция зафиксировалась
+      nc.style.transition = 'transform .3s cubic-bezier(0.32, 0.72, 0, 1), opacity .3s ease-out';
+      nc.style.transform = '';
+      nc.style.opacity = '';
+    }
+    calAnimating = false;
+  }, 190);
 }
 
+function goToTodayMonth() {
+  // Направление листалки — по тому, насколько далеко мы от текущего месяца
+  const d = new Date(state.calendarDate);
+  const now = new Date();
+  const diff = (now.getFullYear() - d.getFullYear()) * 12 + (now.getMonth() - d.getMonth());
+  if (diff === 0) return;
+  changeCalendarMonth(diff);
+}
 function renderTrainingList(sorted) {
   const grouped = {};
   const monthNames = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
@@ -897,15 +944,10 @@ function initGestures() {
     const deltaY = Math.abs(touch.clientY - touchStartY);
 
     if (isCalendarSwipe && Math.abs(deltaX) > 40 && deltaY < 40) {
-      const d = new Date(state.calendarDate);
-      if (deltaX < -40) d.setMonth(d.getMonth() + 1);
-      else if (deltaX > 40) d.setMonth(d.getMonth() - 1);
-      state.calendarDate = d;
-      render();
       isCalendarSwipe = false;
+      changeCalendarMonth(deltaX < 0 ? 1 : -1);
       return;
     }
-
     if (isEdgeSwipe && deltaX > 60 && deltaY < 60) {
       handleSwipeBack();
     }
