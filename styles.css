@@ -146,51 +146,37 @@ html, body {
   border-radius: 12px;
   margin-bottom: 24px;
 }
-/* Месяц и год — одной строкой слева, крупно;
-   «Сегодня» — справа, обведена овалом, тем же шрифтом */
 .calendar-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 2px 2px 10px;
 }
-.calendar-title {
-  font-size: 18px;
-  font-weight: 700;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+.calendar-title { font-size: 18px; font-weight: 700; }
 .calendar-today-btn {
   background: none;
   border: 1.5px solid var(--accent);
   color: var(--accent);
-  font-size: 18px;
-  font-weight: 600;
-  font-family: inherit;
-  line-height: 1.2;
-  padding: 4px 16px;
+  font-size: 18px; font-weight: 600; font-family: inherit;
+  padding: 4px 14px;
   border-radius: 999px;
   cursor: pointer;
-  flex-shrink: 0;
 }
-/* Дни недели над сеткой */
 .calendar-weekdays {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   gap: 4px;
-  text-align: center;
+  margin-top: 10px;
   font-size: 10px;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
   color: var(--fg-2);
-  margin-bottom: 4px;
+  text-align: center;
 }
 .heatmap-grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   gap: 4px;
+  margin-top: 8px;
 }
 .heatmap-cell {
   aspect-ratio: 1;
@@ -241,39 +227,46 @@ html, body {
   overflow: hidden;
   border-radius: 12px;
   margin-bottom: 8px;
-  background: var(--bg); 
+  background: var(--bg);
 }
 .swipe-content {
   position: relative;
   z-index: 2;
-  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), filter .15s ease;
   background: var(--bg-2);
-  border-radius: 12px; 
+  border-radius: 12px;
 }
 .swipe-content.swiped {
   transform: translateX(-80px);
-  border-radius: 12px 0 0 12px; 
+  border-radius: 12px 0 0 12px;
 }
-
-/* Отклик плашки при нажатии — как у кнопок: утапливание + притемнение.
-   transform у .swipe-content занят свайпом, поэтому:
-   - открытая свайпом плашка не прыгает при нажатии;
-   - во время перетаскивания пальцем scale не вмешивается. */
+/* Красная панель «Удалить» невидима, пока строка не свайпнута:
+   иначе она просвечивает по краям при нажатии плашки */
+.swipe-container .delete-action {
+  background: transparent;
+  color: transparent;
+  transition: background .15s ease, color .15s ease;
+}
+.swipe-container:has(.swiped) .delete-action,
+.swipe-container:has(.dragging) .delete-action {
+  background: var(--danger);
+  color: #fff;
+}
+/* Анимация нажатия плашки — как у всех кнопок приложения:
+   нажатие утапливает (scale 0.97) и притемняет, возврат плавный.
+   Пока плашка открыта свайпом или перетаскивается пальцем,
+   эффект нажатия отключён, чтобы не конфликтовать со смещением. */
 .swipe-content.list-item:not(.swiped):not(.dragging):active {
   transform: scale(0.97);
   filter: brightness(0.8);
+  transition: transform .08s ease, filter .08s ease;
 }
-
-/* Красная панель удаления показывается только когда строка свайпнута
-   или перетаскивается — иначе при нажатии сквозь уменьшенную плашку
-   просвечивал бы красный фон. Пока панель скрыта, за плашкой — фон
-   контейнера (чёрный), как у всех кнопок при нажатии. */
 .delete-action {
   position: absolute;
   right: 0; top: 0; bottom: 0;
   width: 80px;
-  background: transparent;
-  color: transparent;
+  background: var(--danger);
+  color: #fff;
   border: none;
   font-size: 14px;
   font-weight: 600;
@@ -283,12 +276,7 @@ html, body {
   justify-content: center;
   z-index: 1;
   cursor: pointer;
-  border-radius: 0 12px 12px 0; 
-}
-.swipe-container:has(.swipe-content.swiped) .delete-action,
-.swipe-container:has(.swipe-content.dragging) .delete-action {
-  background: var(--danger);
-  color: #fff;
+  border-radius: 0 12px 12px 0;
 }
 
 /* Остальное */
@@ -343,3 +331,25 @@ html, body {
 
 /* Поля ввода можно выделять и копировать */
 input, textarea { -webkit-user-select: auto; user-select: auto; }
+
+/* --- ВЫБОР УПРАЖНЕНИЯ --- */
+.ex-picker { margin-bottom: 8px; }
+.ex-group-title { font-size: 12px; text-transform: uppercase; color: var(--fg-2); font-weight: 600; letter-spacing: .5px; margin: 14px 0 6px; }
+.ex-option { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 13px 14px; background: var(--bg-3); border-radius: 10px; margin-bottom: 6px; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: transform .08s ease, filter .08s ease; }
+.ex-option:active { transform: scale(0.97); filter: brightness(0.8); }
+.ex-option-hint { color: var(--fg-2); font-size: 14px; }
+.ex-picker-hint { text-align: center; color: var(--fg-2); font-size: 12px; margin: 4px 0 16px; }
+
+/* --- ПРЕВЬЮ УПРАЖНЕНИЯ (долгий тап) --- */
+.ex-preview-scrim { position: absolute; top: 0; left: 0; right: 0; z-index: 4; background: rgba(0,0,0,.55); }
+.ex-preview { position: absolute; z-index: 5; background: var(--bg-3); border: 1px solid var(--border); border-radius: 14px; padding: 14px; box-shadow: 0 10px 40px rgba(0,0,0,.6); max-height: 70%; overflow-y: auto; animation: ex-preview-in .18s ease; }
+@keyframes ex-preview-in { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
+.ex-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.ex-preview-title { font-weight: 600; font-size: 15px; }
+.ex-preview-close { background: none; border: none; color: var(--fg-2); font-size: 18px; padding: 4px; cursor: pointer; }
+.ex-preview-img { display: block; width: 100%; max-height: 190px; object-fit: contain; border-radius: 10px; background: var(--bg-2); margin-bottom: 10px; }
+.ex-preview-desc { font-size: 13px; color: var(--fg-2); line-height: 1.45; margin: 0; }
+.ex-preview-actions { display: flex; gap: 8px; margin-top: 14px; }
+.ex-preview-actions button { flex: 1; padding: 12px; border-radius: 10px; border: none; font-size: 15px; font-weight: 600; font-family: inherit; cursor: pointer; }
+.ex-preview-add { background: var(--accent); color: #fff; }
+.ex-preview-cancel { background: var(--bg-2); color: var(--fg); }
