@@ -2104,6 +2104,20 @@ function parseExerciseLine(line) {
 initGestures();
 initAuth();
 restoreTimer();
+// Перерисовка календаря при повороте экрана: iOS Safari не пересчитывает
+// размер ячеек с aspect-ratio внутри грида при смене ориентации —
+// календарь остаётся растянутым, пока месяц не перелистнут (полный render).
+// При изменении ширины окна пересоздаём только карточку календаря:
+// прокрутка и остальной экран не трогаются
+let lastWindowW = window.innerWidth;
+window.addEventListener('resize', () => {
+  if (window.innerWidth === lastWindowW) return; // изменение только высоты — это панель URL, не поворот
+  lastWindowW = window.innerWidth;
+  if (state.view !== 'home') return;
+  const card = document.getElementById('calendar-card');
+  if (card) card.outerHTML = getHeatmap();
+});
+
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) {
     if (state.timer.deadline) renderTimer();
