@@ -1574,8 +1574,7 @@ function resetGymPass() {
 }
 
 // Центральная зона прицела: 90% ширины и 45% высоты кадра.
-// Код в ней занимает в 3-4 раза больше пикселей, чем во всём кадре,
-// поэтому распознаватель находит его заметно чаще
+// Код в ней занимает в 3–4 раза больше пикселей, чем во всём кадре
 function drawVideoZone(video, ctx) {
   const W = video.videoWidth, H = video.videoHeight;
   const w = Math.round(W * 0.9), h = Math.round(H * 0.45);
@@ -1585,8 +1584,7 @@ function drawVideoZone(video, ctx) {
 }
 
 // Поворот на 90°: одномерные распознаватели читают полосы только вдоль
-// строки кадра. Если код на карточке повёрнут — без поворота он не
-// найдётся никогда, поэтому пробуем оба направления
+// строки кадра — если код повёрнут, пробуем второе направление
 function rotateCanvas90(srcCanvas, dstCtx) {
   const w = srcCanvas.width, h = srcCanvas.height;
   dstCtx.canvas.width = h; dstCtx.canvas.height = w;
@@ -1596,6 +1594,21 @@ function rotateCanvas90(srcCanvas, dstCtx) {
   dstCtx.drawImage(srcCanvas, -w / 2, -h / 2);
   dstCtx.restore();
   return dstCtx.canvas;
+}
+
+// Поворот на произвольный угол: карточка в руках редко лежит идеально ровно
+function rotateCanvasAngle(srcCanvas, deg) {
+  const rad = deg * Math.PI / 180;
+  const w = srcCanvas.width, h = srcCanvas.height;
+  const cos = Math.abs(Math.cos(rad)), sin = Math.abs(Math.sin(rad));
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * cos + h * sin);
+  c.height = Math.round(w * sin + h * cos);
+  const cx = c.getContext('2d', { willReadFrequently: true });
+  cx.translate(c.width / 2, c.height / 2);
+  cx.rotate(rad);
+  cx.drawImage(srcCanvas, -w / 2, -h / 2);
+  return c;
 }
 
 // Увеличение фрагмента в k раз: в живом видео полосы кода бывают тоньше,
@@ -1610,8 +1623,7 @@ function upscaleCanvas(srcCtx, dstCtx, k) {
 }
 
 // Бинаризация по порогу Отсу: бледный или забликованный код с пластика
-// превращается в чёткие чёрно-белые полосы — распознаватель находит
-// их в разы чаще. Оригинальный кадр при этом не меняется
+// превращается в чёткие чёрно-белые полосы
 function binarizeCanvas(srcCtx, dstCtx) {
   const c = srcCtx.canvas;
   const w = c.width, h = c.height;
@@ -1642,8 +1654,129 @@ function binarizeCanvas(srcCtx, dstCtx) {
   return dstCtx.canvas;
 }
 
-// Фонарик камеры для тёмных залов. Кнопка видна только там, где браузер
-// умеет включать подсветку (в основном Android Chrome)
+// ============ СОБСТВЕННЫЙ РАСПОЗНАВАТЕЛЬ EAN-13 ============
+// Читает полосы напрямую из пикселей, без внешних библиотек. Работает так:
+// по строкам кадра строит прогоны чёрное/белое, подбирает ширину модуля
+// (ширины полос кратны ширине самого тонкого штриха) и расшифровывает
+// получившуюся битовую строку по таблицам EAN-13. Номер принимается только
+// если сошлись служебные последовательности И контрольная сумма —
+// ложное срабатывание практически исключено.
+const EAN_L = ['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
+const EAN_G = ['0100111','0110011','0011011','0100001','0011101','0111001','0000101','0010001','0001001','0010111'];
+const EAN_R = ['1110010','1100110','1101100','1000010','1011100','1001110','1010000','1000100','1001000','1110100'];
+const EAN_PARITY = ['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
+
+function parseEAN13(s) {
+  if (s.length !== 95) return null;
+  // служебные последовательности: старт, разделитель посередине, конец
+  if (s.slice(0, 3) !== '101' || s.slice(45, 50) !== '01010' || s.slice(92, 95) !== '101') return null;
+  const par = [];
+  const left = [];
+  for (let d = 0; d < 6; d++) {
+    const seg = s.slice(3 + 7 * d, 10 + 7 * d);
+    const li = EAN_L.indexOf(seg), gi = EAN_G.indexOf(seg);
+    if (li >= 0) { left.push(li); par.push('L'); }
+    else if (gi >= 0) { left.push(gi); par.push('G'); }
+    else return null;
+  }
+  const right = [];
+  for (let d = 0; d < 6; d++) {
+    const seg = s.slice(50 + 7 * d, 57 + 7 * d);
+    const ri = EAN_R.indexOf(seg);
+    if (ri < 0) return null;
+    right.push(ri);
+  }
+  const first = EAN_PARITY.indexOf(par.join(''));
+  if (first < 0) return null;
+  const digits = [first].concat(left, right).join('');
+  let sum = 0;
+  for (let i = 0; i < 12; i++) sum += (+digits[i]) * (i % 2 ? 3 : 1);
+  if ((10 - sum % 10) % 10 !== +digits[12]) return null; // контрольная сумма
+  return digits;
+}
+
+// Прогон-структура: из прерывистой битовой строки делаем чередующиеся
+// чёрные/белые отрезки, растворяя однопиксельный шум в соседние прогоны
+function cleanedRunsFromBinary(bin) {
+  const raw = [];
+  let cur = bin[0], len = 1;
+  for (let x = 1; x < bin.length; x++) {
+    if (bin[x] === cur) len++;
+    else { raw.push({ v: cur, l: len }); cur = bin[x]; len = 1; }
+  }
+  raw.push({ v: cur, l: len });
+  const out = [];
+  for (const r of raw) {
+    if (out.length && r.l < 2) { out[out.length - 1].l += r.l; continue; }
+    if (out.length && out[out.length - 1].v === r.v) { out[out.length - 1].l += r.l; continue; }
+    out.push({ v: r.v, l: r.l });
+  }
+  return out;
+}
+
+// Ядро: из прогонов, начиная с чёрной полосы, собираем битовую строку.
+// Ширина модуля уточняется на лету как пройденная длина / пройденные модули
+function decodeEAN13FromRuns(seq) {
+  if (seq.length < 30) return null;
+  const mods = [];
+  let cumLen = 0, cumMod = 0;
+  let w = seq[0]; // стартовая оценка: первый чёрный штрих = 1 модуль
+  for (let i = 0; i < seq.length; i++) {
+    if (w <= 0.2) return null;
+    const n = Math.round(seq[i] / w);
+    if (n < 1) return null;
+    const v = i % 2 === 0 ? '1' : '0';
+    for (let k = 0; k < n; k++) mods.push(v);
+    cumLen += seq[i]; cumMod += n;
+    w = cumLen / cumMod;
+    if (cumMod === 95) return parseEAN13(mods.join(''));
+    if (cumMod > 95) return null;
+  }
+  return null;
+}
+
+function decodeEAN13Row(bin) {
+  const runs = cleanedRunsFromBinary(bin);
+  for (let i = 0; i < runs.length; i++) {
+    if (runs[i].v !== 1) continue;
+    const seq = [];
+    for (let j = i; j < runs.length && seq.length < 80; j++) seq.push(runs[j].l);
+    const val = decodeEAN13FromRuns(seq);
+    if (val) return val;
+  }
+  return null;
+}
+
+// Полный проход по кадру: каждая строка получает свой порог по перцентилям
+// (устойчив к неровному свету и бликам), затем пробуется на код
+function decodeEAN13(canvas) {
+  const w = canvas.width, h = canvas.height;
+  if (!w || !h || w < 100) return null;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  const data = ctx.getImageData(0, 0, w, h).data;
+  const gray = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) gray[i] = (data[i * 4] * 77 + data[i * 4 + 1] * 151 + data[i * 4 + 2] * 28) >> 8;
+  const step = Math.max(1, Math.floor(h / 220));
+  const bin = new Uint8Array(w);
+  for (let y = 0; y < h; y += step) {
+    const off = y * w;
+    const hist = new Uint32Array(256);
+    for (let x = 0; x < w; x++) hist[gray[off + x]]++;
+    let p10 = 0, p90 = 255, acc = 0;
+    for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= w * 0.1) { p10 = v; break; } }
+    acc = 0;
+    for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= w * 0.9) { p90 = v; break; } }
+    if (p90 - p10 < 55) continue; // строка почти однотонная — кода тут нет
+    const t = (p10 + p90) / 2;
+    for (let x = 0; x < w; x++) bin[x] = gray[off + x] < t ? 1 : 0;
+    const val = decodeEAN13Row(bin);
+    if (val) return val;
+  }
+  return null;
+}
+
+// Фонарик камеры для тёмных залов (в основном Android Chrome)
 function toggleGymTorch() {
   const track = gymPassStream && gymPassStream.getVideoTracks()[0];
   if (!track) return;
@@ -1691,8 +1824,6 @@ async function startGymPassScan() {
   ov.prepend(video);
   try { video.srcObject = stream; await video.play(); } catch (e) {}
 
-  // Фонарик показываем только если камера умеет его включать; заодно
-  // просим непрерывный автофокус, где он доступен
   try {
     const track = stream.getVideoTracks()[0];
     const caps = track && track.getCapabilities ? track.getCapabilities() : null;
@@ -1714,6 +1845,7 @@ async function startGymPassScan() {
       const zoneCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
       const binCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
       const upCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      const rotEanCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
       const detectOn = async (source) => {
         try {
           const found = await detector.detect(source);
@@ -1730,7 +1862,9 @@ async function startGymPassScan() {
         let value = await detectOn(zone);
         if (!value && frameNo % 2 === 1) value = await detectOn(binarizeCanvas(zoneCtx, binCtx));
         if (!value && frameNo % 3 === 1) value = await detectOn(upscaleCanvas(zoneCtx, upCtx, 2));
-        if (!value && frameNo % 4 === 3) value = await detectOn(video);
+        if (!value) value = decodeEAN13(zone);
+        if (!value && frameNo % 4 === 3) value = decodeEAN13(rotateCanvas90(zone, rotEanCtx));
+        if (!value && frameNo % 6 === 5) value = await detectOn(video);
         frameNo++;
         if (value) return finishGymScan(value);
         if (!hintShown && frameNo > 50) { hintShown = true; gymScanStatus(SCAN_HINT); }
@@ -1751,15 +1885,21 @@ async function startGymPassScan() {
   if (gymPassScanStop) return;
   try {
     const hints = new Map();
-    if (ZXing.DecodeHintType) hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+    if (ZXing.DecodeHintType) {
+      hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+      if (ZXing.BarcodeFormat && ZXing.BarcodeFormat.EAN_13 !== undefined) {
+        hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.EAN_13]);
+      }
+    }
     const reader = new ZXing.BrowserMultiFormatReader(hints);
     if (typeof reader.decodeFromCanvas !== 'function') throw new Error('no decodeFromCanvas');
 
     const zoneCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
     const binCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-    const rotCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-    const fullCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
     const upCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const rotCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const rotEanCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const fullCtx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
 
     const tryDecode = (c) => {
       try { const r = reader.decodeFromCanvas(c); if (r) return r.getText(); } catch (e) {}
@@ -1772,10 +1912,11 @@ async function startGymPassScan() {
       if (gymPassScanStop) return;
       if (video.readyState >= 2 && video.videoWidth) {
         const zone = drawVideoZone(video, zoneCtx);
-        let value = tryDecode(zone);
-        if (!value && frameNo % 2 === 1) value = tryDecode(binarizeCanvas(zoneCtx, binCtx));
+        let value = decodeEAN13(zone);
+        if (!value && frameNo % 2 === 1) value = tryDecode(zone);
         if (!value && frameNo % 3 === 2) value = tryDecode(upscaleCanvas(zoneCtx, upCtx, 2));
-        if (!value && frameNo % 4 === 2) value = tryDecode(rotateCanvas90(zone, rotCtx));
+        if (!value && frameNo % 4 === 2) value = tryDecode(binarizeCanvas(zoneCtx, binCtx));
+        if (!value && frameNo % 5 === 3) value = decodeEAN13(rotateCanvas90(zone, rotEanCtx));
         if (!value && frameNo % 4 === 3) {
           fullCtx.canvas.width = video.videoWidth; fullCtx.canvas.height = video.videoHeight;
           fullCtx.drawImage(video, 0, 0);
@@ -1811,26 +1952,18 @@ function manualGymPassInput() {
   showGymPass(v.trim());
 }
 
-// Запасной путь: фото из системной камеры — у неё честный макро-автофокус
-// и правильная экспозиция, поэтому код, который живое видео не берёт,
-// с фото распознаётся почти всегда
+// Запасной путь: фото из системной камеры — честный автофокус и экспозиция.
+// Сначала работает собственный распознаватель (прямо и с поворотами),
+// затем — ZXing по прежним вариантам обработки
 async function gymPassPhoto(input) {
   const file = input.files && input.files[0];
   input.value = '';
   if (!file) return;
   gymScanStatus('Разбираем фото…');
-  try {
-    await loadScript(ZXING_CDN);
-  } catch (e) {
-    gymScanStatus('Распознавание недоступно — введи номер вручную');
-    return;
-  }
-  if (gymPassScanStop) return;
   const url = URL.createObjectURL(file);
   const img = new Image();
   img.onload = async () => {
     try {
-      // Слишком большие снимки уменьшаем — распознавание быстрее и стабильнее
       const maxSide = 1600;
       const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
       const c = document.createElement('canvas');
@@ -1850,16 +1983,36 @@ async function gymPassPhoto(input) {
         } catch (e) {}
       }
 
+      // Свой распознаватель: прямой снимок и малые повороты
+      let own = decodeEAN13(c);
+      if (own) return finishGymScan(own);
+      for (const ang of [-20, -10, 10, 20]) {
+        if (gymPassScanStop) return;
+        own = decodeEAN13(rotateCanvasAngle(c, ang));
+        if (own) return finishGymScan(own);
+      }
+
+      // ZXing в резерве, на EAN-13
+      try {
+        await loadScript(ZXING_CDN);
+      } catch (e) {
+        gymScanStatus('На фото не видно кода — сними ближе, без бликов, или введи вручную');
+        return;
+      }
+      if (gymPassScanStop) return;
       const hints = new Map();
-      if (ZXing.DecodeHintType) hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+      if (ZXing.DecodeHintType) {
+        hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+        if (ZXing.BarcodeFormat && ZXing.BarcodeFormat.EAN_13 !== undefined) {
+          hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.EAN_13]);
+        }
+      }
       const reader = new ZXing.BrowserMultiFormatReader(hints);
       const rotX = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
       const binX = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
       const rotBinX = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
       const upX = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
       const rotC = rotateCanvas90(c, rotX);
-      // Порядок важен: сначала поворот, потом бинаризация повёрнутого.
-      // Каждый вариант в своей защите — падение одного не роняет остальные
       const variants = [
         c,
         upscaleCanvas(cx, upX, 2),
