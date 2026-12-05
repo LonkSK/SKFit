@@ -218,9 +218,10 @@ html, body {
   position: relative;
   overflow: hidden;
   margin: -12px; /* компенсирует паддинг карточки: панели ездят от края до края */
+  border-radius: 12px; /* срез панелей по краям — с тем же скруглением, что у карточки */
   touch-action: pan-y; /* вертикальный скролл страницы остаётся нативным */
 }
-.cal-panel { padding: 12px; background: var(--bg-2); will-change: transform; }
+.cal-panel { padding: 12px; background: var(--bg-2); border-radius: 12px; will-change: transform; }
 .cal-panel.cal-side { position: absolute; top: 0; left: 0; width: 100%; }
 .cal-prev { transform: translateX(-100%); }
 .cal-next { transform: translateX(100%); }
