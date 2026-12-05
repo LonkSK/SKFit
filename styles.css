@@ -345,7 +345,7 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
   position: fixed; inset: 0; z-index: 300;
   background: rgba(0,0,0,.6);
   display: flex; align-items: center; justify-content: center;
-  padding: 10px;
+  padding: 25px;
   animation: ex-fade .18s ease;
 }
 @keyframes ex-fade { from { opacity: 0; } to { opacity: 1; } }
