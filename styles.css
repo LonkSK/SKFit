@@ -237,6 +237,12 @@ html, body {
 .prog-ex-alt { font-size: 12px; color: var(--fg-2); margin-top: 2px; }
 .prog-ex-scheme { font-size: 13px; font-weight: 700; color: var(--fg); white-space: nowrap; }
 .prog-ex-rest { font-size: 12px; color: var(--fg-2); white-space: nowrap; }
+/* Отклик нажатия на строку упражнения: подсветка в момент касания,
+   снимается при отпускании или отмене жеста (свайп/скролл) */
+.prog-ex-row { transition: background .12s ease; }
+.prog-ex-row.prog-ex-pressed { background: var(--bg-3); border-radius: 8px; }
+/* Подсказка о долгом тапе — под заголовком каждой тренировки */
+.prog-hint { font-size: 12px; color: var(--fg-2); margin-top: 3px; }
 
 .prog-finisher {
   margin-top: 4px;
@@ -250,6 +256,7 @@ html, body {
 .prog-start-btn {
   width: 100%;
   margin-top: 12px;
+  margin-bottom: 12px;
   padding: 14px;
   border-radius: 10px;
   border: none;
