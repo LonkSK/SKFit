@@ -131,6 +131,105 @@ html, body {
 .program-section-title { font-size: 17px; font-weight: 700; }
 .program-section-sub { font-size: 13px; color: var(--fg-2); margin-top: 3px; }
 
+/* Карточка программы в списке */
+.program-card {
+  background: var(--bg-2);
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 10px;
+  cursor: pointer;
+  transition: background .15s ease, transform .08s ease;
+}
+.program-card:active { background: var(--bg-3); transform: scale(0.98); }
+.program-card-title { font-size: 17px; font-weight: 700; }
+.program-card-sub { font-size: 13px; color: var(--fg-2); margin-top: 3px; }
+.program-card-hint { margin-top: 8px; font-size: 13px; font-weight: 600; color: var(--accent); }
+
+/* Экран программы */
+.prog-hero {
+  background: linear-gradient(135deg, rgba(10,132,255,0.25), rgba(10,132,255,0.05));
+  border: 1px solid rgba(10,132,255,0.35);
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.prog-badge {
+  display: inline-block;
+  font-size: 12px; font-weight: 700; letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 8px;
+}
+.prog-about { margin: 0; font-size: 14px; line-height: 1.5; color: var(--fg); }
+
+.prog-block, .prog-workout {
+  background: var(--bg-2);
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.prog-block-title { font-size: 16px; font-weight: 700; margin-bottom: 12px; }
+
+.prog-struct-row { display: flex; align-items: baseline; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); }
+.prog-struct-row:first-of-type { border-top: none; }
+.prog-struct-name { font-weight: 600; font-size: 14px; white-space: nowrap; }
+.prog-struct-dur { font-size: 13px; color: var(--accent); white-space: nowrap; }
+.prog-struct-desc { font-size: 13px; color: var(--fg-2); }
+
+.prog-phase-chips { display: flex; gap: 6px; }
+.prog-chip {
+  flex: 1;
+  padding: 9px 4px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-3);
+  color: var(--fg-2);
+  font-size: 12px; font-weight: 600; font-family: inherit;
+  cursor: pointer;
+}
+.prog-chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.prog-workout-head { margin-bottom: 10px; }
+.prog-workout-name { font-size: 17px; font-weight: 700; }
+.prog-workout-focus { font-size: 13px; color: var(--accent); margin-top: 2px; }
+
+.prog-ex-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.prog-ex-main { flex: 1; min-width: 0; }
+.prog-ex-name { font-size: 14px; font-weight: 600; }
+.prog-ex-alt { font-size: 12px; color: var(--fg-2); margin-top: 2px; }
+.prog-ex-scheme { font-size: 13px; font-weight: 700; color: var(--fg); white-space: nowrap; }
+.prog-ex-rest { font-size: 12px; color: var(--fg-2); white-space: nowrap; }
+
+.prog-finisher {
+  margin-top: 4px;
+  background: var(--bg-3);
+  border-radius: 10px;
+  padding: 12px;
+}
+.prog-finisher-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: var(--accent); margin-bottom: 6px; }
+.prog-finisher-text { font-size: 13px; line-height: 1.5; color: var(--fg); }
+
+.prog-start-btn {
+  width: 100%;
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 10px;
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font-size: 16px; font-weight: 600; font-family: inherit;
+  cursor: pointer;
+}
+
+.prog-principle { padding: 10px 0; border-top: 1px solid var(--border); }
+.prog-principle:first-of-type { border-top: none; padding-top: 0; }
+.prog-principle-lead { font-size: 14px; font-weight: 700; }
+.prog-principle-text { font-size: 13px; line-height: 1.5; color: var(--fg-2); margin-top: 3px; }
+
 /* Карточка «Динамика веса»: подпись сверху по центру, история по ширине,
    изменение — внизу справа */
 .weight-card { text-align: center; }
