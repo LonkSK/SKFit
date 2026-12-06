@@ -247,6 +247,35 @@ const state = {
 const $ = (sel, root = document) => root.querySelector(sel);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
+// ============ ВИБРООТКЛИК ============
+// Виброотклик в духе таптиков iOS. На Android работает нативная Vibration API;
+// на iPhone Safari её нет (Apple не открывает вибрацию веб-страницам) —
+// там функция тихо ничего не делает, приложение продолжает работать.
+// Переключатель — в настройках: ключ '0' означает «выключено»
+const HAPTIC_KEY = 'skfit_haptic_v1';
+function isHapticOn() {
+  try { return localStorage.getItem(HAPTIC_KEY) !== '0'; } catch (e) { return true; }
+}
+function setHapticOn(v) {
+  try {
+    if (v) localStorage.removeItem(HAPTIC_KEY); // по умолчанию включена — ключ не храним
+    else localStorage.setItem(HAPTIC_KEY, '0');
+  } catch (e) {}
+}
+function toggleHaptic() {
+  const next = !isHapticOn();
+  setHapticOn(next);
+  const sw = document.getElementById('haptic-switch');
+  if (sw) sw.classList.toggle('on', next);
+  if (next) haptic(20); // тик-подтверждение: сразу понятно, что вибрация включилась
+}
+const haptic = (pattern = 10) => {
+  try {
+    if (!isHapticOn()) return;
+    if (navigator.vibrate) navigator.vibrate(pattern);
+  } catch (e) {}
+};
+
 function formatDate(iso) {
   const d = new Date(iso + 'T12:00:00');
   const days = ['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
@@ -1324,8 +1353,13 @@ function initGestures() {
       // направление драга в реальном времени: заливка следует за пальцем
       const c = activeSwipeElement.closest('.swipe-container');
       if (c) {
+        const wasRep = c.classList.contains('drag-rep');
+        const wasDel = c.classList.contains('drag-del');
         c.classList.toggle('drag-rep', canRepeat && x > 40);
         c.classList.toggle('drag-del', x < -40);
+        // короткий тик в момент, когда строка «встала» на зону действия
+        if (!wasDel && x < -40) haptic(8);
+        if (!wasRep && canRepeat && x > 40) haptic(8);
       }
     }
   }, { passive: false });
@@ -1366,24 +1400,24 @@ function initGestures() {
       // правый жест всегда возвращает строку на место
       if (tid && totalX > 110) {
         el.classList.remove('swiped'); el.classList.remove('swiped-rep');
-        repeatTraining(tid, cont);
+        haptic(15); repeatTraining(tid, cont);
       } else if (tid && totalX < -110) {
         el.classList.remove('swiped'); el.classList.remove('swiped-rep');
-        deleteTraining(tid, cont);
+        haptic(15); deleteTraining(tid, cont);
       } else if (eid && totalX < -110) {
         el.classList.remove('swiped'); el.classList.remove('swiped-rep');
-        deleteExercise(eid, cont);
+        haptic(15); deleteExercise(eid, cont);
       } else if (sid && totalX < -110) {
         el.classList.remove('swiped'); el.classList.remove('swiped-rep');
-        deleteSet(sid, cont);
-      } else if (totalX < -40) { el.classList.add('swiped'); el.classList.remove('swiped-rep'); }
-      else if (canRepeat && totalX > 40) { el.classList.add('swiped-rep'); el.classList.remove('swiped'); }
+        haptic(15); deleteSet(sid, cont);
+      } else if (totalX < -40) { if (!el.classList.contains('swiped')) haptic(8); el.classList.add('swiped'); el.classList.remove('swiped-rep'); }
+      else if (canRepeat && totalX > 40) { if (!el.classList.contains('swiped-rep')) haptic(8); el.classList.add('swiped-rep'); el.classList.remove('swiped'); }
       else { el.classList.remove('swiped'); el.classList.remove('swiped-rep'); }
     } else if (activeSwipeElement && deltaY < 60) {
       // быстрый флик без перетаскивания — прежнее пороговое поведение
       const total = dragBase + deltaX;
-      if (total < -40) { activeSwipeElement.classList.add('swiped'); activeSwipeElement.classList.remove('swiped-rep'); }
-      else if (canRepeat && total > 40) { activeSwipeElement.classList.add('swiped-rep'); activeSwipeElement.classList.remove('swiped'); }
+      if (total < -40) { if (!activeSwipeElement.classList.contains('swiped')) haptic(8); activeSwipeElement.classList.add('swiped'); activeSwipeElement.classList.remove('swiped-rep'); }
+      else if (canRepeat && total > 40) { if (!activeSwipeElement.classList.contains('swiped-rep')) haptic(8); activeSwipeElement.classList.add('swiped-rep'); activeSwipeElement.classList.remove('swiped'); }
       else if (Math.abs(deltaX) > 40) { activeSwipeElement.classList.remove('swiped'); activeSwipeElement.classList.remove('swiped-rep'); }
     }
 
@@ -1576,6 +1610,7 @@ function deleteTraining(id, el) {
   closeSwipeRow(el); // плашка сразу отъезжает, диалог не держит её открытой
   showConfirm('Удалить тренировку?', { danger: true }).then(ok => {
     if (!ok) return;
+    haptic(20);
     animateRemove(el, () => {
       state.tombstones = state.tombstones || [];
       if (!state.tombstones.includes(id)) state.tombstones.push(id);
@@ -1592,6 +1627,7 @@ function repeatTraining(id, el) {
   closeSwipeRow(el);
   showConfirm('Повторить тренировку?').then(ok => {
     if (!ok) return;
+    haptic(15);
     const srcTraining = state.trainings.find(t => t.id === id);
   if (!srcTraining) return;
   const copy = {
@@ -1870,6 +1906,7 @@ function closeExPreview() {
 function showExPreview(name) {
   closeExPreview();
   exPreviewOpen = true;
+  haptic(12); // короткий тик, как у iOS-поповера
 
   const addIdx = exPickerNames.indexOf(name);
 
@@ -1945,6 +1982,7 @@ function deleteExercise(id, el) {
   closeSwipeRow(el);
   showConfirm('Удалить упражнение?', { danger: true }).then(ok => {
     if (!ok) return;
+    haptic(20);
     animateRemove(el, () => {
       const t = getCurrentTraining(); if (t) t.exercises = t.exercises.filter(e => e.id !== id);
       persist(); backToTraining();
@@ -2017,6 +2055,7 @@ function deleteSet(id, el) {
   closeSwipeRow(el);
   showConfirm('Удалить подход?', { danger: true }).then(ok => {
     if (!ok) return;
+    haptic(20);
     animateRemove(el, () => {
       const e = getCurrentExercise();
       if (e) e.sets = e.sets.filter(s => s.id !== id);
@@ -2065,6 +2104,7 @@ function startTimerTicker() {
       clearInterval(state.timer.intervalId);
       state.timer.intervalId = null;
       playBeep();
+      haptic([120, 80, 120]); // тройной тик: отдых закончен
       renderTimer();
     } else {
       renderTimer();
@@ -2656,7 +2696,18 @@ async function gymPassPhoto(input) {
 // ============ SETTINGS, IMPORT/EXPORT ============
 function openSettings() {
   openModal(`
-    <h2>Настройки</h2>
+    <style>
+      .set-row { display:flex; align-items:center; justify-content:space-between; padding:14px 2px; border-bottom:1px solid var(--border); cursor:pointer; font-size:16px; }
+      .set-row:active { opacity:.6; }
+      .ios-switch { position:relative; width:51px; height:31px; border-radius:16px; background:#39393d; transition:background .2s ease; flex-shrink:0; }
+      .ios-switch::after { content:''; position:absolute; top:2px; left:2px; width:27px; height:27px; border-radius:50%; background:#fff; transition:transform .2s ease; box-shadow:0 2px 4px rgba(0,0,0,.4); }
+      .ios-switch.on { background:#34c759; }
+      .ios-switch.on::after { transform:translateX(20px); }
+    </style>
+    <div class="set-row" onclick="toggleHaptic()">
+      <span>Виброотклик</span>
+      <span id="haptic-switch" class="ios-switch ${isHapticOn() ? 'on' : ''}"></span>
+    </div>
     <button class="secondary" onclick="openImportFromText()">Импорт из текста (дневник)</button>
     <button class="secondary" onclick="exportData()">Экспорт в JSON</button>
     <button class="secondary" onclick="document.getElementById('imp-file').click()">Импорт из JSON</button>
@@ -2691,11 +2742,13 @@ function importData(input) {
 }
 function clearAll() {
   showConfirm('Удалить ВСЕ данные? Необратимо.', { danger: true }).then(ok => {
-    if (!ok) return;
-    state.tombstones = state.tombstones || [];
-    for (const t of state.trainings) if (!state.tombstones.includes(t.id)) state.tombstones.push(t.id);
-    state.trainings = []; persist(); closeModal(); goHome();
-  });
+       if (!ok) return;
+      state.tombstones = state.tombstones || [];
+      for (const t of state.trainings) if (!state.tombstones.includes(t.id)) state.tombstones.push(t.id);
+      haptic([20, 60, 20]);
+      state.trainings = []; persist(); closeModal(); goHome();
+    });
+
 }
 
 function openImportFromText() {
