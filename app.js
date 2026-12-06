@@ -904,7 +904,10 @@ function viewProgramDetail() {
           </div>
           <div class="prog-ex-list">
             ${w.rows.map(r => `
-              <div class="prog-ex-row">
+              <div class="prog-ex-row" oncontextmenu="return false"
+                ontouchstart="startProgExPreview(event, this, this.dataset.exname)" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)"
+                onmousedown="startProgExPreview(event, this, this.dataset.exname)" onmouseup="endExPreview()" onmouseleave="endExPreview()"
+                data-exname="${escapeHtml(r.name)}">
                 <div class="prog-ex-main">
                   <div class="prog-ex-name">${escapeHtml(r.name)}</div>
                   ${r.alt ? `<div class="prog-ex-alt">${escapeHtml(r.alt)}</div>` : ''}
@@ -2038,6 +2041,21 @@ function moveExPreview(ev) {
 }
 function endExPreview() { cancelExPress(); }
 
+// Долгий тап по строке упражнения на экране программы: то же превью, что в
+// пикере при ручном создании, но без кнопки «Добавить» — из программы
+// упражнение не добавляют. Передача имени через dataset обходит экранирование
+// кавычек в inline-атрибутах
+function startProgExPreview(ev, row, name) {
+  cancelExPress();
+  preloadExImage(name);
+  const t = ev.touches ? ev.touches[0] : ev;
+  exPressX = t.clientX; exPressY = t.clientY;
+  exPressTimer = setTimeout(() => {
+    exPressTimer = null;
+    showExPreview(name, true);
+  }, 500);
+}
+
 function exOptionClick(idx) {
   // Клик, пришедший сразу после отпускания долгого тапа,
   // не должен добавлять упражнение — превью уже открыто
@@ -2051,12 +2069,12 @@ function closeExPreview() {
   exPreviewOpen = false;
 }
 
-function showExPreview(name) {
+function showExPreview(name, noAdd) {
   closeExPreview();
   exPreviewOpen = true;
   haptic(12); // короткий тик, как у iOS-поповера
 
-  const addIdx = exPickerNames.indexOf(name);
+  const addIdx = noAdd ? -1 : exPickerNames.indexOf(name);
 
   // Карточка открывается мгновенно, без ожидания сети: пока гифка качается,
   // пользователь уже читает описание. Анимация доезжает следом и
@@ -2071,7 +2089,7 @@ function showExPreview(name) {
       </div>
       ${exerciseDescHtml(name)}
       <div class="ex-preview-actions">
-        <button class="ex-preview-add" onclick="quickAddExercise(exPickerNames[${addIdx}])">Добавить</button>
+        ${noAdd ? '' : `<button class="ex-preview-add" onclick="quickAddExercise(exPickerNames[${addIdx}])">Добавить</button>`}
         <button class="ex-preview-cancel" onclick="closeExPreview()">Закрыть</button>
       </div>
     </div>`;
