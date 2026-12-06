@@ -109,9 +109,27 @@ html, body {
 .stat-card-count .stat-value { font-size: 34px; margin: auto 0; }
 .stat-card-count .stat-label { margin-top: 8px; }
 
-/* Карточка рекорда: название → рекорд → дата справа снизу */
-.pr-name { font-size: 14px; color: var(--fg-2); margin-bottom: 2px; }
-.pr-date { margin-top: auto; align-self: flex-end; font-size: 15px; font-weight: 600; }
+/* Карточка «Готовые программы тренировок»: название сверху, призыв внизу справа */
+.programs-title { font-size: 15px; font-weight: 600; line-height: 1.3; }
+.programs-hint { margin-top: auto; align-self: flex-end; font-size: 13px; font-weight: 600; color: var(--accent); }
+
+/* --- ЭКРАНЫ ПРОГРАММ --- */
+/* Разделы: две крупные кликабельные кнопки-карточки */
+.program-sections { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+.program-section {
+  background: var(--bg-2);
+  border-radius: 12px;
+  padding: 18px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  transition: background .15s ease, transform .08s ease;
+}
+.program-section:active { background: var(--bg-3); transform: scale(0.98); }
+.program-section-title { font-size: 17px; font-weight: 700; }
+.program-section-sub { font-size: 13px; color: var(--fg-2); margin-top: 3px; }
 
 /* Карточка «Динамика веса»: подпись сверху по центру, история по ширине,
    изменение — внизу справа */
@@ -519,20 +537,9 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 .ex-desc-sec li strong, .ex-preview-desc strong { color: var(--fg); font-weight: 600; }
 
 .ex-preview-actions { display: flex; gap: 8px; margin-top: 14px; }
-.ex-preview-actions button {
-  flex: 1;
-  padding: 14px;
-  min-height: 48px;
-  border-radius: 10px;
-  border: none;
-  font-size: 16px;
-  font-weight: 600;
-  font-family: inherit;
-  cursor: pointer;
-}
+.ex-preview-actions button { flex: 1; padding: 12px; border-radius: 10px; border: none; font-size: 15px; font-weight: 600; font-family: inherit; cursor: pointer; }
 .ex-preview-add { background: var(--accent); color: #fff; }
-.ex-preview-cancel { background: var(--bg-2); color: var(--fg); border: 1px solid var(--border); }
-
+.ex-preview-cancel { background: var(--bg-2); color: var(--fg); }
 
 /* --- ПРОПУСК В СПОРТЗАЛ ---
    Полноэкранный оверлей с карточкой пропуска: белое поле со штрихкодом,
