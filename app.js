@@ -2693,8 +2693,30 @@ function nextSetFromTimer() {
   // сверх заготовленных не появляется. В свободной тренировке — новый подход
   const t = trainingId ? state.trainings.find(x => x.id === trainingId) : null;
   const ex = t && exerciseId ? t.exercises.find(x => x.id === exerciseId) : null;
-  const nextEmpty = ex ? ex.sets.find(s => s.weight == null && s.reps == null && s.distance == null) : null;
+  const nextEmpty = ex ? ex.sets.find(isPresetEmpty) : null;
   stopTimer();
+  // Правка 20: в тренировке из плана, когда все подходы упражнения заполнены,
+  // «Продолжить» и «Пропустить» не открывают новый подход — упражнение
+  // завершено, экран переключается на следующее упражнение с незаполненными
+  // подходами (кардио-завершение учитывается как обычное последнее упражнение).
+  // Если завершено последнее — возврат на экран тренировки.
+  // В свободной тренировке правило не действует: там подходы добавляются
+  // по одному уже заполненными, и авто-переход сделал бы невозможным
+  // добавить второй подход к тому же упражнению
+  if (t && t.planRef && ex && !nextEmpty) {
+    const idx = t.exercises.findIndex(x => x.id === ex.id);
+    const nextEx = idx >= 0 ? t.exercises.slice(idx + 1).find(e => e.sets.some(isPresetEmpty)) : null;
+    state.currentTrainingId = t.id;
+    if (nextEx) {
+      state.currentExerciseId = nextEx.id;
+      state.view = 'exercise';
+    } else {
+      state.currentExerciseId = null;
+      state.view = 'training';
+    }
+    render();
+    return;
+  }
   // За время отдыха пользователь мог уйти с экрана упражнения. «Продолжить»
   // возвращает ровно на то упражнение, где отдых был засечён: подход сохранится
   // туда, а карточка нового отдыха встанет сразу после только что сохранённого
