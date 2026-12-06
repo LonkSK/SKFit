@@ -1024,3 +1024,21 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 
 /* Карточка отдыха существует только на экране упражнения — плавающих
    плашек и оверлеев у таймера больше нет */
+
+/* --- ПРАВКА 23: ОБЛАЧКО «КАК ДЕЛАТЬ УПРАЖНЕНИЕ» ---
+   Маленькая овальная кнопка по центру под «Добавить подход»:
+   тап открывает то же превью техники, что и долгий тап в списках */
+.ex-howto-btn {
+  display: block;
+  width: fit-content;
+  margin: 12px auto 0;
+  padding: 8px 18px;
+  background: var(--bg-3);
+  color: var(--accent);
+  border: none;
+  border-radius: 20px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
