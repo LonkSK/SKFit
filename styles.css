@@ -109,9 +109,171 @@ html, body {
 .stat-card-count .stat-value { font-size: 34px; margin: auto 0; }
 .stat-card-count .stat-label { margin-top: 8px; }
 
-/* Карточка рекорда: название → рекорд → дата справа снизу */
-.pr-name { font-size: 14px; color: var(--fg-2); margin-bottom: 2px; }
-.pr-date { margin-top: auto; align-self: flex-end; font-size: 15px; font-weight: 600; }
+/* Карточка «Готовые программы тренировок»: название сверху, призыв внизу справа */
+.programs-title { font-size: 15px; font-weight: 600; line-height: 1.3; }
+.programs-hint { margin-top: auto; align-self: flex-end; font-size: 13px; font-weight: 600; color: var(--accent); }
+
+/* --- ЭКРАНЫ ПРОГРАММ --- */
+/* Разделы: две крупные кликабельные кнопки-карточки */
+.program-sections { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+.program-section {
+  background: var(--bg-2);
+  border-radius: 12px;
+  padding: 18px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  transition: background .15s ease, transform .08s ease;
+}
+.program-section:active { background: var(--bg-3); transform: scale(0.98); }
+.program-section-title { font-size: 17px; font-weight: 700; }
+.program-section-sub { font-size: 13px; color: var(--fg-2); margin-top: 3px; }
+
+/* Карточка программы в списке */
+.program-card {
+  background: var(--bg-2);
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 10px;
+  cursor: pointer;
+  transition: background .15s ease, transform .08s ease;
+}
+.program-card:active { background: var(--bg-3); transform: scale(0.98); }
+.program-card-title { font-size: 17px; font-weight: 700; }
+.program-card-sub { font-size: 13px; color: var(--fg-2); margin-top: 3px; }
+.program-card-hint { margin-top: 8px; font-size: 13px; font-weight: 600; color: var(--accent); }
+
+/* Экран программы */
+.prog-hero {
+  background: linear-gradient(135deg, rgba(10,132,255,0.25), rgba(10,132,255,0.05));
+  border: 1px solid rgba(10,132,255,0.35);
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.prog-badge {
+  display: inline-block;
+  font-size: 12px; font-weight: 700; letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 8px;
+}
+.prog-about { margin: 0; font-size: 14px; line-height: 1.5; color: var(--fg); }
+
+.prog-block, .prog-workout {
+  background: var(--bg-2);
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.prog-block-title { font-size: 16px; font-weight: 700; margin-bottom: 12px; }
+
+/* Этапы тренировки: единая таблица — ячейки всех строк лежат в одной
+   grid-сетке, поэтому колонки этап / время / описание выровнены по общим
+   вертикальным линиям на весь блок, а не внутри каждой строки */
+.prog-struct {
+  display: grid;
+  grid-template-columns: auto minmax(76px, auto) 1fr;
+  column-gap: 12px;
+  align-items: baseline;
+}
+.prog-struct > div { padding: 9px 0; border-top: 1px solid var(--border); }
+.prog-struct > div:nth-child(-n+3) { border-top: none; }
+.prog-struct-name { font-weight: 600; font-size: 14px; }
+.prog-struct-dur { font-size: 13px; color: var(--accent); white-space: nowrap; }
+.prog-struct-desc { font-size: 13px; color: var(--fg-2); }
+
+.prog-phase-block { margin-bottom: 12px; }
+.prog-phase-chips { display: flex; gap: 6px; }
+
+/* Карусель фаз: страницы стоят бок о бок в горизонтальной ленте,
+   scroll-snap доводит свайп до ближайшей фазы — как листание календаря */
+.prog-carousel {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  margin: 0 -16px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.prog-carousel::-webkit-scrollbar { display: none; }
+.prog-phase-page {
+  flex: 0 0 100%;
+  min-width: 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+.prog-chip {
+  flex: 1;
+  padding: 9px 4px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-3);
+  color: var(--fg-2);
+  font-size: 12px; font-weight: 600; font-family: inherit;
+  cursor: pointer;
+}
+.prog-chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.prog-workout-head { margin-bottom: 10px; }
+.prog-workout-name { font-size: 17px; font-weight: 700; }
+.prog-workout-focus { font-size: 13px; color: var(--accent); margin-top: 2px; }
+
+.prog-ex-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  /* долгий тап открывает превью упражнения — системный коллаут iOS отключён */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none; user-select: none;
+}
+.prog-ex-main { flex: 1; min-width: 0; }
+.prog-ex-name { font-size: 14px; font-weight: 600; }
+.prog-ex-alt { font-size: 12px; color: var(--fg-2); margin-top: 2px; }
+.prog-ex-scheme { font-size: 13px; font-weight: 700; color: var(--fg); white-space: nowrap; }
+.prog-ex-rest { font-size: 12px; color: var(--fg-2); white-space: nowrap; }
+/* Отклик нажатия на строку упражнения: подсветка в момент касания,
+   снимается при отпускании или отмене жеста (свайп/скролл) */
+.prog-ex-row { transition: background .12s ease; }
+.prog-ex-row.prog-ex-pressed { background: var(--bg-3); border-radius: 8px; }
+/* Правка 16: при нажатии гасим разделители над и под строкой — «кнопка»
+   выглядит цельной, линии не торчат из-под скруглённых углов */
+.prog-ex-row.prog-ex-pressed { border-top-color: transparent; }
+.prog-ex-row.prog-ex-pressed + .prog-ex-row { border-top-color: transparent; }
+/* Подсказка о долгом тапе — под заголовком каждой тренировки */
+.prog-hint { font-size: 12px; color: var(--fg-2); margin-top: 3px; }
+
+.prog-finisher {
+  margin-top: 4px;
+  background: var(--bg-3);
+  border-radius: 10px;
+  padding: 12px;
+}
+.prog-finisher-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: var(--accent); margin-bottom: 6px; }
+.prog-finisher-text { font-size: 13px; line-height: 1.5; color: var(--fg); }
+
+.prog-start-btn {
+  width: 100%;
+  margin-top: 12px;
+  margin-bottom: 12px;
+  padding: 14px;
+  border-radius: 10px;
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font-size: 16px; font-weight: 600; font-family: inherit;
+  cursor: pointer;
+}
+
+.prog-principle { padding: 10px 0; border-top: 1px solid var(--border); }
+.prog-principle:first-of-type { border-top: none; padding-top: 0; }
+.prog-principle-lead { font-size: 14px; font-weight: 700; }
+.prog-principle-text { font-size: 13px; line-height: 1.5; color: var(--fg-2); margin-top: 3px; }
 
 /* Карточка «Динамика веса»: подпись сверху по центру, история по ширине,
    изменение — внизу справа */
@@ -519,20 +681,9 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 .ex-desc-sec li strong, .ex-preview-desc strong { color: var(--fg); font-weight: 600; }
 
 .ex-preview-actions { display: flex; gap: 8px; margin-top: 14px; }
-.ex-preview-actions button {
-  flex: 1;
-  padding: 14px;
-  min-height: 48px;
-  border-radius: 10px;
-  border: none;
-  font-size: 16px;
-  font-weight: 600;
-  font-family: inherit;
-  cursor: pointer;
-}
+.ex-preview-actions button { flex: 1; padding: 12px; border-radius: 10px; border: none; font-size: 15px; font-weight: 600; font-family: inherit; cursor: pointer; }
 .ex-preview-add { background: var(--accent); color: #fff; }
-.ex-preview-cancel { background: var(--bg-2); color: var(--fg); border: 1px solid var(--border); }
-
+.ex-preview-cancel { background: var(--bg-2); color: var(--fg); }
 
 /* --- ПРОПУСК В СПОРТЗАЛ ---
    Полноэкранный оверлей с карточкой пропуска: белое поле со штрихкодом,
@@ -712,4 +863,53 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
   -webkit-appearance: none;
   appearance: none;
   color-scheme: dark;
+}
+
+/* --- ЭКРАН ПЛАНА ПРОГРАММЫ (правка 18) --- */
+.plan-week {
+  background: var(--bg-2);
+  border-radius: 12px;
+  margin-bottom: 10px;
+  overflow: hidden;
+}
+.plan-week-head {
+  display: flex; align-items: center; gap: 10px;
+  padding: 14px 16px;
+  cursor: pointer;
+  transition: background .15s ease;
+}
+.plan-week-head:active { background: var(--bg-3); }
+.plan-week-title { font-size: 16px; font-weight: 700; flex: 1; }
+.plan-week-meta { font-size: 12px; color: var(--fg-2); white-space: nowrap; }
+.plan-week-chevron { color: var(--fg-2); font-size: 16px; }
+.plan-week-body { padding: 0 10px 10px; }
+.plan-slot {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--bg-3);
+  margin-bottom: 8px;
+  transition: transform .08s ease;
+}
+.plan-slot-main { flex: 1; min-width: 0; }
+.plan-slot-name { font-weight: 600; font-size: 15px; }
+.plan-slot-scheme { font-size: 12px; color: var(--fg-2); margin-top: 2px; }
+.plan-slot-check { color: #32d74b; font-weight: 700; font-size: 18px; }
+.plan-slot-go { color: var(--accent); font-weight: 600; font-size: 13px; white-space: nowrap; }
+.plan-slot-lock { font-size: 13px; }
+.plan-slot.done { cursor: pointer; }
+.plan-slot.done:active { transform: scale(0.98); }
+.plan-slot.done .plan-slot-name { color: var(--fg-2); }
+.plan-slot.active {
+  background: rgba(10,132,255,0.16);
+  border: 1px solid rgba(10,132,255,0.4);
+}
+.plan-slot.locked { opacity: .45; }
+.plan-slot.locked:active { transform: none; }
+.plan-finished {
+  background: var(--bg-2);
+  border-radius: 12px;
+  padding: 16px;
+  text-align: center;
+  font-weight: 600;
 }

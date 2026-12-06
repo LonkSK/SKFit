@@ -165,6 +165,9 @@ function sanitizeTrainings(list) {
     .filter(t => t && typeof t.id === 'string' && typeof t.date === 'string')
     .map(t => ({
       id: t.id,
+      // Правка 18: место в программе (неделя и слот A/B) — без проброса
+      // прогресс недель стирался бы при каждом перезапуске и синхронизации
+      planRef: sanitizePlanRef(t.planRef),
       title: formatTitle(typeof t.title === 'string' ? t.title : ''),
       date: /^\d{4}-\d{2}-\d{2}$/.test(t.date) ? t.date : localIsoDate(),
       bodyWeight: Number.isFinite(parseFloat(t.bodyWeight)) ? +t.bodyWeight : null,
@@ -743,23 +746,472 @@ function render() {
   else if (state.view === 'training') app.innerHTML = viewTraining();
   else if (state.view === 'exercise') app.innerHTML = viewExercise();
   else if (state.view === 'progress') app.innerHTML = viewProgress();
+  else if (state.view === 'programs') app.innerHTML = viewPrograms();
+  else if (state.view === 'programs_list') app.innerHTML = viewProgramsList();
+  else if (state.view === 'program_detail') { const html = viewProgramDetail(); if (html) app.innerHTML = html; }
+  else if (state.view === 'plan') app.innerHTML = viewPlan();
+  if (state.view === 'program_detail') syncProgCarousel(false);
   renderModal();
   renderTimer();
+}
+
+// ============ ГОТОВЫЕ ПРОГРАММЫ ТРЕНИРОВОК ============
+// Программа — это данные: описание, две тренировки с прогрессией по фазам
+// и принципы. Упражнения названы так же, как в библиотеке, — кнопка
+// «Начать программу тренировок» создаёт тренировку с готовым набором из плана.
+const PHASES = ['Недели 1–4', 'Недели 5–8', 'Недели 9–12'];
+
+const PROGRAM_SECTIONS = [
+  { id: 'women', title: 'Для женщин' },
+  { id: 'men', title: 'Для мужчин' }
+];
+
+const PROGRAMS = {
+  women: [
+    {
+      title: 'Похудение',
+      badge: '12 недель · 2 тренировки в неделю',
+      about: 'Тренировки дважды в неделю с кардио в конце. Между тренировками минимум 2 дня на восстановление. Каждые 4 недели нагрузка растёт — это удерживает прогресс и не даёт телу адаптироваться.',
+      structure: [
+        { name: 'Разминка', dur: '5–10 мин', desc: 'Суставная гимнастика, лёгкое кардио — ходьба или велотренажёр.' },
+        { name: 'Силовая часть', dur: '30–40 мин', desc: 'Основные многосуставные упражнения.' },
+        { name: 'Кардио', dur: '10–20 мин', desc: 'Интенсивное кардио — по плану фазы ниже.' },
+        { name: 'Заминка', dur: '5 мин', desc: 'Растяжка основных мышечных групп.' }
+      ],
+      workouts: [
+        {
+          name: 'Тренировка A',
+          focus: 'Акцент: передняя часть тела, ягодицы',
+          finisherExercise: 'Беговая дорожка',
+          rows: [
+            { name: 'Приседания в тренажёре Смита', alt: '', schemes: ['3 × 12', '4 × 10', '4 × 8'], sets: [3, 4, 4], rest: '90 сек' },
+            { name: 'Жим гантелей лёжа', alt: '', schemes: ['3 × 12', '4 × 10', '4 × 8'], sets: [3, 4, 4], rest: '90 сек' },
+            { name: 'Тяга верхнего блока', alt: '', schemes: ['3 × 12', '4 × 10', '4 × 8'], sets: [3, 4, 4], rest: '90 сек' },
+            { name: 'Ягодичный мост', alt: 'можно с весом', schemes: ['3 × 15', '3 × 15', '4 × 12'], sets: [3, 3, 4], rest: '60 сек' },
+            { name: 'Планка', alt: 'удержание по времени', schemes: ['3 × 45 сек', '3 × 60 сек', '3 × 75 сек'], sets: [3, 3, 3], rest: '60 сек' }
+          ],
+          finishers: [
+            '15 минут на беговой дорожке в спокойном темпе.',
+            '15 минут на беговой дорожке в спокойном темпе.',
+            '15 минут на беговой дорожке в спокойном темпе.'
+          ]
+        },
+        {
+          name: 'Тренировка B',
+          focus: 'Акцент: задняя часть тела, плечи, руки',
+          finisherExercise: 'Эллиптический тренажёр',
+          rows: [
+            { name: 'Румынская тяга', alt: '', schemes: ['3 × 12', '4 × 10', '4 × 8'], sets: [3, 4, 4], rest: '90 сек' },
+            { name: 'Жим гантелей сидя', alt: '', schemes: ['3 × 12', '4 × 10', '4 × 8'], sets: [3, 4, 4], rest: '90 сек' },
+            { name: 'Подтягивания', alt: 'с резинкой или в гравитроне', schemes: ['3 × 12', '4 × 10', '4 × 8'], sets: [3, 4, 4], rest: '90 сек' },
+            { name: 'Выпады с гантелями', alt: 'на каждую ногу', schemes: ['3 × 12', '4 × 12', '4 × 12'], sets: [3, 4, 4], rest: '60 сек' },
+            { name: 'Скручивания', alt: '', schemes: ['3 × 20', '3 × 20', '4 × 15'], sets: [3, 3, 4], rest: '60 сек' }
+          ],
+          finishers: [
+            '15 минут на эллиптическом тренажере в спокойном темпе.',
+            '15 минут на эллиптическом тренажере в спокойном темпе.',
+            '15 минут на эллиптическом тренажере в спокойном темпе.'
+          ]
+        }
+      ],
+      principles: [
+        { lead: 'Прогрессия нагрузки', text: 'Каждые 4 недели увеличивайте вес снарядов или количество повторений — это предотвращает адаптацию и поддерживает прогресс.' },
+        { lead: 'Правильное питание', text: 'Похудение происходит на кухне: нужен умеренный дефицит калорий 300–500 ккал в день. Без него даже лучшая программа малоэффективна.' },
+        { lead: 'Восстановление', text: 'Два тренировочных дня в неделю — немного, поэтому важны дни отдыха: хорошо высыпайтесь и не тренируйтесь через сильную усталость или боль.' },
+        { lead: 'Ежедневная активность', text: 'Больше ходите пешком, выбирайте лестницу вместо лифта — это заметно увеличивает расход калорий за день.' }
+      ]
+    },
+    { title: 'Программа 2', stub: true }
+  ],
+  men: [
+    { title: 'Программа 1', stub: true },
+    { title: 'Программа 2', stub: true }
+  ]
+};
+
+function getCurrentProgram() {
+  const g = state.programsGender || 'women';
+  const list = PROGRAMS[g] || [];
+  return list[state.programIndex || 0] || list[0];
+}
+
+
+// ============ ЭКРАН ПЛАНА ПРОГРАММЫ (правка 18) ============
+// Кнопка «Начать программу тренировок» открывает план: 12 недель гармошкой,
+// внутри каждой — Тренировки A и B как заглушки. Активна ровно одна
+// тренировка — первая незавершённая; прошли её — открылась следующая.
+// Слот считается пройденным, когда в его тренировке заполнен хотя бы один
+// подход (вес или повторы). Прогресс живёт в planRef самих тренировок —
+// переживает перезапуск и облачную синхронизацию. Удаление тренировки
+// из истории открывает слот заново.
+
+// planRef тренировки — место в программе (неделя 1–12 и слот A/B)
+function sanitizePlanRef(r) {
+  if (!r || typeof r !== 'object') return null;
+  const week = parseInt(r.week, 10);
+  const slot = r.slot === 'A' || r.slot === 'B' ? r.slot : null;
+  if (!Number.isInteger(week) || week < 1 || week > 12 || !slot) return null;
+  return { program: typeof r.program === 'string' ? r.program : '', week, slot };
+}
+
+function planTrainingsFor(programTitle) {
+  return state.trainings.filter(t => t.planRef && t.planRef.program === programTitle);
+}
+
+// Состояние одного слота: тренировки, последняя из них, пройден ли
+function planSlotInfo(programTitle, week, slot) {
+  const list = planTrainingsFor(programTitle)
+    .filter(t => t.planRef.week === week && t.planRef.slot === slot)
+    .sort((a, b) => new Date(b.date) - new Date(a.date));
+  const done = list.some(t => t.exercises.some(e => e.sets.some(s => s.weight != null || s.reps != null)));
+  return { list, current: list[0] || null, done };
+}
+
+// Первый незавершённый слот по цепочке: неделя 1 → A, B; неделя 2 → A, B…
+function planActiveSlot(programTitle) {
+  for (let week = 1; week <= 12; week++) {
+    for (const slot of ['A', 'B']) {
+      if (!planSlotInfo(programTitle, week, slot).done) return { week, slot };
+    }
+  }
+  return null; // программа пройдена целиком
+}
+
+function planDoneCount(programTitle) {
+  let n = 0;
+  for (let week = 1; week <= 12; week++) {
+    for (const slot of ['A', 'B']) {
+      if (planSlotInfo(programTitle, week, slot).done) n++;
+    }
+  }
+  return n;
+}
+
+function openPlanScreen() {
+  haptic(12);
+  state.planOpenWeek = undefined; // undefined — при входе раскроется неделя с активной тренировкой
+  state.view = 'plan';
+  render();
+}
+
+function togglePlanWeek(week) {
+  haptic(12);
+  state.planOpenWeek = state.planOpenWeek === week ? null : week;
+  render();
+}
+
+// Запуск тренировки из плана: неделя → фаза (1–4 → 0, 5–8 → 1, 9–12 → 2)
+function startPlanSlot(week, slot) {
+  const p = getCurrentProgram();
+  if (!p || p.stub) return;
+  const ph = Math.min(2, Math.floor((week - 1) / 4));
+  startProgramWorkout(slot === 'A' ? 0 : 1, ph, week, slot);
+}
+
+function viewPlan() {
+  const p = getCurrentProgram();
+  if (p.stub) { openProgramStub(); return ''; }
+  const active = planActiveSlot(p.title);
+  const doneTotal = planDoneCount(p.title);
+
+  // при первом входе сразу раскрыта неделя с активной тренировкой
+  if (state.planOpenWeek === undefined && active) state.planOpenWeek = active.week;
+
+  const weeksHtml = Array.from({ length: 12 }, (_, i) => i + 1).map(week => {
+    const open = state.planOpenWeek === week;
+    const slots = ['A', 'B'].map(slot => {
+      const info = planSlotInfo(p.title, week, slot);
+      const w = p.workouts[slot === 'A' ? 0 : 1];
+      const ph = Math.min(2, Math.floor((week - 1) / 4));
+      const isActive = active && active.week === week && active.slot === slot;
+      let cls = 'plan-slot', status = '';
+      if (info.done) {
+        cls += ' done';
+        status = '<span class="plan-slot-check">✓</span>';
+      } else if (isActive) {
+        cls += ' active';
+        status = '<span class="plan-slot-go">Начать ›</span>';
+      } else {
+        cls += ' locked';
+        status = '<span class="plan-slot-lock">🔒</span>';
+      }
+      const action = info.done && info.current
+        ? `openTraining('${info.current.id}')`
+        : isActive ? `startPlanSlot(${week}, '${slot}')` : '';
+      return `
+        <div class="${cls}"${action ? ` onclick="${action}"` : ''}>
+          <div class="plan-slot-main">
+            <div class="plan-slot-name">${escapeHtml(w.name)}</div>
+            <div class="plan-slot-scheme">${escapeHtml(w.rows.map(r => r.schemes[ph]).join(' · '))}${w.finisherExercise ? ' + кардио' : ''}</div>
+          </div>
+          ${status}
+        </div>`;
+    }).join('');
+    const weekDone = ['A', 'B'].filter(s => planSlotInfo(p.title, week, s).done).length;
+    return `
+      <div class="plan-week${open ? ' open' : ''}">
+        <div class="plan-week-head" onclick="togglePlanWeek(${week})">
+          <div class="plan-week-title">Неделя ${week}</div>
+          <div class="plan-week-meta">${weekDone === 2 ? 'Готово ✓' : `Пройдено ${weekDone} из 2`}</div>
+          <div class="plan-week-chevron">${open ? '▾' : '›'}</div>
+        </div>
+        ${open ? `<div class="plan-week-body">${slots}</div>` : ''}
+      </div>`;
+  }).join('');
+
+  return `
+    <header class="header">
+      <button class="icon-btn" onclick="backToProgramsList()">‹</button>
+      <h1>План: ${escapeHtml(p.title)}</h1>
+      <div style="width:40px"></div>
+    </header>
+    <main class="content">
+      <div class="prog-hero">
+        <div class="prog-badge">12 недель · пройдено ${doneTotal} из 24</div>
+        <p class="prog-about">Тренировки открываются по очереди: каждая следующая — после того, как пройдена предыдущая. Удерживайте название упражнения, чтобы посмотреть технику.</p>
+      </div>
+      ${weeksHtml}
+      ${doneTotal === 24 ? '<div class="plan-finished">Программа пройдена целиком — отличная работа!</div>' : ''}
+    </main>`;
+}
+
+function viewPrograms() {
+  const sections = PROGRAM_SECTIONS.map(s => `
+    <div class="program-section" onclick="openProgramsList('${s.id}')">
+      <div>
+        <div class="program-section-title">${s.title}</div>
+        <div class="program-section-sub">${(PROGRAMS[s.id] || []).map(p => escapeHtml(p.title)).join(' · ')}</div>
+      </div>
+      <div class="chevron">›</div>
+    </div>
+  `).join('');
+  return `
+    <header class="header">
+      <button class="icon-btn" onclick="goHome()">‹</button>
+      <h1>Готовые программы</h1>
+      <div style="width:40px"></div>
+    </header>
+    <main class="content">
+      <p class="muted">Выбери раздел — дальше будет список программ под твою цель</p>
+      <div class="program-sections">${sections}</div>
+    </main>
+  `;
+}
+
+function viewProgramsList() {
+  const g = state.programsGender || 'women';
+  const section = PROGRAM_SECTIONS.find(s => s.id === g);
+  const title = section ? section.title : 'Программы';
+  return `
+    <header class="header">
+      <button class="icon-btn" onclick="backToPrograms()">‹</button>
+      <h1>${title}</h1>
+      <div style="width:40px"></div>
+    </header>
+    <main class="content">
+      ${(PROGRAMS[g] || []).map((p, i) => `
+        <div class="program-card ${p.stub ? 'is-stub' : ''}" onclick="openProgramDetail(${i})">
+          <div class="program-card-title">${escapeHtml(p.title)}</div>
+          <div class="program-card-sub">${p.stub ? 'Заглушка — план появится позже' : escapeHtml(p.badge)}</div>
+          ${p.stub ? '' : '<div class="program-card-hint">Открыть ›</div>'}
+        </div>
+      `).join('')}
+    </main>
+  `;
+}
+
+function viewProgramDetail() {
+  const p = getCurrentProgram();
+  if (p.stub) { openProgramStub(); return ''; }
+  const ph = state.programPhase || 0;
+
+  const structureHtml = p.structure.map(s => `
+    <div class="prog-struct-name">${escapeHtml(s.name)}</div>
+    <div class="prog-struct-dur">${escapeHtml(s.dur)}</div>
+    <div class="prog-struct-desc">${escapeHtml(s.desc)}</div>
+  `).join('');
+
+  const chipsHtml = PHASES.map((label, i) =>
+    `<button type="button" class="prog-chip${i === ph ? ' on' : ''}" onclick="setProgramPhase(${i})">${label}</button>`
+  ).join('');
+
+  // Карусель фаз: все фазы рендерятся страницами бок о бок в горизонтальную
+  // ленту со scroll-snap — свайп листает фазы с доводкой, чипы переключаются
+  // синхронно с движением. Кнопка запуска — общая, ниже ленты
+  const pagesHtml = PHASES.map((label, pi) => `
+    <div class="prog-phase-page">
+      ${p.workouts.map((w, wi) => `
+        <div class="prog-workout">
+          <div class="prog-workout-head">
+            <div class="prog-workout-name">${escapeHtml(w.name)}</div>
+            <div class="prog-workout-focus">${escapeHtml(w.focus)}</div>
+            <div class="prog-hint">Удерживайте упражнение, чтобы посмотреть технику</div>
+          </div>
+          <div class="prog-ex-list">
+            ${w.rows.map(r => `
+              <div class="prog-ex-row" oncontextmenu="return false"
+                ontouchstart="startProgExPreview(event, this, this.dataset.exname)" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)"
+                onmousedown="startProgExPreview(event, this, this.dataset.exname)" onmouseup="endExPreview()" onmouseleave="endExPreview()"
+                data-exname="${escapeHtml(r.name)}">
+                <div class="prog-ex-main">
+                  <div class="prog-ex-name">${escapeHtml(r.name)}</div>
+                  ${r.alt ? `<div class="prog-ex-alt">${escapeHtml(r.alt)}</div>` : ''}
+                </div>
+                <div class="prog-ex-scheme">${escapeHtml(r.schemes[pi])}</div>
+                <div class="prog-ex-rest">${escapeHtml(r.rest)}</div>
+              </div>
+            `).join('')}
+          </div>
+          <div class="prog-finisher">
+            <div class="prog-finisher-label">Кардио завершение · ${PHASES[pi]}</div>
+            <div class="prog-finisher-text">${escapeHtml(w.finishers[pi])}</div>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `).join('');
+
+  const principlesHtml = p.principles.map(pr => `
+    <div class="prog-principle">
+      <div class="prog-principle-lead">${escapeHtml(pr.lead)}</div>
+      <div class="prog-principle-text">${escapeHtml(pr.text)}</div>
+    </div>
+  `).join('');
+
+  return `
+    <header class="header">
+      <button class="icon-btn" onclick="backToProgramsList()">‹</button>
+      <h1>${escapeHtml(p.title)}</h1>
+      <div style="width:40px"></div>
+    </header>
+    <main class="content">
+      <div class="prog-hero">
+        <div class="prog-badge">${escapeHtml(p.badge)}</div>
+        <p class="prog-about">${escapeHtml(p.about)}</p>
+      </div>
+
+      <div class="prog-block">
+        <div class="prog-block-title">Как устроена тренировка</div>
+        <div class="prog-struct">${structureHtml}</div>
+      </div>
+
+      <div class="prog-phase-block">
+        <div class="prog-block-title">Схемы по фазам</div>
+        <div class="prog-phase-chips">${chipsHtml}</div>
+      </div>
+
+      <div class="prog-carousel" id="prog-carousel" onscroll="onProgCarouselScroll()">${pagesHtml}</div>
+
+      <button type="button" class="prog-start-btn" onclick="openPlanScreen()">Начать программу тренировок</button>
+
+      <div class="prog-block">
+        <div class="prog-block-title">Ключевые принципы</div>
+        ${principlesHtml}
+      </div>
+    </main>
+  `;
+}
+
+function setProgramPhase(i) {
+  haptic(8);
+  state.programPhase = i;
+  syncProgCarousel(true);
+}
+
+// Синхронизация карусели фаз: мгновенно при открытии экрана, плавно по тапу
+// на чип. Положение страницы считается из прокрутки ленты
+function syncProgCarousel(smooth) {
+  const c = document.getElementById('prog-carousel');
+  if (!c) return;
+  const i = Math.max(0, Math.min(PHASES.length - 1, state.programPhase || 0));
+  c.scrollTo({ left: c.clientWidth * i, behavior: smooth ? 'smooth' : 'auto' });
+  document.querySelectorAll('.prog-chip').forEach((ch, k) => ch.classList.toggle('on', k === i));
+}
+
+// Свайп по ленте: активной становится фаза, чья страница прошла половину
+// ширины вьюпорта — подсветка чипа перепрыгивает на середине движения
+function onProgCarouselScroll() {
+  const c = document.getElementById('prog-carousel');
+  if (!c || !c.clientWidth) return;
+  const i = Math.round(c.scrollLeft / c.clientWidth);
+  if (i !== state.programPhase && i >= 0 && i < PHASES.length) {
+    state.programPhase = i;
+    haptic(8);
+    document.querySelectorAll('.prog-chip').forEach((ch, k) => ch.classList.toggle('on', k === i));
+  }
+}
+
+function openProgramDetail(i) {
+  haptic(12);
+  state.programIndex = i;
+  state.programPhase = 0;
+  const p = getCurrentProgram();
+  if (p.stub) { openProgramStub(); return; }
+  state.view = 'program_detail';
+  render();
+}
+
+function backToProgramsList() {
+  state.view = 'programs_list';
+  state.programIndex = null;
+  render();
+}
+
+function openProgramStub() {
+  haptic(12);
+  openModal(`
+    <h2>${escapeHtml(getCurrentProgram().title)}</h2>
+    <p class="muted">План тренировок пока в разработке — скоро здесь появятся упражнения, подходы и расписание.</p>
+    <div class="modal-actions">
+      <button type="button" class="primary" onclick="closeModal()">Закрыть</button>
+    </div>
+  `);
+}
+
+// Запуск программы: кнопка «Начать программу тренировок» всегда открывает
+// Тренировку A фазы «Недели 1–4» — с теми упражнениями, подходами и повторами,
+// что указаны в плане. Веса и повторы остаются пустыми — заполняются по ходу
+// тренировки, как при «Повторе».
+function startProgramWorkout(wIdx, phIdx, planWeek, planSlot) {
+  const p = getCurrentProgram();
+  if (!p || p.stub) return;
+  const w = p.workouts[wIdx];
+  if (!w) return;
+  // Фаза передаётся кнопкой (0 — Недели 1–4)
+  const ph = Number.isInteger(phIdx) ? phIdx : (state.programPhase || 0);
+  haptic(20);
+  const training = {
+    id: uid(),
+    title: formatTitle(`${p.title} - ${w.name}`),
+    date: localIsoDate(),
+    bodyWeight: null,
+    exercises: [
+      ...w.rows.map(r => ({
+        id: uid(),
+        name: r.name,
+        sets: Array.from({ length: r.sets[ph] }, () => ({ id: uid(), weight: null, reps: null }))
+      })),
+      // Кардио завершение — полноценное последнее упражнение тренировки
+      ...(w.finisherExercise ? [{ id: uid(), name: w.finisherExercise, sets: [{ id: uid(), weight: null, reps: null }] }] : [])
+    ]
+  };
+  // Правка 18: тренировка из плана запоминает своё место в программе —
+  // по planRef слот недели считается пройденным и открывается следующий
+  if (planWeek) training.planRef = { program: p.title, week: planWeek, slot: planSlot };
+  state.trainings.push(training);
+  persist();
+  closeModal();
+  state.currentTrainingId = training.id;
+  state.view = 'training';
+  render();
 }
 
 function viewHome() {
   const weightDyn = getWeightDynamics();
   const heatmap = getHeatmap();
-  const pr = getLatestPR();
 
   const sorted = [...state.trainings].sort((a, b) => new Date(b.date) - new Date(a.date));
   const recentHtml = renderTrainingList(sorted.slice(0, 3));
-
-  const prHtml = pr 
-    ? `<div class="pr-name">${escapeHtml(pr.name)}</div>
-       <div class="stat-value">${pr.weight} кг</div>
-       <div class="pr-date">${formatShortDate(pr.date)}</div>`
-    : `<div class="stat-value">—</div><div class="stat-label">Нет данных</div>`;
 
   return `
     <header class="header">
@@ -782,8 +1234,9 @@ function viewHome() {
           <div class="stat-value">${state.trainings.length}</div>
           <div class="stat-label">Тренировок</div>
         </div>
-        <div class="stat-card">
-          ${prHtml}
+        <div class="stat-card programs-card" onclick="openPrograms()">
+          <div class="programs-title">Готовые программы тренировок</div>
+          <div class="programs-hint">Выбрать ›</div>
         </div>
 
         <!-- Динамика веса -->
@@ -990,6 +1443,14 @@ function goHome() {
 function openAllTrainings() {
   state.view = 'all'; render();
 }
+function openPrograms() { state.view = 'programs'; render(); }
+function openProgramsList(gender) {
+  haptic(12);
+  state.programsGender = gender;
+  state.view = 'programs_list';
+  render();
+}
+function backToPrograms() { state.view = 'programs'; render(); }
 function openTraining(id) {
   state.currentTrainingId = id; state.view = 'training'; render();
 }
@@ -1201,7 +1662,14 @@ function initGestures() {
       return;
     }
 
-    if (isEdgeSwipe && deltaX > 60 && deltaY < 60) {
+    // Карусель фаз: со второй и третьей страницы горизонтальный жест с края
+    // принадлежит ленте (листает фазу назад), возврат — только с первой фазы
+    let progAtFirstPhase = true;
+    if (state.view === 'program_detail') {
+      const pc = document.getElementById('prog-carousel');
+      if (pc && pc.scrollLeft > pc.clientWidth * 0.3) progAtFirstPhase = false;
+    }
+    if (isEdgeSwipe && deltaX > 60 && deltaY < 60 && progAtFirstPhase) {
       handleSwipeBack();
     }
 
@@ -1276,7 +1744,13 @@ function handleSwipeBack() {
     backToTraining();
   } else if (state.view === 'training') {
     backToHomeOrAll();
-  } else if (state.view === 'progress' || state.view === 'all') {
+  } else if (state.view === 'program_detail') {
+    backToProgramsList();
+  } else if (state.view === 'plan') {
+    state.view = 'program_detail'; render();
+  } else if (state.view === 'programs_list') {
+    backToPrograms();
+  } else if (state.view === 'programs' || state.view === 'progress' || state.view === 'all') {
     goHome();
   }
 }
@@ -1715,7 +2189,26 @@ function moveExPreview(ev) {
   const t = ev.touches ? ev.touches[0] : ev;
   if (Math.abs(t.clientX - exPressX) > 10 || Math.abs(t.clientY - exPressY) > 10) cancelExPress();
 }
-function endExPreview() { cancelExPress(); }
+function endExPreview() {
+  cancelExPress();
+  document.querySelectorAll('.prog-ex-pressed').forEach(el => el.classList.remove('prog-ex-pressed'));
+}
+
+// Долгий тап по строке упражнения на экране программы: то же превью, что в
+// пикере при ручном создании, но без кнопки «Добавить» — из программы
+// упражнение не добавляют. Передача имени через dataset обходит экранирование
+// кавычек в inline-атрибутах
+function startProgExPreview(ev, row, name) {
+  cancelExPress();
+  if (row && row.classList) row.classList.add('prog-ex-pressed');
+  preloadExImage(name);
+  const t = ev.touches ? ev.touches[0] : ev;
+  exPressX = t.clientX; exPressY = t.clientY;
+  exPressTimer = setTimeout(() => {
+    exPressTimer = null;
+    showExPreview(name, true);
+  }, 500);
+}
 
 function exOptionClick(idx) {
   // Клик, пришедший сразу после отпускания долгого тапа,
@@ -1730,18 +2223,21 @@ function closeExPreview() {
   exPreviewOpen = false;
 }
 
-function showExPreview(name) {
+function showExPreview(name, noAdd) {
   closeExPreview();
   exPreviewOpen = true;
   haptic(12); // короткий тик, как у iOS-поповера
 
-  const addIdx = exPickerNames.indexOf(name);
+  const addIdx = noAdd ? -1 : exPickerNames.indexOf(name);
 
   // Карточка открывается мгновенно, без ожидания сети: пока гифка качается,
   // пользователь уже читает описание. Анимация доезжает следом и
   // плавно проявляется в уже открытой карточке
   const ov = document.createElement('div');
   ov.id = 'ex-preview-overlay';
+  // Правка 17: тап по затемнённому фону мимо карточки закрывает превью,
+  // тапы по самой карточке (скролл описания, гифка) — нет
+  ov.addEventListener('click', e => { if (e.target === ov) closeExPreview(); });
   ov.innerHTML = `
     <div class="ex-preview-card">
       <div class="ex-preview-head">
@@ -1750,7 +2246,7 @@ function showExPreview(name) {
       </div>
       ${exerciseDescHtml(name)}
       <div class="ex-preview-actions">
-        <button class="ex-preview-add" onclick="quickAddExercise(exPickerNames[${addIdx}])">Добавить</button>
+        ${noAdd ? '' : `<button class="ex-preview-add" onclick="quickAddExercise(exPickerNames[${addIdx}])">Добавить</button>`}
         <button class="ex-preview-cancel" onclick="closeExPreview()">Закрыть</button>
       </div>
     </div>`;
