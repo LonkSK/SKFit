@@ -746,6 +746,7 @@ function render() {
   else if (state.view === 'programs') app.innerHTML = viewPrograms();
   else if (state.view === 'programs_list') app.innerHTML = viewProgramsList();
   else if (state.view === 'program_detail') { const html = viewProgramDetail(); if (html) app.innerHTML = html; }
+  if (state.view === 'program_detail') syncProgCarousel(false);
   renderModal();
   renderTimer();
 }
@@ -776,7 +777,8 @@ const PROGRAMS = {
       workouts: [
         {
           name: 'Тренировка A',
-          focus: 'Акцент: передняя цепь, ягодицы',
+          focus: 'Акцент: передняя часть тела, ягодицы',
+          finisherExercise: 'Беговая дорожка',
           rows: [
             { name: 'Приседания со штангой', alt: 'или Приседания в тренажёре Смита', schemes: ['3 × 12', '4 × 10', '4 × 8'], sets: [3, 4, 4], rest: '90 сек' },
             { name: 'Жим гантелей лёжа', alt: 'или Отжимания от пола (с колен или классические)', schemes: ['3 × 12', '4 × 10', '4 × 8'], sets: [3, 4, 4], rest: '90 сек' },
@@ -792,7 +794,8 @@ const PROGRAMS = {
         },
         {
           name: 'Тренировка B',
-          focus: 'Акцент: задняя цепь, плечи, руки',
+          focus: 'Акцент: задняя часть тела, плечи, руки',
+          finisherExercise: 'Эллиптический тренажёр',
           rows: [
             { name: 'Румынская тяга', alt: 'или Становая тяга (с умеренным весом)', schemes: ['3 × 12', '4 × 10', '4 × 8'], sets: [3, 4, 4], rest: '90 сек' },
             { name: 'Жим гантелей сидя', alt: 'или Жим Арнольда', schemes: ['3 × 12', '4 × 10', '4 × 8'], sets: [3, 4, 4], rest: '90 сек' },
@@ -879,40 +882,45 @@ function viewProgramDetail() {
   const ph = state.programPhase || 0;
 
   const structureHtml = p.structure.map(s => `
-    <div class="prog-struct-row">
-      <div class="prog-struct-name">${escapeHtml(s.name)}</div>
-      <div class="prog-struct-dur">${escapeHtml(s.dur)}</div>
-      <div class="prog-struct-desc">${escapeHtml(s.desc)}</div>
-    </div>
+    <div class="prog-struct-name">${escapeHtml(s.name)}</div>
+    <div class="prog-struct-dur">${escapeHtml(s.dur)}</div>
+    <div class="prog-struct-desc">${escapeHtml(s.desc)}</div>
   `).join('');
 
   const chipsHtml = PHASES.map((label, i) =>
     `<button type="button" class="prog-chip${i === ph ? ' on' : ''}" onclick="setProgramPhase(${i})">${label}</button>`
   ).join('');
 
-  const workoutsHtml = p.workouts.map((w, wi) => `
-    <div class="prog-workout">
-      <div class="prog-workout-head">
-        <div class="prog-workout-name">${escapeHtml(w.name)}</div>
-        <div class="prog-workout-focus">${escapeHtml(w.focus)}</div>
-      </div>
-      <div class="prog-ex-list">
-        ${w.rows.map(r => `
-          <div class="prog-ex-row">
-            <div class="prog-ex-main">
-              <div class="prog-ex-name">${escapeHtml(r.name)}</div>
-              ${r.alt ? `<div class="prog-ex-alt">${escapeHtml(r.alt)}</div>` : ''}
-            </div>
-            <div class="prog-ex-scheme">${escapeHtml(r.schemes[ph])}</div>
-            <div class="prog-ex-rest">${escapeHtml(r.rest)}</div>
+  // Карусель фаз: все фазы рендерятся страницами бок о бок в горизонтальную
+  // ленту со scroll-snap — свайп листает фазы с доводкой, чипы переключаются
+  // синхронно с движением. Кнопка «Запустить» берёт фазу со своей страницы
+  const pagesHtml = PHASES.map((label, pi) => `
+    <div class="prog-phase-page">
+      ${p.workouts.map((w, wi) => `
+        <div class="prog-workout">
+          <div class="prog-workout-head">
+            <div class="prog-workout-name">${escapeHtml(w.name)}</div>
+            <div class="prog-workout-focus">${escapeHtml(w.focus)}</div>
           </div>
-        `).join('')}
-      </div>
-      <div class="prog-finisher">
-        <div class="prog-finisher-label">Кардио-финишер · ${PHASES[ph]}</div>
-        <div class="prog-finisher-text">${escapeHtml(w.finishers[ph])}</div>
-      </div>
-      <button type="button" class="prog-start-btn" onclick="startProgramWorkout(${wi})">Запустить ${escapeHtml(w.name)}</button>
+          <div class="prog-ex-list">
+            ${w.rows.map(r => `
+              <div class="prog-ex-row">
+                <div class="prog-ex-main">
+                  <div class="prog-ex-name">${escapeHtml(r.name)}</div>
+                  ${r.alt ? `<div class="prog-ex-alt">${escapeHtml(r.alt)}</div>` : ''}
+                </div>
+                <div class="prog-ex-scheme">${escapeHtml(r.schemes[pi])}</div>
+                <div class="prog-ex-rest">${escapeHtml(r.rest)}</div>
+              </div>
+            `).join('')}
+          </div>
+          <div class="prog-finisher">
+            <div class="prog-finisher-label">Кардио завершение · ${PHASES[pi]}</div>
+            <div class="prog-finisher-text">${escapeHtml(w.finishers[pi])}</div>
+          </div>
+          <button type="button" class="prog-start-btn" onclick="startProgramWorkout(${wi}, ${pi})">Запустить ${escapeHtml(w.name)}</button>
+        </div>
+      `).join('')}
     </div>
   `).join('');
 
@@ -937,7 +945,7 @@ function viewProgramDetail() {
 
       <div class="prog-block">
         <div class="prog-block-title">Как устроена тренировка</div>
-        ${structureHtml}
+        <div class="prog-struct">${structureHtml}</div>
       </div>
 
       <div class="prog-phase-block">
@@ -945,7 +953,7 @@ function viewProgramDetail() {
         <div class="prog-phase-chips">${chipsHtml}</div>
       </div>
 
-      ${workoutsHtml}
+      <div class="prog-carousel" id="prog-carousel" onscroll="onProgCarouselScroll()">${pagesHtml}</div>
 
       <div class="prog-block">
         <div class="prog-block-title">Ключевые принципы</div>
@@ -958,7 +966,30 @@ function viewProgramDetail() {
 function setProgramPhase(i) {
   haptic(8);
   state.programPhase = i;
-  render();
+  syncProgCarousel(true);
+}
+
+// Синхронизация карусели фаз: мгновенно при открытии экрана, плавно по тапу
+// на чип. Положение страницы считается из прокрутки ленты
+function syncProgCarousel(smooth) {
+  const c = document.getElementById('prog-carousel');
+  if (!c) return;
+  const i = Math.max(0, Math.min(PHASES.length - 1, state.programPhase || 0));
+  c.scrollTo({ left: c.clientWidth * i, behavior: smooth ? 'smooth' : 'auto' });
+  document.querySelectorAll('.prog-chip').forEach((ch, k) => ch.classList.toggle('on', k === i));
+}
+
+// Свайп по ленте: активной становится фаза, чья страница прошла половину
+// ширины вьюпорта — подсветка чипа перепрыгивает на середине движения
+function onProgCarouselScroll() {
+  const c = document.getElementById('prog-carousel');
+  if (!c || !c.clientWidth) return;
+  const i = Math.round(c.scrollLeft / c.clientWidth);
+  if (i !== state.programPhase && i >= 0 && i < PHASES.length) {
+    state.programPhase = i;
+    haptic(8);
+    document.querySelectorAll('.prog-chip').forEach((ch, k) => ch.classList.toggle('on', k === i));
+  }
 }
 
 function openProgramDetail(i) {
@@ -991,23 +1022,28 @@ function openProgramStub() {
 // Запуск дня программы: создаём сегодняшнюю тренировку с готовым списком
 // упражнений и количеством подходов по выбранной фазе. Веса и повторы
 // остаются пустыми — заполняются по ходу тренировки, как при «Повторе».
-function startProgramWorkout(wIdx) {
+function startProgramWorkout(wIdx, phIdx) {
   const p = getCurrentProgram();
   if (!p || p.stub) return;
   const w = p.workouts[wIdx];
   if (!w) return;
-  const ph = state.programPhase || 0;
+  // Фаза берётся со страницы карусели, с которой нажата кнопка
+  const ph = Number.isInteger(phIdx) ? phIdx : (state.programPhase || 0);
   haptic(20);
   const training = {
     id: uid(),
     title: formatTitle(`${p.title} - ${w.name}`),
     date: localIsoDate(),
     bodyWeight: null,
-    exercises: w.rows.map(r => ({
-      id: uid(),
-      name: r.name,
-      sets: Array.from({ length: r.sets[ph] }, () => ({ id: uid(), weight: null, reps: null }))
-    }))
+    exercises: [
+      ...w.rows.map(r => ({
+        id: uid(),
+        name: r.name,
+        sets: Array.from({ length: r.sets[ph] }, () => ({ id: uid(), weight: null, reps: null }))
+      })),
+      // Кардио завершение — полноценное последнее упражнение тренировки
+      ...(w.finisherExercise ? [{ id: uid(), name: w.finisherExercise, sets: [{ id: uid(), weight: null, reps: null }] }] : [])
+    ]
   };
   state.trainings.push(training);
   persist();
@@ -1473,7 +1509,14 @@ function initGestures() {
       return;
     }
 
-    if (isEdgeSwipe && deltaX > 60 && deltaY < 60) {
+    // Карусель фаз: со второй и третьей страницы горизонтальный жест с края
+    // принадлежит ленте (листает фазу назад), возврат — только с первой фазы
+    let progAtFirstPhase = true;
+    if (state.view === 'program_detail') {
+      const pc = document.getElementById('prog-carousel');
+      if (pc && pc.scrollLeft > pc.clientWidth * 0.3) progAtFirstPhase = false;
+    }
+    if (isEdgeSwipe && deltaX > 60 && deltaY < 60 && progAtFirstPhase) {
       handleSwipeBack();
     }
 
