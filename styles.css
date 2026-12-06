@@ -519,9 +519,20 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 .ex-desc-sec li strong, .ex-preview-desc strong { color: var(--fg); font-weight: 600; }
 
 .ex-preview-actions { display: flex; gap: 8px; margin-top: 14px; }
-.ex-preview-actions button { flex: 1; padding: 12px; border-radius: 10px; border: none; font-size: 15px; font-weight: 600; font-family: inherit; cursor: pointer; }
+.ex-preview-actions button {
+  flex: 1;
+  padding: 14px;
+  min-height: 48px;
+  border-radius: 10px;
+  border: none;
+  font-size: 16px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
 .ex-preview-add { background: var(--accent); color: #fff; }
-.ex-preview-cancel { background: var(--bg-2); color: var(--fg); }
+.ex-preview-cancel { background: var(--bg-2); color: var(--fg); border: 1px solid var(--border); }
+
 
 /* --- ПРОПУСК В СПОРТЗАЛ ---
    Полноэкранный оверлей с карточкой пропуска: белое поле со штрихкодом,
