@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="SKFit">
+  <meta name="theme-color" content="#000000">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="stylesheet" href="styles.css">
+  <title>SKFit</title>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="exercises.js"></script>
+  <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      let reloading = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        // новый service worker вступил в силу — один раз перезагружаем страницу,
+        // чтобы весь код гарантированно был свежим
+        if (reloading) return;
+        reloading = true;
+        location.reload();
+      });
+
+      // проверка обновлений: при запуске, каждые 30 минут и при возврате на вкладку
+      async function checkForUpdates() {
+        try {
+          await navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' });
+        } catch (e) { console.error('sw register error', e); }
+      }
+      checkForUpdates();
+      setInterval(checkForUpdates, 30 * 60 * 1000);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') checkForUpdates();
+      });
+    }
+  </script>
+</body>
+</html>
