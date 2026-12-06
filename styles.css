@@ -984,18 +984,22 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+/* Правка 19: зелёное состояние повторяет раскладку идущего таймера —
+   подпись стоит на месте цифр (по центру свободного места), «+30 сек»
+   и «Продолжить» справа овальными облачками */
 .rest-timer .rest-timer-time.done,
 .rest-timer-window .rest-timer-time.done {
   color: #32d74b;
   font-size: 15px;
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   min-width: 0;
-  text-align: left;
+  text-align: center;
   white-space: nowrap;
 }
-/* Правка 2: в зелёном состоянии всё в один ряд — подпись слева, кнопки справа */
-.rest-timer.done,
-.rest-timer-window.done { justify-content: space-between; }
+/* Глобальные .primary/.secondary тянут кнопку на всю ширину — в плашке
+   возвращаем облачкам естественную ширину и убираем лишний отступ */
+.rest-timer.done .rest-timer-btn,
+.rest-timer-window.done .rest-timer-btn { width: auto; margin-top: 0; }
 .rest-timer .rest-timer-btn,
 .rest-timer-window .rest-timer-btn {
   padding: 9px 14px;
