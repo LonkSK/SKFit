@@ -113,6 +113,27 @@ html, body {
 .programs-title { font-size: 15px; font-weight: 600; line-height: 1.3; }
 .programs-hint { margin-top: auto; align-self: flex-end; font-size: 13px; font-weight: 600; color: var(--accent); }
 
+/* --- ВИДЖЕТ «МОИ АКТИВНЫЕ ПРОГРАММЫ» (правки 4-5) ---
+   Карточка под «Динамикой веса»: заголовок по центру, название активной
+   программы, под ним линия из отрезков — по одному на каждую тренировку
+   программы. Пройденные отрезки закрашены. Тап открывает план. */
+.active-programs-card {
+  background: var(--bg-2);
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+  cursor: pointer;
+  text-align: center;
+  transition: background .15s ease, transform .08s ease;
+}
+.active-programs-card:active { background: var(--bg-3); transform: scale(0.98); }
+.apc-title { font-size: 12px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; color: var(--fg-2); }
+.apc-name { font-size: 17px; font-weight: 700; margin-top: 10px; }
+.apc-track { display: flex; gap: 3px; margin-top: 12px; }
+.apc-seg { flex: 1; height: 4px; border-radius: 2px; background: var(--bg-3); }
+.apc-seg.done { background: var(--accent); }
+.apc-empty { font-size: 14px; color: var(--fg-2); margin-top: 8px; }
+
 /* --- ЭКРАНЫ ПРОГРАММ --- */
 /* Разделы — гармошкой: тап по шапке раскрывает список программ раздела,
    повторный тап сворачивает */
@@ -291,11 +312,11 @@ html, body {
   flex: 1;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 4px 6px;
+  gap: 6px 2px;
   width: 100%;
-  margin: 8px 0;
+  margin: 10px 0 8px;
 }
 .weight-point {
   display: flex;
@@ -303,11 +324,12 @@ html, body {
   align-items: center;
   line-height: 1.2;
 }
-.weight-point-value { font-size: 15px; font-weight: 600; color: var(--fg); }
-.weight-point-date { font-size: 10px; color: var(--fg-2); }
-.weight-arrow { color: var(--fg-2); font-size: 13px; }
+.weight-point-value { font-size: 19px; font-weight: 700; color: var(--fg); }
+.weight-point-date { font-size: 12px; color: var(--fg-2); margin-top: 2px; }
+.weight-arrow { color: var(--fg-2); font-size: 15px; }
 .weight-empty { font-size: 14px; color: var(--fg-2); }
-.weight-diff { align-self: flex-end; text-align: right; }
+.weight-diff { align-self: flex-end; text-align: right; margin-top: 4px; }
+.weight-card .trend-up, .weight-card .trend-down { font-size: 15px; }
 
 /* --- КАЛЕНДАРЬ --- */
 .heatmap-card {
@@ -865,6 +887,16 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 }
 
 /* --- ЭКРАН ПЛАНА ПРОГРАММЫ (правка 18) --- */
+/* --- ИНФОПЛАШКА ПЛАНА С КРЕСТИКОМ (правка 6) --- */
+.plan-info { position: relative; }
+.plan-info-close {
+  position: absolute; top: 4px; right: 4px;
+  background: none; border: none; color: var(--fg-2);
+  font-size: 18px; line-height: 1;
+  min-width: 32px; min-height: 32px; padding: 7px;
+  cursor: pointer;
+}
+
 .plan-week {
   background: var(--bg-2);
   border-radius: 12px;
@@ -913,34 +945,75 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
   font-weight: 600;
 }
 
-/* --- КОМПАКТНЫЙ ТАЙМЕР ОТДЫХА (окошко между подходами) --- */
-.rest-timer {
+/* --- КОМПАКТНЫЙ ТАЙМЕР ОТДЫХА (окошко между подходами) ---
+   Стили навешены на оба имени класса (.rest-timer и .rest-timer-window):
+   разметка приложения могла кэшироваться в любом из двух вариантов.
+   Заливка и рамка — как у инфоплашки плана (синий градиент);
+   после нуля заливка становится зелёной. Время — по центру строки,
+   кнопки справа — овальные облачка. При крупном системном шрифте кнопки,
+   не влезающие в строку, переносятся на вторую строку и выравниваются
+   вправо — ничего не вылезает за экран. */
+.rest-timer,
+.rest-timer-window {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 8px;
-  background: var(--bg-2);
+  background: linear-gradient(135deg, rgba(10,132,255,0.25), rgba(10,132,255,0.05)) !important;
   border: 1px solid rgba(10,132,255,0.35);
-  border-radius: 12px;
+  border-radius: 14px;
   padding: 12px;
   margin-bottom: 10px;
+  overflow: hidden;
   animation: rest-in .25s ease;
+  transition: background .3s ease, border-color .3s ease;
+}
+.rest-timer.done,
+.rest-timer-window.done {
+  background: linear-gradient(135deg, rgba(50,215,75,0.28), rgba(50,215,75,0.06)) !important;
+  border-color: rgba(50,215,75,0.4);
 }
 @keyframes rest-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.rest-timer-time { flex: 1; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.rest-timer-time.done { color: #32d74b; font-size: 15px; }
-.rest-timer-btn {
-  padding: 10px 14px;
-  border-radius: 10px;
+.rest-timer .rest-timer-time,
+.rest-timer-window .rest-timer-time {
+  flex: 1;
+  min-width: 90px;
+  text-align: center;
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.rest-timer .rest-timer-time.done,
+.rest-timer-window .rest-timer-time.done {
+  color: #32d74b;
+  font-size: 15px;
+  flex: 0 1 auto;
+  min-width: 0;
+  text-align: left;
+  white-space: nowrap;
+}
+/* Правка 2: в зелёном состоянии всё в один ряд — подпись слева, кнопки справа */
+.rest-timer.done,
+.rest-timer-window.done { justify-content: space-between; }
+.rest-timer .rest-timer-btn,
+.rest-timer-window .rest-timer-btn {
+  padding: 9px 14px;
+  border-radius: 999px; /* овальное облачко */
   border: 1px solid var(--border);
   background: var(--bg-3);
   color: var(--fg);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   font-family: inherit;
+  flex-shrink: 0;
 }
-.rest-timer-btn.ghost { color: var(--fg-2); }
-.rest-timer-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.rest-timer .rest-timer-btn.ghost,
+.rest-timer-window .rest-timer-btn.ghost { color: var(--fg-2); }
+.rest-timer .rest-timer-btn.primary,
+.rest-timer-window .rest-timer-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 
 /* --- ЗАБЛОКИРОВАННЫЕ УПРАЖНЕНИЯ (тренировки из программы) --- */
 .swipe-container.ex-locked .swipe-content { opacity: .4; }
