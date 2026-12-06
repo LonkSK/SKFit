@@ -2697,23 +2697,16 @@ function nextSetFromTimer() {
   stopTimer();
   // Правка 20: в тренировке из плана, когда все подходы упражнения заполнены,
   // «Продолжить» и «Пропустить» не открывают новый подход — упражнение
-  // завершено, экран переключается на следующее упражнение с незаполненными
-  // подходами (кардио-завершение учитывается как обычное последнее упражнение).
-  // Если завершено последнее — возврат на экран тренировки.
+  // завершено, и экран переключается на список упражнений тренировки
+  // (правка 21: раньше здесь был автопереход на следующее упражнение —
+  // теперь пользователь сам выбирает, к какому упражнению перейти).
   // В свободной тренировке правило не действует: там подходы добавляются
   // по одному уже заполненными, и авто-переход сделал бы невозможным
   // добавить второй подход к тому же упражнению
   if (t && t.planRef && ex && !nextEmpty) {
-    const idx = t.exercises.findIndex(x => x.id === ex.id);
-    const nextEx = idx >= 0 ? t.exercises.slice(idx + 1).find(e => e.sets.some(isPresetEmpty)) : null;
     state.currentTrainingId = t.id;
-    if (nextEx) {
-      state.currentExerciseId = nextEx.id;
-      state.view = 'exercise';
-    } else {
-      state.currentExerciseId = null;
-      state.view = 'training';
-    }
+    state.currentExerciseId = null;
+    state.view = 'training';
     render();
     return;
   }
