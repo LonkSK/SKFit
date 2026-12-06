@@ -1018,14 +1018,5 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 /* --- ЗАБЛОКИРОВАННЫЕ УПРАЖНЕНИЯ (тренировки из программы) --- */
 .swipe-container.ex-locked .swipe-content { opacity: .4; }
 
-/* --- ПЛАВАЮЩАЯ КАРТОЧКА ОТДЫХА (правки 1-2) ---
-   Вне экрана упражнения таймер живёт компактной плашкой, закреплённой
-   над фаб-кнопкой. Внутри — та же карточка .rest-timer, что и на экране
-   упражнения: единый вид в обоих местах */
-#timer-overlay {
-  position: fixed;
-  left: 16px; right: 16px;
-  bottom: calc(92px + var(--safe-bottom));
-  z-index: 40;
-}
-#timer-overlay .rest-timer { margin-bottom: 0; }
+/* Карточка отдыха существует только на экране упражнения — плавающих
+   плашек и оверлеев у таймера больше нет */
