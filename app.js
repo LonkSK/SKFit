@@ -743,23 +743,90 @@ function render() {
   else if (state.view === 'training') app.innerHTML = viewTraining();
   else if (state.view === 'exercise') app.innerHTML = viewExercise();
   else if (state.view === 'progress') app.innerHTML = viewProgress();
+  else if (state.view === 'programs') app.innerHTML = viewPrograms();
+  else if (state.view === 'programs_list') app.innerHTML = viewProgramsList();
   renderModal();
   renderTimer();
+}
+
+// ============ ГОТОВЫЕ ПРОГРАММЫ ТРЕНИРОВОК ============
+// Пока заглушки: два раздела, в каждом по две программы.
+// Позже здесь появятся настоящие планы (упражнения, подходы, расписание)
+const WORKOUT_PROGRAMS = {
+  women: ['Программа 1', 'Программа 2'],
+  men: ['Программа 1', 'Программа 2']
+};
+const PROGRAM_SECTIONS = [
+  { id: 'women', title: 'Для женщин' },
+  { id: 'men', title: 'Для мужчин' }
+];
+
+function viewPrograms() {
+  const sections = PROGRAM_SECTIONS.map(s => `
+    <div class="program-section" onclick="openProgramsList('${s.id}')">
+      <div>
+        <div class="program-section-title">${s.title}</div>
+        <div class="program-section-sub">${WORKOUT_PROGRAMS[s.id].map(escapeHtml).join(' · ')}</div>
+      </div>
+      <div class="chevron">›</div>
+    </div>
+  `).join('');
+  return `
+    <header class="header">
+      <button class="icon-btn" onclick="goHome()">‹</button>
+      <h1>Готовые программы</h1>
+      <div style="width:40px"></div>
+    </header>
+    <main class="content">
+      <p class="muted">Выбери раздел — дальше будет список программ под твою цель</p>
+      <div class="program-sections">${sections}</div>
+    </main>
+  `;
+}
+
+function viewProgramsList() {
+  const g = state.programsGender || 'women';
+  const section = PROGRAM_SECTIONS.find(s => s.id === g);
+  const title = section ? section.title : 'Программы';
+  return `
+    <header class="header">
+      <button class="icon-btn" onclick="backToPrograms()">‹</button>
+      <h1>${title}</h1>
+      <div style="width:40px"></div>
+    </header>
+    <main class="content">
+      ${WORKOUT_PROGRAMS[g].map((name, i) => `
+        <div class="list-item" onclick="openProgramStub(${i})">
+          <div class="list-item-main">
+            <div class="list-item-title">${escapeHtml(name)}</div>
+            <div class="list-item-sub">Заглушка — план появится позже</div>
+          </div>
+          <div class="chevron">›</div>
+        </div>
+      `).join('')}
+    </main>
+  `;
+}
+
+function openProgramStub(i) {
+  haptic(12);
+  const g = state.programsGender || 'women';
+  const name = WORKOUT_PROGRAMS[g][i] || 'Программа';
+  openModal(`
+    <h2>${escapeHtml(name)}</h2>
+    <p class="muted">План тренировок пока в разработке — скоро здесь появятся упражнения, подходы и расписание.</p>
+    <div class="modal-actions">
+      <button type="button" class="primary" onclick="closeModal()">Закрыть</button>
+    </div>
+  `);
 }
 
 function viewHome() {
   const weightDyn = getWeightDynamics();
   const heatmap = getHeatmap();
-  const pr = getLatestPR();
 
   const sorted = [...state.trainings].sort((a, b) => new Date(b.date) - new Date(a.date));
   const recentHtml = renderTrainingList(sorted.slice(0, 3));
-
-  const prHtml = pr 
-    ? `<div class="pr-name">${escapeHtml(pr.name)}</div>
-       <div class="stat-value">${pr.weight} кг</div>
-       <div class="pr-date">${formatShortDate(pr.date)}</div>`
-    : `<div class="stat-value">—</div><div class="stat-label">Нет данных</div>`;
 
   return `
     <header class="header">
@@ -782,8 +849,9 @@ function viewHome() {
           <div class="stat-value">${state.trainings.length}</div>
           <div class="stat-label">Тренировок</div>
         </div>
-        <div class="stat-card">
-          ${prHtml}
+        <div class="stat-card programs-card" onclick="openPrograms()">
+          <div class="programs-title">Готовые программы тренировок</div>
+          <div class="programs-hint">Выбрать ›</div>
         </div>
 
         <!-- Динамика веса -->
@@ -990,6 +1058,14 @@ function goHome() {
 function openAllTrainings() {
   state.view = 'all'; render();
 }
+function openPrograms() { state.view = 'programs'; render(); }
+function openProgramsList(gender) {
+  haptic(12);
+  state.programsGender = gender;
+  state.view = 'programs_list';
+  render();
+}
+function backToPrograms() { state.view = 'programs'; render(); }
 function openTraining(id) {
   state.currentTrainingId = id; state.view = 'training'; render();
 }
@@ -1276,7 +1352,9 @@ function handleSwipeBack() {
     backToTraining();
   } else if (state.view === 'training') {
     backToHomeOrAll();
-  } else if (state.view === 'progress' || state.view === 'all') {
+  } else if (state.view === 'programs_list') {
+    backToPrograms();
+  } else if (state.view === 'programs' || state.view === 'progress' || state.view === 'all') {
     goHome();
   }
 }
