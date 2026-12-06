@@ -753,8 +753,8 @@ function render() {
 
 // ============ ГОТОВЫЕ ПРОГРАММЫ ТРЕНИРОВОК ============
 // Программа — это данные: описание, две тренировки с прогрессией по фазам
-// и принципы. Упражнения названы так же, как в библиотеке, — «Запустить»
-// создаёт сегодняшнюю тренировку с готовым набором из плана.
+// и принципы. Упражнения названы так же, как в библиотеке, — кнопка
+// «Начать программу тренировок» создаёт тренировку с готовым набором из плана.
 const PHASES = ['Недели 1–4', 'Недели 5–8', 'Недели 9–12'];
 
 const PROGRAM_SECTIONS = [
@@ -901,6 +901,7 @@ function viewProgramDetail() {
           <div class="prog-workout-head">
             <div class="prog-workout-name">${escapeHtml(w.name)}</div>
             <div class="prog-workout-focus">${escapeHtml(w.focus)}</div>
+            <div class="prog-hint">Удерживайте упражнение, чтобы посмотреть технику</div>
           </div>
           <div class="prog-ex-list">
             ${w.rows.map(r => `
@@ -2039,7 +2040,10 @@ function moveExPreview(ev) {
   const t = ev.touches ? ev.touches[0] : ev;
   if (Math.abs(t.clientX - exPressX) > 10 || Math.abs(t.clientY - exPressY) > 10) cancelExPress();
 }
-function endExPreview() { cancelExPress(); }
+function endExPreview() {
+  cancelExPress();
+  document.querySelectorAll('.prog-ex-pressed').forEach(el => el.classList.remove('prog-ex-pressed'));
+}
 
 // Долгий тап по строке упражнения на экране программы: то же превью, что в
 // пикере при ручном создании, но без кнопки «Добавить» — из программы
@@ -2047,6 +2051,7 @@ function endExPreview() { cancelExPress(); }
 // кавычек в inline-атрибутах
 function startProgExPreview(ev, row, name) {
   cancelExPress();
+  if (row && row.classList) row.classList.add('prog-ex-pressed');
   preloadExImage(name);
   const t = ev.touches ? ev.touches[0] : ev;
   exPressX = t.clientX; exPressY = t.clientY;
