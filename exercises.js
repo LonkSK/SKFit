@@ -91,7 +91,7 @@ const universalExercises = {
     "Скакалка",
     "Скручивания",
     "Подъём ног в висе",
-    "Подъём коленей в упоре",
+    "Подъём ног в тренажёре «Капитанский стул»",
     "Планка"
   ]
 };
@@ -1229,6 +1229,22 @@ const DESC_AB_WHEEL = [
   ]}
 ];
 
+const DESC_CAPTAINS_CHAIR_LEG_RAISE = [
+  { title: 'Подготовка', items: [
+    'Встаньте спиной к подушкам тренажёра и поставьте предплечья на упоры; спина прижата к спинке.',
+    'Возьмитесь за рукоятки и слегка напрягите мышцы корпуса — ноги свободно свисают вниз.'
+  ]},
+  { title: 'Выполнение', items: [
+    'На выдохе поднимите согнутые в коленях ноги к груди — или прямые ноги до уровня таза.',
+    'Задержитесь на секунду в верхней точке, напрягая мышцы пресса.',
+    'На вдохе медленно опустите ноги в исходное положение, без раскачки.'
+  ]},
+  { title: 'Советы', items: [
+    'Не отрывайте спину от спинки тренажёра и не задирайте плечи к ушам.',
+    'Начните с согнутых коленей; прямые ноги — более сложный вариант.'
+  ]}
+];
+
 const exerciseMedia = {
   "Беговая дорожка": { img: "running", desc: DESC_TREADMILL },
   "Велотренажёр": { img: "exercise-bike", desc: DESC_EXERCISE_BIKE },
@@ -1290,7 +1306,8 @@ const exerciseMedia = {
   "Разгибание ног в тренажёре": { img: "leg-extension", desc: DESC_LEG_EXTENSION },
   "Сгибание ног в тренажёре": { img: "leg-curl", desc: DESC_LEG_CURL },
   "Подъём на носки стоя": { img: "calf-raise", desc: DESC_CALF_RAISE },
-  "Скручивания": { img: "crunches", desc: "Лёжа на спине скручивай корпус, отрывая лопатки от пола. Подбородок не тяни к груди." },
+  "Скручивания": { img: "crunches", desc: DESC_CRUNCHES },
+  "Подъём ног в тренажёре «Капитанский стул»": { img: "captains-chair-leg-raise", desc: DESC_CAPTAINS_CHAIR_LEG_RAISE },
   "Жим гантелей лёжа": { img: "dumbbell-bench-press", desc: DESC_DUMBBELL_BENCH_PRESS },
   "Жим гантелей на наклонной скамье": { img: "incline-dumbbell-press", desc: DESC_INCLINE_DUMBBELL_PRESS },
   "Сведение рук в кроссовере": { img: "cable-crossover", desc: DESC_CABLE_CROSSOVER },
