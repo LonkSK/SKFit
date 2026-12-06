@@ -170,12 +170,21 @@ html, body {
 }
 .prog-block-title { font-size: 16px; font-weight: 700; margin-bottom: 12px; }
 
-.prog-struct-row { display: flex; align-items: baseline; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); }
+/* Этапы тренировки: ровные колонки этап / время / описание */
+.prog-struct-row {
+  display: grid;
+  grid-template-columns: auto minmax(72px, auto) 1fr;
+  column-gap: 10px;
+  align-items: baseline;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
 .prog-struct-row:first-of-type { border-top: none; }
-.prog-struct-name { font-weight: 600; font-size: 14px; white-space: nowrap; }
+.prog-struct-name { font-weight: 600; font-size: 14px; }
 .prog-struct-dur { font-size: 13px; color: var(--accent); white-space: nowrap; }
 .prog-struct-desc { font-size: 13px; color: var(--fg-2); }
 
+.prog-phase-block { margin-bottom: 12px; }
 .prog-phase-chips { display: flex; gap: 6px; }
 .prog-chip {
   flex: 1;
