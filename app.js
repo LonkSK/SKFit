@@ -1446,7 +1446,7 @@ function viewExercise() {
 
 // Карточка отдыха встаёт сразу после сохранённого подхода (якорь таймера).
 // Якорь удалён или стоит последним — карточка в нижнем слоте,
-// перед «+ Добавить подход»
+// перед «Добавить подход»
 function timerSlotAfterSet(setId) {
   const anchor = state.timer && state.timer.anchorSetId;
   return anchor === setId ? '<div id="rest-timer-slot"></div>' : '';
@@ -2634,11 +2634,11 @@ function restoreTimer() {
 }
 
 // Карточка отдыха живёт ТОЛЬКО на экране упражнения — между подходами
-// и «+ Добавить подход». На остальных экранах карточки нет: отсчёт продолжается
+// и «Добавить подход». На остальных экранах карточки нет: отсчёт продолжается
 // в фоне, звук и виброотклик срабатывают, а карточка появится, когда вернётесь
 // к упражнению. Синий градиент — пока идёт отсчёт (время по центру, «+30 сек»
 // и «Пропустить» справа); после нуля плашка зеленеет: слева «Отдых окончен»,
-// справа «Продолжить» — следующий подход у того упражнения, где отдых засечён
+// справа «+30 сек» и «Продолжить» — следующий подход у того упражнения, где отдых засечён
 function renderTimer() {
   // Плавающая плашка внизу экрана больше не используется — убираем остаток,
   // если он остался от прошлой сессии
@@ -2668,6 +2668,7 @@ function renderTimer() {
       `<button class="rest-timer-btn" onclick="stopTimer()">Пропустить</button>`;
   } else {
     inner = `<div class="rest-timer-time done">Отдых окончен</div>` +
+      `<button class="rest-timer-btn ghost" onclick="extendRest(30)">+30 сек</button>` +
       `<button class="rest-timer-btn primary" onclick="nextSetFromTimer()">Продолжить</button>`;
   }
   slot.innerHTML = `<div class="rest-timer${done ? ' done' : ''}">${inner}</div>`;
@@ -2680,6 +2681,9 @@ function extendRest(seconds) {
   state.timer.total = Math.max(state.timer.total || 0, Math.round((state.timer.deadline - Date.now()) / 1000));
   saveTimerState();
   haptic(10);
+  // После нуля тикер остановлен — запускаем отсчёт заново:
+  // без этого «+30 сек» в зелёном состоянии не тикал бы
+  startTimerTicker();
   renderTimer();
 }
 function nextSetFromTimer() {
