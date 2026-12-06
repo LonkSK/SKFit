@@ -891,6 +891,7 @@ function openPlanScreen() {
   state.planOpenWeek = undefined; // undefined — при входе раскроется неделя с активной тренировкой
   state.view = 'plan';
   render();
+  window.scrollTo(0, 0); // страница плана всегда открывается с самого верха
 }
 
 function togglePlanWeek(week) {
@@ -1343,7 +1344,13 @@ function viewExercise() {
   // Компактный таймер отдыха: живёт прямо в списке подходов, между последним
   // сохранённым и кнопкой добавления. Отдых засечён для этого упражнения —
   // окно появляется здесь; на других экранах тикер считает в фоне
-  const restHtml = (state.timer.deadline && state.timer.exerciseId === e.id)
+  const setFilled = s => s.weight != null || s.reps != null || s.distance != null || s.notes != null;
+  const lastFilledIdx = e.sets.reduce((acc, s, i) => setFilled(s) ? i : acc, -1);
+  // Компактный таймер отдыха: живёт прямо в списке подходов. Окошко стоит
+  // сразу после последнего заполненного подхода — в тренировках из программы
+  // дальше идут ещё пустые заготовки. Отдых засечён для этого упражнения —
+  // окно появляется здесь; на других экранах тикер считает в фоне
+  const timerRow = (state.timer.deadline && state.timer.exerciseId === e.id)
     ? '<div class="rest-timer" id="rest-timer-window"></div>' : '';
   return `
     <header class="header">
@@ -1359,7 +1366,7 @@ function viewExercise() {
         </div>
       ` : ''}
       <h2 class="section-title">Подходы</h2>
-      ${e.sets.length === 0 ? '<p class="muted">Нет подходов</p>' : e.sets.map((s, i) => `
+      ${e.sets.length === 0 ? (timerRow || '<p class="muted">Нет подходов</p>') : (lastFilledIdx === -1 && timerRow ? timerRow : '') + e.sets.map((s, i) => `
         <div class="swipe-container" data-set-id="${s.id}">
           <button class="delete-action" onclick="event.stopPropagation(); deleteSet('${s.id}', this.closest('.swipe-container'))">Удалить</button>
           <div class="swipe-content list-item" onclick="handleListItemClick(event, 'editSet', '${s.id}')">
@@ -1370,8 +1377,7 @@ function viewExercise() {
             </div>
           </div>
         </div>
-      `).join('')}
-      ${restHtml}
+      ${timerRow && i === lastFilledIdx ? timerRow : ''}`).join('')}
       <button class="secondary" onclick="openAddSet()">+ Добавить подход</button>
     </main>
   `;
@@ -1527,6 +1533,7 @@ function backToHomeOrAll() {
         state.currentTrainingId = null;
         state.view = 'plan';
         render();
+        window.scrollTo(0, 0); // возврат на план — тоже с самого верха
         return;
       }
     }
@@ -2446,7 +2453,12 @@ function handleSet(ev, editId) {
   if (editId) {
     const s = e.sets.find(x => x.id === editId);
     if (!s) { closeModal(); render(); return; } // подход удалён (другим устройством) — не падаем
+    // Отдых засекается и при заполнении предсозданного пустого подхода из
+    // программы; повторная правка уже заполненного подхода отсчёт не трогает
+    const wasEmpty = s.weight == null && s.reps == null && s.distance == null && s.notes == null;
+    const nowFilled = data.weight != null || data.reps != null || data.distance != null || data.notes != null;
     Object.assign(s, data);
+    if (wasEmpty && nowFilled) startTimer(REST_SECONDS_DEFAULT);
   } else {
     e.sets.push({ id: uid(), ...data });
     startTimer(REST_SECONDS_DEFAULT);
@@ -2568,13 +2580,15 @@ function renderTimer() {
   if (!box) return;
   if (!state.timer.deadline) { box.remove(); return; }
   const remaining = getTimerRemaining();
+  box.classList.toggle('done', remaining <= 0);
   if (remaining > 0) {
     const m = Math.floor(remaining / 60); const s = remaining % 60;
     box.innerHTML = `<span class="rest-timer-time">${m}:${String(s).padStart(2,'0')}</span>` +
-      `<button class="rest-timer-btn" onclick="addRestSeconds(30)">+30 с</button>` +
+      `<button class="rest-timer-btn" onclick="addRestSeconds(30)">+30 сек</button>` +
       `<button class="rest-timer-btn ghost" onclick="stopTimer()">Пропустить</button>`;
   } else {
     box.innerHTML = `<span class="rest-timer-time done">Отдых окончен</span>` +
+      `<button class="rest-timer-btn" onclick="addRestSeconds(30)">+30 сек</button>` +
       `<button class="rest-timer-btn primary" onclick="nextSetFromTimer()">Следующий подход</button>`;
   }
 }
@@ -2585,6 +2599,7 @@ function addRestSeconds(n) {
   state.timer.deadline += n * 1000;
   state.timer.total += n;
   saveTimerState();
+  startTimerTicker(); // после нуля тикер остановлен — «+30 сек» запускает его заново
   renderTimer();
 }
 
