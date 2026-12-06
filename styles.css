@@ -170,22 +170,44 @@ html, body {
 }
 .prog-block-title { font-size: 16px; font-weight: 700; margin-bottom: 12px; }
 
-/* Этапы тренировки: ровные колонки этап / время / описание */
-.prog-struct-row {
+/* Этапы тренировки: единая таблица — ячейки всех строк лежат в одной
+   grid-сетке, поэтому колонки этап / время / описание выровнены по общим
+   вертикальным линиям на весь блок, а не внутри каждой строки */
+.prog-struct {
   display: grid;
-  grid-template-columns: auto minmax(72px, auto) 1fr;
-  column-gap: 10px;
+  grid-template-columns: auto minmax(76px, auto) 1fr;
+  column-gap: 12px;
   align-items: baseline;
-  padding: 8px 0;
-  border-top: 1px solid var(--border);
 }
-.prog-struct-row:first-of-type { border-top: none; }
+.prog-struct > div { padding: 9px 0; border-top: 1px solid var(--border); }
+.prog-struct > div:nth-child(-n+3) { border-top: none; }
 .prog-struct-name { font-weight: 600; font-size: 14px; }
 .prog-struct-dur { font-size: 13px; color: var(--accent); white-space: nowrap; }
 .prog-struct-desc { font-size: 13px; color: var(--fg-2); }
 
 .prog-phase-block { margin-bottom: 12px; }
 .prog-phase-chips { display: flex; gap: 6px; }
+
+/* Карусель фаз: страницы стоят бок о бок в горизонтальной ленте,
+   scroll-snap доводит свайп до ближайшей фазы — как листание календаря */
+.prog-carousel {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  margin: 0 -16px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.prog-carousel::-webkit-scrollbar { display: none; }
+.prog-phase-page {
+  flex: 0 0 100%;
+  min-width: 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
 .prog-chip {
   flex: 1;
   padding: 9px 4px;
