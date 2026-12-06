@@ -165,6 +165,7 @@ function sanitizeTrainings(list) {
     .filter(t => t && typeof t.id === 'string' && typeof t.date === 'string')
     .map(t => ({
       id: t.id,
+      createdAt: typeof t.createdAt === 'string' ? t.createdAt : null,
       // Правка 18: место в программе (неделя и слот A/B) — без проброса
       // прогресс недель стирался бы при каждом перезапуске и синхронизации
       planRef: sanitizePlanRef(t.planRef),
@@ -447,6 +448,7 @@ async function signIn() {
   const { data } = await sb.auth.getSession();
   currentUser = data.session.user;
   state.trainings = [];
+  navHistory.length = 0;
   state.view = 'home';
   loadLocal();
   render();
@@ -458,6 +460,7 @@ async function signOut() {
   try { await sb.auth.signOut(); } catch (e) { console.error('signout error', e); }
   currentUser = null;
   state.trainings = [];
+  navHistory.length = 0;
   state.view = 'home';
   closeModal();
   render();
@@ -747,6 +750,7 @@ function render() {
   else if (state.view === 'exercise') app.innerHTML = viewExercise();
   else if (state.view === 'progress') app.innerHTML = viewProgress();
   else if (state.view === 'programs') app.innerHTML = viewPrograms();
+  else if (state.view === 'programs_list') app.innerHTML = viewProgramsList();
   else if (state.view === 'program_detail') { const html = viewProgramDetail(); if (html) app.innerHTML = html; }
   else if (state.view === 'plan') app.innerHTML = viewPlan();
   if (state.view === 'program_detail') syncProgCarousel(false);
@@ -891,7 +895,6 @@ function openPlanScreen() {
   state.planOpenWeek = undefined; // undefined — при входе раскроется неделя с активной тренировкой
   state.view = 'plan';
   render();
-  window.scrollTo(0, 0); // страница плана всегда открывается с самого верха
 }
 
 function togglePlanWeek(week) {
@@ -906,6 +909,21 @@ function startPlanSlot(week, slot) {
   if (!p || p.stub) return;
   const ph = Math.min(2, Math.floor((week - 1) / 4));
   startProgramWorkout(slot === 'A' ? 0 : 1, ph, week, slot);
+}
+
+function planInfoKey(title) {
+  return 'skfit_planinfo_' + String(title || '').slice(0, 80);
+}
+function isPlanInfoDismissed(title) {
+  try { return localStorage.getItem(planInfoKey(title)) === '1'; } catch (e) { return false; }
+}
+function closePlanInfo() {
+  haptic(12);
+  try {
+    const p = getCurrentProgram();
+    if (p) localStorage.setItem(planInfoKey(p.title), '1');
+  } catch (e) {}
+  render();
 }
 
 function viewPlan() {
@@ -961,62 +979,63 @@ function viewPlan() {
 
   return `
     <header class="header">
-      <button class="icon-btn" onclick="backToProgramsList()">‹</button>
+      <button class="icon-btn" onclick="goBack()">‹</button>
       <h1>План: ${escapeHtml(p.title)}</h1>
       <div style="width:40px"></div>
     </header>
     <main class="content">
-      <div class="prog-hero">
+      ${isPlanInfoDismissed(p.title) ? '' : `
+      <div class="prog-hero plan-info">
+        <button class="plan-info-close" onclick="closePlanInfo()" aria-label="Закрыть подсказку">✕</button>
         <div class="prog-badge">12 недель · пройдено ${doneTotal} из 24</div>
         <p class="prog-about">Тренировки открываются по очереди: каждая следующая — после того, как пройдена предыдущая. Удерживайте название упражнения, чтобы посмотреть технику.</p>
-      </div>
+      </div>`}
       ${weeksHtml}
       ${doneTotal === 24 ? '<div class="plan-finished">Программа пройдена целиком — отличная работа!</div>' : ''}
     </main>`;
 }
 
-// Разделы — гармошкой: тап по разделу раскрывает список программ под ним,
-// повторный тап сворачивает. Отдельного экрана списка раздела больше нет
-function toggleProgramSection(id) {
-  haptic(12);
-  state.programsOpenSection = state.programsOpenSection === id ? null : id;
-  render();
-}
-
-// Открытие программы из гармошки: запоминаем раздел, чтобы возврат
-// из программы и из плана раскрывал тот же раздел
-function openProgramCard(gender, i) {
-  haptic(12);
-  state.programsGender = gender;
-  openProgramDetail(i);
-}
-
 function viewPrograms() {
-  const sections = PROGRAM_SECTIONS.map(s => {
-    const open = state.programsOpenSection === s.id;
-    const cards = (PROGRAMS[s.id] || []).map((p, i) => `
-      <div class="program-card ${p.stub ? 'is-stub' : ''}" onclick="openProgramCard('${s.id}', ${i})">
-        <div class="program-card-title">${escapeHtml(p.title)}</div>
-        <div class="program-card-sub">${p.stub ? 'Заглушка — план появится позже' : escapeHtml(p.badge)}</div>
-        ${p.stub ? '' : '<div class="program-card-hint">Открыть ›</div>'}
-      </div>`).join('');
-    return `
-      <div class="program-section${open ? ' open' : ''}">
-        <div class="program-section-head" onclick="toggleProgramSection('${s.id}')">
-          <div class="program-section-title">${s.title}</div>
-          <div class="prog-acc-chevron">${open ? '▾' : '›'}</div>
-        </div>
-        ${open ? `<div class="program-section-body">${cards}</div>` : ''}
-      </div>`;
-  }).join('');
+  const sections = PROGRAM_SECTIONS.map(s => `
+    <div class="program-section" onclick="openProgramsList('${s.id}')">
+      <div>
+        <div class="program-section-title">${s.title}</div>
+        <div class="program-section-sub">${(PROGRAMS[s.id] || []).map(p => escapeHtml(p.title)).join(' · ')}</div>
+      </div>
+      <div class="chevron">›</div>
+    </div>
+  `).join('');
   return `
     <header class="header">
-      <button class="icon-btn" onclick="goHome()">‹</button>
+      <button class="icon-btn" onclick="goBack()">‹</button>
       <h1>Готовые программы</h1>
       <div style="width:40px"></div>
     </header>
     <main class="content">
+      <p class="muted">Выбери раздел — дальше будет список программ под твою цель</p>
       <div class="program-sections">${sections}</div>
+    </main>
+  `;
+}
+
+function viewProgramsList() {
+  const g = state.programsGender || 'women';
+  const section = PROGRAM_SECTIONS.find(s => s.id === g);
+  const title = section ? section.title : 'Программы';
+  return `
+    <header class="header">
+      <button class="icon-btn" onclick="goBack()">‹</button>
+      <h1>${title}</h1>
+      <div style="width:40px"></div>
+    </header>
+    <main class="content">
+      ${(PROGRAMS[g] || []).map((p, i) => `
+        <div class="program-card ${p.stub ? 'is-stub' : ''}" onclick="openProgramDetail(${i})">
+          <div class="program-card-title">${escapeHtml(p.title)}</div>
+          <div class="program-card-sub">${p.stub ? 'Заглушка — план появится позже' : escapeHtml(p.badge)}</div>
+          ${p.stub ? '' : '<div class="program-card-hint">Открыть ›</div>'}
+        </div>
+      `).join('')}
     </main>
   `;
 }
@@ -1081,7 +1100,7 @@ function viewProgramDetail() {
 
   return `
     <header class="header">
-      <button class="icon-btn" onclick="backToProgramsList()">‹</button>
+      <button class="icon-btn" onclick="goBack()">‹</button>
       <h1>${escapeHtml(p.title)}</h1>
       <div style="width:40px"></div>
     </header>
@@ -1153,13 +1172,8 @@ function openProgramDetail(i) {
 }
 
 function backToProgramsList() {
-  const prog = getCurrentProgram();
-  if (!state.programsGender && prog) {
-    state.programsGender = Object.keys(PROGRAMS).find(g => (PROGRAMS[g] || []).some(p => p.title === prog.title)) || null;
-  }
-  state.view = 'programs';
+  state.view = 'programs_list';
   state.programIndex = null;
-  state.programsOpenSection = state.programsGender || null;
   render();
 }
 
@@ -1188,6 +1202,7 @@ function startProgramWorkout(wIdx, phIdx, planWeek, planSlot) {
   haptic(20);
   const training = {
     id: uid(),
+    createdAt: new Date().toISOString(),
     title: formatTitle(`${p.title} - ${w.name}`),
     date: localIsoDate(),
     bodyWeight: null,
@@ -1212,11 +1227,79 @@ function startProgramWorkout(wIdx, phIdx, planWeek, planSlot) {
   render();
 }
 
+// ============ ВИДЖЕТ «МОИ АКТИВНЫЕ ПРОГРАММЫ» (правки 4-5) ============
+// Карточка на главной под «Динамикой веса»: название активной программы
+// и линия из 24 отрезков — по одному на слот плана, пройденные закрашены.
+// Активной считается программа, из которой есть тренировки с planRef;
+// при нескольких — та, где последняя тренировка. Тап открывает план.
+function findProgramByTitle(title) {
+  for (const g of Object.keys(PROGRAMS)) {
+    const idx = (PROGRAMS[g] || []).findIndex(p => p.title === title);
+    if (idx >= 0) return { gender: g, index: idx };
+  }
+  return null;
+}
+
+function getActiveProgramInfo() {
+  let best = null;
+  for (const t of state.trainings) {
+    if (!t.planRef || !t.planRef.program) continue;
+    const ts = t.createdAt || (t.date ? t.date + 'T00:00:00' : '');
+    if (!best || ts > best.ts) best = { title: t.planRef.program, ts };
+  }
+  return best;
+}
+
+function renderActiveProgramsWidget() {
+  const info = getActiveProgramInfo();
+  if (!info) {
+    return `<div class="active-programs-card" onclick="openPrograms()">
+      <div class="apc-title">Мои активные программы</div>
+      <div class="apc-empty">Нет активных программ</div>
+    </div>`;
+  }
+  const done = planDoneCount(info.title);
+  let track = '';
+  for (let w = 1; w <= 12; w++) {
+    for (const slot of ['A', 'B']) {
+      track += `<span class="apc-seg${planSlotInfo(info.title, w, slot).done ? ' done' : ''}"></span>`;
+    }
+  }
+  return `<div class="active-programs-card" onclick="openPlanFromWidget()">
+    <div class="apc-title">Мои активные программы</div>
+    <div class="apc-name">${escapeHtml(info.title)}</div>
+    <div class="apc-track">${track}</div>
+    <div class="apc-empty">Пройдено ${done} из 24</div>
+  </div>`;
+}
+
+function openPlanFromWidget() {
+  haptic(12);
+  const info = getActiveProgramInfo();
+  if (!info) { openPrograms(); return; }
+  const found = findProgramByTitle(info.title);
+  if (found) {
+    state.programsGender = found.gender;
+    state.programIndex = found.index;
+    openPlanScreen(); // при входе сама раскроет активную неделю
+  } else {
+    openPrograms();
+  }
+}
+
 function viewHome() {
   const weightDyn = getWeightDynamics();
   const heatmap = getHeatmap();
 
-  const sorted = [...state.trainings].sort((a, b) => new Date(b.date) - new Date(a.date));
+  // Правка 7: порядок в блоке — по дате создания записи, свежие сверху.
+  // Отредактированная старая тренировка не перепрыгивает в начало (метка
+  // createdAt проставляется один раз при создании); у записей без метки
+  // (импорт JSON, старые версии кэша) — откат к дате тренировки
+  const sorted = [...state.trainings].sort((a, b) => {
+    const ta = a.createdAt || (a.date ? a.date + 'T00:00:00' : '');
+    const tb = b.createdAt || (b.date ? b.date + 'T00:00:00' : '');
+    return new Date(tb) - new Date(ta);
+  });
   const recentHtml = renderTrainingList(sorted.slice(0, 3));
 
   return `
@@ -1248,10 +1331,11 @@ function viewHome() {
         <!-- Динамика веса -->
         <div class="stat-card stat-card-full weight-card">
           <div class="stat-label weight-label">Динамика веса</div>
-          <div class="weight-history">${weightDyn.historyHtml}</div>
-          <div class="weight-diff">${weightDyn.diffHtml}</div>
+          <div class="weight-history">${weightDyn.historyHtml}${weightDyn.diffHtml !== '—' ? `<span class="weight-diff">${weightDyn.diffHtml}</span>` : ''}</div>
         </div>
       </div>
+
+      ${renderActiveProgramsWidget()}
 
       <!-- КАЛЕНДАРЬ -->
       ${heatmap}
@@ -1272,7 +1356,7 @@ function viewAllTrainings() {
   const sorted = [...state.trainings].sort((a, b) => new Date(b.date) - new Date(a.date));
   return `
     <header class="header">
-      <button class="icon-btn" onclick="goHome()">‹</button>
+      <button class="icon-btn" onclick="goBack()">‹</button>
       <h1>Все тренировки</h1>
       <div style="width:40px"></div>
     </header>
@@ -1285,15 +1369,9 @@ function viewAllTrainings() {
 function viewTraining() {
   const t = getCurrentTraining();
   if (!t) { state.view = 'home'; return viewHome(); }
-  // Тренировки из программы: пока в очередном упражнении не заполнен ни один
-  // подход, следующие заблокированы — кликнуть их нельзя. Превью по долгому
-  // тапу доступно и у заблокированных: можно посмотреть, что предстоит
-  const isPlan = !!(t.planRef && t.planRef.program);
-  const hasData = s => s.weight != null || s.reps != null || s.distance != null;
-  const firstUndone = isPlan ? t.exercises.findIndex(e => !e.sets.some(hasData)) : -1;
   return `
     <header class="header">
-      <button class="icon-btn" onclick="backToHomeOrAll()">‹</button>
+      <button class="icon-btn" onclick="goBack()">‹</button>
       <h1>${escapeHtml(t.title)}</h1>
       <div style="width:40px"></div>
     </header>
@@ -1313,24 +1391,18 @@ function viewTraining() {
         </div>
       </div>
       <h2 class="section-title">Упражнения</h2>
-      ${t.exercises.length === 0 ? '<p class="muted">Нет упражнений. Добавь первое!</p>' : t.exercises.map((e, i) => {
-        const locked = isPlan && firstUndone !== -1 && i > firstUndone;
-        return `
-        <div class="swipe-container${locked ? ' ex-locked' : ''}" data-exercise-id="${e.id}">
+      ${t.exercises.length === 0 ? '<p class="muted">Нет упражнений. Добавь первое!</p>' : t.exercises.map(e => `
+        <div class="swipe-container" data-exercise-id="${e.id}">
           <button class="delete-action" onclick="event.stopPropagation(); deleteExercise('${e.id}', this.closest('.swipe-container'))">Удалить</button>
-          <div class="swipe-content list-item"
-            ${locked ? '' : `onclick="handleListItemClick(event, 'openExercise', '${e.id}')"`}
-            oncontextmenu="return false"
-            ontouchstart="startProgExPreview(event, this, this.dataset.exname)" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)"
-            data-exname="${escapeHtml(e.name)}">
+          <div class="swipe-content list-item" onclick="handleListItemClick(event, 'openExercise', '${e.id}')">
             <div class="list-item-main">
               <div class="list-item-title">${escapeHtml(e.name)}</div>
               <div class="list-item-sub">${e.sets.length ? summarySets(e.sets) : 'нет подходов'}</div>
             </div>
-            <div class="chevron">${locked ? '🔒' : '›'}</div>
+            <div class="chevron">›</div>
           </div>
-        </div>`;
-      }).join('')}
+        </div>
+      `).join('')}
       <button class="secondary" onclick="openAddExercise()">+ Добавить упражнение</button>
     </main>
   `;
@@ -1341,20 +1413,9 @@ function viewExercise() {
   const e = getCurrentExercise();
   if (!t || !e) { state.view = 'home'; return viewHome(); }
   const prev = getPreviousSetsForExercise(e.name, t.id);
-  // Компактный таймер отдыха: живёт прямо в списке подходов, между последним
-  // сохранённым и кнопкой добавления. Отдых засечён для этого упражнения —
-  // окно появляется здесь; на других экранах тикер считает в фоне
-  const setFilled = s => s.weight != null || s.reps != null || s.distance != null || s.notes != null;
-  const lastFilledIdx = e.sets.reduce((acc, s, i) => setFilled(s) ? i : acc, -1);
-  // Компактный таймер отдыха: живёт прямо в списке подходов. Окошко стоит
-  // сразу после последнего заполненного подхода — в тренировках из программы
-  // дальше идут ещё пустые заготовки. Отдых засечён для этого упражнения —
-  // окно появляется здесь; на других экранах тикер считает в фоне
-  const timerRow = (state.timer.deadline && state.timer.exerciseId === e.id)
-    ? '<div class="rest-timer" id="rest-timer-window"></div>' : '';
   return `
     <header class="header">
-      <button class="icon-btn" onclick="backToTraining()">‹</button>
+      <button class="icon-btn" onclick="goBack()">‹</button>
       <h1>${escapeHtml(e.name)}</h1>
       <div style="width:40px"></div>
     </header>
@@ -1366,7 +1427,7 @@ function viewExercise() {
         </div>
       ` : ''}
       <h2 class="section-title">Подходы</h2>
-      ${e.sets.length === 0 ? (timerRow || '<p class="muted">Нет подходов</p>') : (lastFilledIdx === -1 && timerRow ? timerRow : '') + e.sets.map((s, i) => `
+      ${e.sets.length === 0 ? '<p class="muted">Нет подходов</p>' : e.sets.map((s, i) => `
         <div class="swipe-container" data-set-id="${s.id}">
           <button class="delete-action" onclick="event.stopPropagation(); deleteSet('${s.id}', this.closest('.swipe-container'))">Удалить</button>
           <div class="swipe-content list-item" onclick="handleListItemClick(event, 'editSet', '${s.id}')">
@@ -1377,7 +1438,8 @@ function viewExercise() {
             </div>
           </div>
         </div>
-      ${timerRow && i === lastFilledIdx ? timerRow : ''}`).join('')}
+      `).join('')}
+      <div id="rest-timer-slot"></div>
       <button class="secondary" onclick="openAddSet()">+ Добавить подход</button>
     </main>
   `;
@@ -1388,7 +1450,7 @@ function viewProgress() {
   if (names.length === 0) {
     return `
       <header class="header">
-        <button class="icon-btn" onclick="goHome()">‹</button>
+        <button class="icon-btn" onclick="goBack()">‹</button>
         <h1>Прогресс</h1>
         <div style="width:40px"></div>
       </header>
@@ -1401,7 +1463,7 @@ function viewProgress() {
   const sortedHistory = [...points].reverse();
   return `
     <header class="header">
-      <button class="icon-btn" onclick="goHome()">‹</button>
+      <button class="icon-btn" onclick="goBack()">‹</button>
       <h1>Прогресс</h1>
       <div style="width:40px"></div>
     </header>
@@ -1466,79 +1528,70 @@ function renderChart(points) {
 }
 
 // ============ NAV ============
+// ============ ИСТОРИЯ ПЕРЕХОДОВ (правка 3) ============
+// Каждый переход запоминает снимок экрана, с которого ушли. Свайп с края
+// снимает верхнюю запись и возвращает ровно на предыдущий экран — с той же
+// раскрытой неделей плана, выбранным разделом программ и позицией прокрутки.
+let navHistory = [];
+function navSnapshot() {
+  return {
+    view: state.view,
+    currentTrainingId: state.currentTrainingId,
+    currentExerciseId: state.currentExerciseId,
+    programIndex: state.programIndex,
+    programsGender: state.programsGender,
+    planOpenWeek: state.planOpenWeek,
+    programPhase: state.programPhase,
+    scrollY: window.scrollY
+  };
+}
+function pushNav() {
+  try {
+    navHistory.push(navSnapshot());
+    if (navHistory.length > 60) navHistory.shift();
+  } catch (e) {}
+}
+// Кнопки «‹» и свайп с края ходят по одному стеку: поп-снимок — ровно тот
+// экран, с которого был переход. Стек пуст — возврат на главную
+function goBack() {
+  const snap = navHistory.pop();
+  if (!snap) { goHome(); return; }
+  state.view = snap.view;
+  state.currentTrainingId = snap.currentTrainingId;
+  state.currentExerciseId = snap.currentExerciseId;
+  state.programIndex = snap.programIndex;
+  state.programsGender = snap.programsGender;
+  state.planOpenWeek = snap.planOpenWeek;
+  state.programPhase = snap.programPhase;
+  render();
+  requestAnimationFrame(() => window.scrollTo(0, snap.scrollY || 0));
+}
+
 function goHome() {
   state.view = 'home'; state.currentTrainingId = null; state.currentExerciseId = null; render();
 }
 function openAllTrainings() {
   state.view = 'all'; render();
 }
-function openPrograms() {
+function openPrograms() { state.view = 'programs'; render(); }
+function openProgramsList(gender) {
   haptic(12);
-  state.view = 'programs';
-  state.programsOpenSection = null;
+  state.programsGender = gender;
+  state.view = 'programs_list';
   render();
 }
-function backToPrograms() {
-  state.view = 'programs';
-  state.programIndex = null;
-  state.programsOpenSection = null;
-  render();
-}
+function backToPrograms() { state.view = 'programs'; render(); }
 function openTraining(id) {
-  state.currentTrainingId = id;
-  state.currentExerciseId = null;
-  state.view = 'training'; render();
+  state.currentTrainingId = id; state.view = 'training'; render();
 }
 function openExercise(id) {
-  const t = getCurrentTraining();
-  const e = t && t.exercises.find(x => x.id === id);
-  // Тренировки из программы: упражнения открываются строго по порядку —
-  // пока в текущем не заполнен ни один подход, следующие заблокированы
-  if (t && t.planRef && e) {
-    const hasData = s => s.weight != null || s.reps != null || s.distance != null;
-    const firstUndone = t.exercises.findIndex(x => !x.sets.some(hasData));
-    if (firstUndone !== -1 && t.exercises.indexOf(e) > firstUndone) { haptic(8); return; }
-  }
-  state.currentExerciseId = id;
-  state.view = 'exercise';
-  render();
-  // Провалились в упражнение из программы — подход открывается сразу:
-  // редактируем первый пустой предзаданный подход, счётчик подходов не растёт
-  if (t && t.planRef && e && e.sets.length &&
-      e.sets.every(s => s.weight == null && s.reps == null && s.distance == null)) {
-    setTimeout(() => {
-      if (state.view !== 'exercise' || state.currentExerciseId !== id) return;
-      const cur = getCurrentExercise();
-      if (!cur) return;
-      const empty = cur.sets.find(s => s.weight == null && s.reps == null && s.distance == null);
-      if (empty) editSet(empty.id); else openAddSet();
-    }, 350);
-  }
+  state.currentExerciseId = id; state.view = 'exercise'; render();
 }
 function backToTraining() {
   state.view = 'training'; state.currentExerciseId = null; render();
 }
 function backToHomeOrAll() {
-  state.currentExerciseId = null;
-  // Тренировка из плана: назад — в недели программы, с раскрытой той же неделей
-  const t = getCurrentTraining();
-  if (t && t.planRef) {
-    const gender = Object.keys(PROGRAMS).find(g => (PROGRAMS[g] || []).some(p => p.title === t.planRef.program));
-    if (gender) {
-      state.programsGender = gender;
-      const idx = (PROGRAMS[gender] || []).findIndex(p => p.title === t.planRef.program);
-      if (idx !== -1) {
-        state.programIndex = idx;
-        state.planOpenWeek = t.planRef.week;
-        state.currentTrainingId = null;
-        state.view = 'plan';
-        render();
-        window.scrollTo(0, 0); // возврат на план — тоже с самого верха
-        return;
-      }
-    }
-  }
-  state.currentTrainingId = null;
+  state.currentTrainingId = null; state.currentExerciseId = null;
   state.view = 'home';
   render();
 }
@@ -1817,16 +1870,8 @@ function handleSwipeBack() {
   if (exPreviewOpen) { closeExPreview(); return; }
   if (state.modal) {
     closeModal();
-  } else if (state.view === 'exercise') {
-    backToTraining();
-  } else if (state.view === 'training') {
-    backToHomeOrAll();
-  } else if (state.view === 'program_detail') {
-    backToProgramsList();
-  } else if (state.view === 'plan') {
-    state.view = 'program_detail'; render();
-  } else if (state.view === 'programs' || state.view === 'progress' || state.view === 'all') {
-    goHome();
+  } else if (state.view !== 'home') {
+    goBack(); // возврат ровно туда, откуда пришли
   }
 }
 
@@ -1978,7 +2023,7 @@ function handleAddTraining(ev) {
   if (!title) { alert('Выбери хотя бы одну группу мышц'); return; }
 
   const newTraining = {
-    id: uid(), title: title, date: fd.get('date'),
+    id: uid(), createdAt: new Date().toISOString(), title: title, date: fd.get('date'),
     bodyWeight: parseFloat(fd.get('bodyWeight')) || null, exercises: []
   };
 
@@ -2016,6 +2061,7 @@ function repeatTraining(id, el) {
   if (!srcTraining) return;
   const copy = {
     id: uid(),
+    createdAt: new Date().toISOString(),
     title: srcTraining.title,
     date: localIsoDate(),
     bodyWeight: null,
@@ -2453,12 +2499,7 @@ function handleSet(ev, editId) {
   if (editId) {
     const s = e.sets.find(x => x.id === editId);
     if (!s) { closeModal(); render(); return; } // подход удалён (другим устройством) — не падаем
-    // Отдых засекается и при заполнении предсозданного пустого подхода из
-    // программы; повторная правка уже заполненного подхода отсчёт не трогает
-    const wasEmpty = s.weight == null && s.reps == null && s.distance == null && s.notes == null;
-    const nowFilled = data.weight != null || data.reps != null || data.distance != null || data.notes != null;
     Object.assign(s, data);
-    if (wasEmpty && nowFilled) startTimer(REST_SECONDS_DEFAULT);
   } else {
     e.sets.push({ id: uid(), ...data });
     startTimer(REST_SECONDS_DEFAULT);
@@ -2518,8 +2559,7 @@ function playBeep() {
   } catch (_) {}
 }
 
-// Отдых по умолчанию — 90 секунд (раньше было 180)
-const REST_SECONDS_DEFAULT = 90;
+const REST_SECONDS_DEFAULT = 180;
 
 function startTimer(seconds) {
   getAudioCtx(); // пробуждаем звук из жеста пользователя — иначе на iOS тик не прозвучит
@@ -2570,45 +2610,66 @@ function restoreTimer() {
   } catch (e) {}
 }
 
+// Карточка отдыха (правки 1-2): на экране упражнения стоит между подходами
+// и «+ Добавить подход», на остальных экранах — плавающая плашка над фаб-кнопкой.
+// Синий градиент — пока идёт отсчёт (время по центру, «+30 сек» и «Пропустить»
+// справа); после нуля плашка зеленеет: слева «Отдых окончен», справа
+// «Продолжить» — следующий подход у того упражнения, где отдых был засечён
 function renderTimer() {
-  // Старый полноэкранный оверлей удалён: отдых показывается компактным
-  // окошком в списке подходов (viewExercise). Если такой оверлей остался
-  // от прошлой версии приложения — снимаем его
-  const legacy = document.getElementById('timer-overlay');
-  if (legacy) legacy.remove();
-  const box = document.getElementById('rest-timer-window');
-  if (!box) return;
-  if (!state.timer.deadline) { box.remove(); return; }
+  const slot = document.getElementById('rest-timer-slot');
+  const onExercise = state.view === 'exercise' && !!slot;
+  let el = $('#timer-overlay');
+  if (!state.timer || !state.timer.deadline) {
+    if (el) { el.innerHTML = ''; el.classList.remove('open'); }
+    if (slot) slot.innerHTML = '';
+    return;
+  }
   const remaining = getTimerRemaining();
-  box.classList.toggle('done', remaining <= 0);
-  if (remaining > 0) {
+  const done = remaining <= 0;
+  let inner;
+  if (!done) {
     const m = Math.floor(remaining / 60); const s = remaining % 60;
-    box.innerHTML = `<span class="rest-timer-time">${m}:${String(s).padStart(2,'0')}</span>` +
-      `<button class="rest-timer-btn" onclick="addRestSeconds(30)">+30 сек</button>` +
-      `<button class="rest-timer-btn ghost" onclick="stopTimer()">Пропустить</button>`;
+    inner = `<div class="rest-timer-time">${m}:${String(s).padStart(2, '0')}</div>` +
+      `<button class="rest-timer-btn ghost" onclick="extendRest(30)">+30 сек</button>` +
+      `<button class="rest-timer-btn" onclick="stopTimer()">Пропустить</button>`;
   } else {
-    box.innerHTML = `<span class="rest-timer-time done">Отдых окончен</span>` +
-      `<button class="rest-timer-btn" onclick="addRestSeconds(30)">+30 сек</button>` +
-      `<button class="rest-timer-btn primary" onclick="nextSetFromTimer()">Следующий подход</button>`;
+    inner = `<div class="rest-timer-time done">Отдых окончен</div>` +
+      `<button class="rest-timer-btn primary" onclick="nextSetFromTimer()">Продолжить</button>`;
+  }
+  const card = `<div class="rest-timer${done ? ' done' : ''}">${inner}</div>`;
+  if (onExercise) {
+    slot.innerHTML = card;
+    if (el) { el.innerHTML = ''; el.classList.remove('open'); }
+  } else {
+    if (!el) { el = document.createElement('div'); el.id = 'timer-overlay'; document.body.appendChild(el); }
+    el.innerHTML = card;
+    el.classList.add('open');
+    if (slot) slot.innerHTML = '';
   }
 }
 
-// Плюс 30 секунд к текущему отдыху
-function addRestSeconds(n) {
+// «+30 сек»: продлевает дедлайн и сохраняет состояние — переживает перезапуск
+function extendRest(seconds) {
   if (!state.timer.deadline) return;
-  state.timer.deadline += n * 1000;
-  state.timer.total += n;
+  state.timer.deadline += seconds * 1000;
+  state.timer.total = Math.max(state.timer.total || 0, Math.round((state.timer.deadline - Date.now()) / 1000));
   saveTimerState();
-  startTimerTicker(); // после нуля тикер остановлен — «+30 сек» запускает его заново
+  haptic(10);
   renderTimer();
 }
-
 function nextSetFromTimer() {
+  const { trainingId, exerciseId } = state.timer;
   stopTimer();
-  render();
-  // Окошко таймера живёт только на экране упражнения, где отдых засечён,
-  // поэтому «Следующий подход» открывается здесь же — без прыжков по экранам
-  if (state.view === 'exercise') openAddSet();
+  // Таймер живёт на всех экранах: за время отдыха пользователь мог уйти
+  // на главную. «Продолжить» открывает подход для того упражнения, где отдых
+  // был засечён, а не для того, которое случайно открыто сейчас
+  if (trainingId && state.trainings.some(t => t.id === trainingId)) {
+    state.currentTrainingId = trainingId;
+    state.currentExerciseId = exerciseId || null;
+    state.view = 'training';
+    render();
+  }
+  openAddSet();
 }
 
 // ============ ПРОПУСК В СПОРТЗАЛ ============
@@ -3231,6 +3292,7 @@ function doImportFromText() {
   if (!parsed.length) { alert('Не удалось распознать тренировки'); return; }
   showConfirm(`Найдено ${parsed.length} тренировок. Добавить их к текущим?`).then(ok => {
     if (!ok) return;
+    parsed.forEach(t => { if (!t.createdAt) t.createdAt = new Date().toISOString(); });
     state.trainings.push(...parsed); persist(); closeModal(); render(); alert(`Добавлено тренировок: ${parsed.length}`);
   });
 }
@@ -3311,3 +3373,17 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('online', () => { if (currentUser) syncFromCloud(); });
 
 render();
+
+// ============ ОБЁРТКИ ПЕРЕХОДОВ (правка 3) ============
+// Каждый переход на экран запоминает снимок текущего — для свайпа назад.
+// Обёртка не ломает сигнатуры: аргументы проходят насквозь
+(function () {
+  const navFns = ['openAllTrainings', 'openPrograms', 'openProgramsList', 'openProgramDetail',
+                  'openPlanScreen', 'openTraining', 'openExercise', 'showProgress',
+                  'startProgramWorkout', 'handleAddTraining', 'repeatTraining', 'nextSetFromTimer'];
+  for (const fn of navFns) {
+    const orig = window[fn];
+    if (typeof orig !== 'function') { console.warn('nav wrap: нет функции', fn); continue; }
+    window[fn] = function (...args) { pushNav(); return orig.apply(this, args); };
+  }
+})();
