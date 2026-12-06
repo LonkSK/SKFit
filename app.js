@@ -165,6 +165,7 @@ function sanitizeTrainings(list) {
     .filter(t => t && typeof t.id === 'string' && typeof t.date === 'string')
     .map(t => ({
       id: t.id,
+      createdAt: typeof t.createdAt === 'string' ? t.createdAt : null,
       // Правка 18: место в программе (неделя и слот A/B) — без проброса
       // прогресс недель стирался бы при каждом перезапуске и синхронизации
       planRef: sanitizePlanRef(t.planRef),
@@ -447,6 +448,7 @@ async function signIn() {
   const { data } = await sb.auth.getSession();
   currentUser = data.session.user;
   state.trainings = [];
+  navHistory.length = 0;
   state.view = 'home';
   loadLocal();
   render();
@@ -458,6 +460,7 @@ async function signOut() {
   try { await sb.auth.signOut(); } catch (e) { console.error('signout error', e); }
   currentUser = null;
   state.trainings = [];
+  navHistory.length = 0;
   state.view = 'home';
   closeModal();
   render();
@@ -908,6 +911,21 @@ function startPlanSlot(week, slot) {
   startProgramWorkout(slot === 'A' ? 0 : 1, ph, week, slot);
 }
 
+function planInfoKey(title) {
+  return 'skfit_planinfo_' + String(title || '').slice(0, 80);
+}
+function isPlanInfoDismissed(title) {
+  try { return localStorage.getItem(planInfoKey(title)) === '1'; } catch (e) { return false; }
+}
+function closePlanInfo() {
+  haptic(12);
+  try {
+    const p = getCurrentProgram();
+    if (p) localStorage.setItem(planInfoKey(p.title), '1');
+  } catch (e) {}
+  render();
+}
+
 function viewPlan() {
   const p = getCurrentProgram();
   if (p.stub) { openProgramStub(); return ''; }
@@ -961,15 +979,17 @@ function viewPlan() {
 
   return `
     <header class="header">
-      <button class="icon-btn" onclick="backToProgramsList()">‹</button>
+      <button class="icon-btn" onclick="goBack()">‹</button>
       <h1>План: ${escapeHtml(p.title)}</h1>
       <div style="width:40px"></div>
     </header>
     <main class="content">
-      <div class="prog-hero">
+      ${isPlanInfoDismissed(p.title) ? '' : `
+      <div class="prog-hero plan-info">
+        <button class="plan-info-close" onclick="closePlanInfo()" aria-label="Закрыть подсказку">✕</button>
         <div class="prog-badge">12 недель · пройдено ${doneTotal} из 24</div>
         <p class="prog-about">Тренировки открываются по очереди: каждая следующая — после того, как пройдена предыдущая. Удерживайте название упражнения, чтобы посмотреть технику.</p>
-      </div>
+      </div>`}
       ${weeksHtml}
       ${doneTotal === 24 ? '<div class="plan-finished">Программа пройдена целиком — отличная работа!</div>' : ''}
     </main>`;
@@ -987,7 +1007,7 @@ function viewPrograms() {
   `).join('');
   return `
     <header class="header">
-      <button class="icon-btn" onclick="goHome()">‹</button>
+      <button class="icon-btn" onclick="goBack()">‹</button>
       <h1>Готовые программы</h1>
       <div style="width:40px"></div>
     </header>
@@ -1004,7 +1024,7 @@ function viewProgramsList() {
   const title = section ? section.title : 'Программы';
   return `
     <header class="header">
-      <button class="icon-btn" onclick="backToPrograms()">‹</button>
+      <button class="icon-btn" onclick="goBack()">‹</button>
       <h1>${title}</h1>
       <div style="width:40px"></div>
     </header>
@@ -1080,7 +1100,7 @@ function viewProgramDetail() {
 
   return `
     <header class="header">
-      <button class="icon-btn" onclick="backToProgramsList()">‹</button>
+      <button class="icon-btn" onclick="goBack()">‹</button>
       <h1>${escapeHtml(p.title)}</h1>
       <div style="width:40px"></div>
     </header>
@@ -1182,6 +1202,7 @@ function startProgramWorkout(wIdx, phIdx, planWeek, planSlot) {
   haptic(20);
   const training = {
     id: uid(),
+    createdAt: new Date().toISOString(),
     title: formatTitle(`${p.title} - ${w.name}`),
     date: localIsoDate(),
     bodyWeight: null,
@@ -1206,11 +1227,79 @@ function startProgramWorkout(wIdx, phIdx, planWeek, planSlot) {
   render();
 }
 
+// ============ ВИДЖЕТ «МОИ АКТИВНЫЕ ПРОГРАММЫ» (правки 4-5) ============
+// Карточка на главной под «Динамикой веса»: название активной программы
+// и линия из 24 отрезков — по одному на слот плана, пройденные закрашены.
+// Активной считается программа, из которой есть тренировки с planRef;
+// при нескольких — та, где последняя тренировка. Тап открывает план.
+function findProgramByTitle(title) {
+  for (const g of Object.keys(PROGRAMS)) {
+    const idx = (PROGRAMS[g] || []).findIndex(p => p.title === title);
+    if (idx >= 0) return { gender: g, index: idx };
+  }
+  return null;
+}
+
+function getActiveProgramInfo() {
+  let best = null;
+  for (const t of state.trainings) {
+    if (!t.planRef || !t.planRef.program) continue;
+    const ts = t.createdAt || (t.date ? t.date + 'T00:00:00' : '');
+    if (!best || ts > best.ts) best = { title: t.planRef.program, ts };
+  }
+  return best;
+}
+
+function renderActiveProgramsWidget() {
+  const info = getActiveProgramInfo();
+  if (!info) {
+    return `<div class="active-programs-card" onclick="openPrograms()">
+      <div class="apc-title">Мои активные программы</div>
+      <div class="apc-empty">Нет активных программ</div>
+    </div>`;
+  }
+  const done = planDoneCount(info.title);
+  let track = '';
+  for (let w = 1; w <= 12; w++) {
+    for (const slot of ['A', 'B']) {
+      track += `<span class="apc-seg${planSlotInfo(info.title, w, slot).done ? ' done' : ''}"></span>`;
+    }
+  }
+  return `<div class="active-programs-card" onclick="openPlanFromWidget()">
+    <div class="apc-title">Мои активные программы</div>
+    <div class="apc-name">${escapeHtml(info.title)}</div>
+    <div class="apc-track">${track}</div>
+    <div class="apc-empty">Пройдено ${done} из 24</div>
+  </div>`;
+}
+
+function openPlanFromWidget() {
+  haptic(12);
+  const info = getActiveProgramInfo();
+  if (!info) { openPrograms(); return; }
+  const found = findProgramByTitle(info.title);
+  if (found) {
+    state.programsGender = found.gender;
+    state.programIndex = found.index;
+    openPlanScreen(); // при входе сама раскроет активную неделю
+  } else {
+    openPrograms();
+  }
+}
+
 function viewHome() {
   const weightDyn = getWeightDynamics();
   const heatmap = getHeatmap();
 
-  const sorted = [...state.trainings].sort((a, b) => new Date(b.date) - new Date(a.date));
+  // Правка 7: порядок в блоке — по дате создания записи, свежие сверху.
+  // Отредактированная старая тренировка не перепрыгивает в начало (метка
+  // createdAt проставляется один раз при создании); у записей без метки
+  // (импорт JSON, старые версии кэша) — откат к дате тренировки
+  const sorted = [...state.trainings].sort((a, b) => {
+    const ta = a.createdAt || (a.date ? a.date + 'T00:00:00' : '');
+    const tb = b.createdAt || (b.date ? b.date + 'T00:00:00' : '');
+    return new Date(tb) - new Date(ta);
+  });
   const recentHtml = renderTrainingList(sorted.slice(0, 3));
 
   return `
@@ -1242,10 +1331,11 @@ function viewHome() {
         <!-- Динамика веса -->
         <div class="stat-card stat-card-full weight-card">
           <div class="stat-label weight-label">Динамика веса</div>
-          <div class="weight-history">${weightDyn.historyHtml}</div>
-          <div class="weight-diff">${weightDyn.diffHtml}</div>
+          <div class="weight-history">${weightDyn.historyHtml}${weightDyn.diffHtml !== '—' ? `<span class="weight-diff">${weightDyn.diffHtml}</span>` : ''}</div>
         </div>
       </div>
+
+      ${renderActiveProgramsWidget()}
 
       <!-- КАЛЕНДАРЬ -->
       ${heatmap}
@@ -1266,7 +1356,7 @@ function viewAllTrainings() {
   const sorted = [...state.trainings].sort((a, b) => new Date(b.date) - new Date(a.date));
   return `
     <header class="header">
-      <button class="icon-btn" onclick="goHome()">‹</button>
+      <button class="icon-btn" onclick="goBack()">‹</button>
       <h1>Все тренировки</h1>
       <div style="width:40px"></div>
     </header>
@@ -1281,7 +1371,7 @@ function viewTraining() {
   if (!t) { state.view = 'home'; return viewHome(); }
   return `
     <header class="header">
-      <button class="icon-btn" onclick="backToHomeOrAll()">‹</button>
+      <button class="icon-btn" onclick="goBack()">‹</button>
       <h1>${escapeHtml(t.title)}</h1>
       <div style="width:40px"></div>
     </header>
@@ -1304,7 +1394,10 @@ function viewTraining() {
       ${t.exercises.length === 0 ? '<p class="muted">Нет упражнений. Добавь первое!</p>' : t.exercises.map(e => `
         <div class="swipe-container" data-exercise-id="${e.id}">
           <button class="delete-action" onclick="event.stopPropagation(); deleteExercise('${e.id}', this.closest('.swipe-container'))">Удалить</button>
-          <div class="swipe-content list-item" onclick="handleListItemClick(event, 'openExercise', '${e.id}')">
+          <div class="swipe-content list-item" data-exname="${escapeHtml(e.name)}" oncontextmenu="return false"
+            ontouchstart="startTrainingExPreview(event, this)" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)"
+            onmousedown="startTrainingExPreview(event, this)" onmouseup="endExPreview()" onmouseleave="endExPreview()"
+            onclick="handleListItemClick(event, 'openExercise', '${e.id}')">
             <div class="list-item-main">
               <div class="list-item-title">${escapeHtml(e.name)}</div>
               <div class="list-item-sub">${e.sets.length ? summarySets(e.sets) : 'нет подходов'}</div>
@@ -1325,7 +1418,7 @@ function viewExercise() {
   const prev = getPreviousSetsForExercise(e.name, t.id);
   return `
     <header class="header">
-      <button class="icon-btn" onclick="backToTraining()">‹</button>
+      <button class="icon-btn" onclick="goBack()">‹</button>
       <h1>${escapeHtml(e.name)}</h1>
       <div style="width:40px"></div>
     </header>
@@ -1347,11 +1440,26 @@ function viewExercise() {
               ${s.notes ? `<div class="list-item-sub">${escapeHtml(s.notes)}</div>` : ''}
             </div>
           </div>
-        </div>
-      `).join('')}
-      <button class="secondary" onclick="openAddSet()">+ Добавить подход</button>
+        </div>${timerSlotAfterSet(s.id)}
+      `).join('')}${timerSlotAtBottom(e)}
+      <button class="secondary" onclick="openAddSet()">Добавить подход</button>
+      <!-- Правка 23: облачко «Как делать упражнение» — тап открывает то же превью техники, что и долгий тап в списках -->
+      <button class="ex-howto-btn" data-exname="${escapeHtml(e.name)}" onclick="showExPreview(this.dataset.exname, true)">Как делать упражнение</button>
     </main>
   `;
+}
+
+// Карточка отдыха встаёт сразу после сохранённого подхода (якорь таймера).
+// Якорь удалён или стоит последним — карточка в нижнем слоте,
+// перед «Добавить подход»
+function timerSlotAfterSet(setId) {
+  const anchor = state.timer && state.timer.anchorSetId;
+  return anchor === setId ? '<div id="rest-timer-slot"></div>' : '';
+}
+function timerSlotAtBottom(e) {
+  const anchor = state.timer && state.timer.anchorSetId;
+  const pos = anchor ? e.sets.findIndex(s => s.id === anchor) : -1;
+  return (pos < 0 || pos >= e.sets.length - 1) ? '<div id="rest-timer-slot"></div>' : '';
 }
 
 function viewProgress() {
@@ -1359,7 +1467,7 @@ function viewProgress() {
   if (names.length === 0) {
     return `
       <header class="header">
-        <button class="icon-btn" onclick="goHome()">‹</button>
+        <button class="icon-btn" onclick="goBack()">‹</button>
         <h1>Прогресс</h1>
         <div style="width:40px"></div>
       </header>
@@ -1372,7 +1480,7 @@ function viewProgress() {
   const sortedHistory = [...points].reverse();
   return `
     <header class="header">
-      <button class="icon-btn" onclick="goHome()">‹</button>
+      <button class="icon-btn" onclick="goBack()">‹</button>
       <h1>Прогресс</h1>
       <div style="width:40px"></div>
     </header>
@@ -1437,6 +1545,45 @@ function renderChart(points) {
 }
 
 // ============ NAV ============
+// ============ ИСТОРИЯ ПЕРЕХОДОВ (правка 3) ============
+// Каждый переход запоминает снимок экрана, с которого ушли. Свайп с края
+// снимает верхнюю запись и возвращает ровно на предыдущий экран — с той же
+// раскрытой неделей плана, выбранным разделом программ и позицией прокрутки.
+let navHistory = [];
+function navSnapshot() {
+  return {
+    view: state.view,
+    currentTrainingId: state.currentTrainingId,
+    currentExerciseId: state.currentExerciseId,
+    programIndex: state.programIndex,
+    programsGender: state.programsGender,
+    planOpenWeek: state.planOpenWeek,
+    programPhase: state.programPhase,
+    scrollY: window.scrollY
+  };
+}
+function pushNav() {
+  try {
+    navHistory.push(navSnapshot());
+    if (navHistory.length > 60) navHistory.shift();
+  } catch (e) {}
+}
+// Кнопки «‹» и свайп с края ходят по одному стеку: поп-снимок — ровно тот
+// экран, с которого был переход. Стек пуст — возврат на главную
+function goBack() {
+  const snap = navHistory.pop();
+  if (!snap) { goHome(); return; }
+  state.view = snap.view;
+  state.currentTrainingId = snap.currentTrainingId;
+  state.currentExerciseId = snap.currentExerciseId;
+  state.programIndex = snap.programIndex;
+  state.programsGender = snap.programsGender;
+  state.planOpenWeek = snap.planOpenWeek;
+  state.programPhase = snap.programPhase;
+  render();
+  requestAnimationFrame(() => window.scrollTo(0, snap.scrollY || 0));
+}
+
 function goHome() {
   state.view = 'home'; state.currentTrainingId = null; state.currentExerciseId = null; render();
 }
@@ -1740,18 +1887,8 @@ function handleSwipeBack() {
   if (exPreviewOpen) { closeExPreview(); return; }
   if (state.modal) {
     closeModal();
-  } else if (state.view === 'exercise') {
-    backToTraining();
-  } else if (state.view === 'training') {
-    backToHomeOrAll();
-  } else if (state.view === 'program_detail') {
-    backToProgramsList();
-  } else if (state.view === 'plan') {
-    state.view = 'program_detail'; render();
-  } else if (state.view === 'programs_list') {
-    backToPrograms();
-  } else if (state.view === 'programs' || state.view === 'progress' || state.view === 'all') {
-    goHome();
+  } else if (state.view !== 'home') {
+    goBack(); // возврат ровно туда, откуда пришли
   }
 }
 
@@ -1903,7 +2040,7 @@ function handleAddTraining(ev) {
   if (!title) { alert('Выбери хотя бы одну группу мышц'); return; }
 
   const newTraining = {
-    id: uid(), title: title, date: fd.get('date'),
+    id: uid(), createdAt: new Date().toISOString(), title: title, date: fd.get('date'),
     bodyWeight: parseFloat(fd.get('bodyWeight')) || null, exercises: []
   };
 
@@ -1941,6 +2078,7 @@ function repeatTraining(id, el) {
   if (!srcTraining) return;
   const copy = {
     id: uid(),
+    createdAt: new Date().toISOString(),
     title: srcTraining.title,
     date: localIsoDate(),
     bodyWeight: null,
@@ -2210,6 +2348,24 @@ function startProgExPreview(ev, row, name) {
   }, 500);
 }
 
+// Долгий тап по строке упражнения в списке тренировки: то же превью техники,
+// без кнопки «Добавить» — упражнение уже в тренировке. Имя берём из dataset
+// строки (data-exname) — кавычки в названии безопасны.
+// Свайп не мешает: движение пальца отменяет таймер превью, а клик сразу
+// после открытия гасится через suppressClickUntil в showExPreview
+function startTrainingExPreview(ev, row) {
+  cancelExPress();
+  const name = row && row.dataset ? row.dataset.exname : null;
+  if (!name) return;
+  preloadExImage(name);
+  const t = ev.touches ? ev.touches[0] : ev;
+  exPressX = t.clientX; exPressY = t.clientY;
+  exPressTimer = setTimeout(() => {
+    exPressTimer = null;
+    showExPreview(name, true);
+  }, 500);
+}
+
 function exOptionClick(idx) {
   // Клик, пришедший сразу после отпускания долгого тапа,
   // не должен добавлять упражнение — превью уже открыто
@@ -2226,6 +2382,7 @@ function closeExPreview() {
 function showExPreview(name, noAdd) {
   closeExPreview();
   exPreviewOpen = true;
+  suppressClickUntil = Date.now() + 400; // клик от отпускания пальца после долгого тапа не открывает строку под превью
   haptic(12); // короткий тик, как у iOS-поповера
 
   const addIdx = noAdd ? -1 : exPickerNames.indexOf(name);
@@ -2334,7 +2491,7 @@ function openAddSet(existing) {
   const repsVal = base.reps != null ? base.reps : '';
   const distanceVal = base.distance != null ? base.distance : '';
   openModal(`
-    <h2>${existing ? 'Изменить подход' : 'Новый подход'}</h2>
+    <h2>${existing ? (isPresetEmpty(existing) ? 'Заполнить подход' : 'Изменить подход') : 'Новый подход'}</h2>
     ${prev ? `<p class="muted">Прошлый раз (${formatShortDate(prev.date)}): ${prev.sets.map(setText).join(', ')}</p>` : ''}
     <form onsubmit="handleSet(event, '${existing ? existing.id : ''}')">
       ${isRunning ? `
@@ -2373,15 +2530,29 @@ function handleSet(ev, editId) {
   ev.preventDefault();
   const e = getCurrentExercise();
   if (!e) { closeModal(); render(); return; } // упражнение исчезло (синхронизация) — выходим без падения
+  const t = getCurrentTraining(); // тренировка нужна для правила завершения (правка 22)
   const fd = new FormData(ev.target);
   const data = { weight: parseFloat(fd.get('weight')) || null, reps: parseInt(fd.get('reps'), 10) || null, distance: parseFloat(fd.get('distance')) || null, notes: (fd.get('notes') || '').trim() || null };
   if (editId) {
     const s = e.sets.find(x => x.id === editId);
     if (!s) { closeModal(); render(); return; } // подход удалён (другим устройством) — не падаем
+    // Пустая строка из плана, которую только что заполнили, — это выполненный
+    // подход: запускаем отдых и ставим карточку сразу после неё.
+    // Правка уже заполненного подхода (цифры, заметка) отдых не перезапускает
+    const wasEmpty = s.weight == null && s.reps == null && s.distance == null;
+    const filled = data.weight != null || data.reps != null || data.distance != null;
     Object.assign(s, data);
+    // Правка 22: заполнен последний подход последнего упражнения тренировки
+    // из плана — тренировка окончена. Отдых не запускаем: экран сразу
+    // открывает план программы со списком тренировок
+    if (wasEmpty && filled && isWorkoutFinished(t, e)) { persist(); closeModal(); goToProgramPlan(t); return; }
+    if (wasEmpty && filled) startTimer(REST_SECONDS_DEFAULT, s.id);
   } else {
-    e.sets.push({ id: uid(), ...data });
-    startTimer(REST_SECONDS_DEFAULT);
+    const ns = { id: uid(), ...data };
+    e.sets.push(ns);
+    // Правка 22: см. комментарий в ветке выше
+    if (isWorkoutFinished(t, e)) { persist(); closeModal(); goToProgramPlan(t); return; }
+    startTimer(REST_SECONDS_DEFAULT, ns.id);
   }
   persist(); closeModal(); render();
 }
@@ -2407,7 +2578,8 @@ function saveTimerState() {
     if (state.timer.deadline) {
       localStorage.setItem(TIMER_KEY, JSON.stringify({
         deadline: state.timer.deadline, total: state.timer.total,
-        trainingId: state.timer.trainingId, exerciseId: state.timer.exerciseId
+        trainingId: state.timer.trainingId, exerciseId: state.timer.exerciseId,
+        anchorSetId: state.timer.anchorSetId || null
       }));
     } else {
       localStorage.removeItem(TIMER_KEY);
@@ -2438,14 +2610,16 @@ function playBeep() {
   } catch (_) {}
 }
 
-const REST_SECONDS_DEFAULT = 180;
+// Отдых по умолчанию — 90 секунд
+const REST_SECONDS_DEFAULT = 90;
 
-function startTimer(seconds) {
+function startTimer(seconds, anchorSetId) {
   getAudioCtx(); // пробуждаем звук из жеста пользователя — иначе на iOS тик не прозвучит
   if (state.timer.intervalId) clearInterval(state.timer.intervalId);
   const ex = getCurrentExercise();
   state.timer = { deadline: Date.now() + seconds * 1000, total: seconds, intervalId: null,
-                  trainingId: state.currentTrainingId, exerciseId: ex ? ex.id : null };
+                  trainingId: state.currentTrainingId, exerciseId: ex ? ex.id : null,
+                  anchorSetId: anchorSetId || null };
   saveTimerState();
   startTimerTicker();
   renderTimer();
@@ -2480,7 +2654,8 @@ function restoreTimer() {
     const t = JSON.parse(raw);
     if (t.deadline && t.deadline > Date.now()) {
       state.timer = { deadline: t.deadline, total: t.total, intervalId: null,
-                      trainingId: t.trainingId || null, exerciseId: t.exerciseId || null };
+                      trainingId: t.trainingId || null, exerciseId: t.exerciseId || null,
+                      anchorSetId: t.anchorSetId || null };
       startTimerTicker();
       renderTimer();
     } else {
@@ -2489,31 +2664,125 @@ function restoreTimer() {
   } catch (e) {}
 }
 
+// Карточка отдыха живёт ТОЛЬКО на экране упражнения — между подходами
+// и «Добавить подход». На остальных экранах карточки нет: отсчёт продолжается
+// в фоне, звук и виброотклик срабатывают, а карточка появится, когда вернётесь
+// к упражнению. Синий градиент — пока идёт отсчёт (время по центру, «+30 сек»
+// и «Пропустить» справа; «Пропустить» открывает следующий подход, как и
+// «Продолжить», только без ожидания); после нуля плашка зеленеет: слева «Отдых окончен»,
+// справа «+30 сек» и «Продолжить» — следующий подход у того упражнения, где отдых засечён
 function renderTimer() {
-  let el = $('#timer-overlay'); if (!el) { el = document.createElement('div'); el.id = 'timer-overlay'; document.body.appendChild(el); }
-  if (!state.timer.deadline) { el.innerHTML = ''; el.classList.remove('open'); return; }
+  // Плавающая плашка внизу экрана больше не используется — убираем остаток,
+  // если он остался от прошлой сессии
+  const stale = document.getElementById('timer-overlay');
+  if (stale) stale.remove();
+  const slot = document.getElementById('rest-timer-slot');
+  if (!slot || state.view !== 'exercise') { if (slot) slot.innerHTML = ''; return; }
+  if (!state.timer || !state.timer.deadline) { slot.innerHTML = ''; return; }
   const remaining = getTimerRemaining();
-  let displayText = ''; let ovalClass = 'timer-oval';
-  if (remaining > 0) {
+  const done = remaining <= 0;
+  // Пока идёт отсчёт, меняем только цифры: перестройка DOM каждую секунду
+  // перезапускала анимацию появления карточки — она мигала на каждом тике
+  const existing = slot.querySelector('.rest-timer');
+  if (existing && !existing.classList.contains('done') && !done) {
+    const timeEl = existing.querySelector('.rest-timer-time');
+    if (timeEl) {
+      const m = Math.floor(remaining / 60); const s = remaining % 60;
+      timeEl.textContent = `${m}:${String(s).padStart(2, '0')}`;
+      return;
+    }
+  }
+  let inner;
+  if (!done) {
     const m = Math.floor(remaining / 60); const s = remaining % 60;
-    displayText = `${m}:${String(s).padStart(2,'0')}`;
-  } else { displayText = 'Работаем'; ovalClass += ' done'; }
-  el.innerHTML = `<div class="${ovalClass}">${displayText}</div><button class="timer-btn-main" onclick="nextSetFromTimer()">Следующий подход</button><button class="timer-btn-secondary" onclick="stopTimer()">Пропустить отдых</button>`;
-  el.classList.add('open');
+    inner = `<div class="rest-timer-time">${m}:${String(s).padStart(2, '0')}</div>` +
+      `<button class="rest-timer-btn ghost" onclick="extendRest(30)">+30 сек</button>` +
+      `<button class="rest-timer-btn" onclick="nextSetFromTimer()">Пропустить</button>`;
+  } else {
+    inner = `<div class="rest-timer-time done">Отдых окончен</div>` +
+      `<button class="rest-timer-btn ghost" onclick="extendRest(30)">+30 сек</button>` +
+      `<button class="rest-timer-btn primary" onclick="nextSetFromTimer()">Продолжить</button>`;
+  }
+  slot.innerHTML = `<div class="rest-timer${done ? ' done' : ''}">${inner}</div>`;
+}
+
+// «+30 сек»: продлевает дедлайн и сохраняет состояние — переживает перезапуск
+function extendRest(seconds) {
+  if (!state.timer.deadline) return;
+  state.timer.deadline += seconds * 1000;
+  state.timer.total = Math.max(state.timer.total || 0, Math.round((state.timer.deadline - Date.now()) / 1000));
+  saveTimerState();
+  haptic(10);
+  // После нуля тикер остановлен — запускаем отсчёт заново:
+  // без этого «+30 сек» в зелёном состоянии не тикал бы
+  startTimerTicker();
+  renderTimer();
+}
+// Правка 22: тренировка из плана считается оконченной, когда заполнено
+// последнее упражнение в списке (все его подходы заполнены)
+function isWorkoutFinished(t, ex) {
+  if (!t || !t.planRef || !ex || !t.exercises.length) return false;
+  const last = t.exercises[t.exercises.length - 1];
+  return last.id === ex.id && !ex.sets.some(isPresetEmpty);
+}
+
+// Переход на план программы: программа берётся из planRef тренировки,
+// контекст упражнения сбрасывается, фоновой отсчёт гасится — и открывается
+// список тренировок программы, чтобы выбрать следующую
+function goToProgramPlan(t) {
+  const found = findProgramByTitle(t.planRef.program);
+  if (found) {
+    state.programsGender = found.gender;
+    state.programIndex = found.index;
+  }
+  state.currentTrainingId = null;
+  state.currentExerciseId = null;
+  stopTimer(); // отдых от последнего подхода больше не нужен
+  haptic(15);
+  openPlanScreen();
 }
 function nextSetFromTimer() {
   const { trainingId, exerciseId } = state.timer;
+  // Следующий пустой подход из плана — окно «Заполнить подход», лишних строк
+  // сверх заготовленных не появляется. В свободной тренировке — новый подход
+  const t = trainingId ? state.trainings.find(x => x.id === trainingId) : null;
+  const ex = t && exerciseId ? t.exercises.find(x => x.id === exerciseId) : null;
+  const nextEmpty = ex ? ex.sets.find(isPresetEmpty) : null;
   stopTimer();
-  // Оверлей таймера живёт на всех экранах: за время отдыха пользователь мог
-  // уйти на главную. «Следующий подход» открывается для того упражнения,
-  // где отдых был засечён, а не для того, которое случайно открыто сейчас
-  if (trainingId && state.trainings.some(t => t.id === trainingId)) {
-    state.currentTrainingId = trainingId;
-    state.currentExerciseId = exerciseId || null;
+  // Правка 20: в тренировке из плана, когда все подходы упражнения заполнены,
+  // «Продолжить» и «Пропустить» не открывают новый подход — упражнение
+  // завершено, и экран переключается на список упражнений тренировки
+  // (правка 21: раньше здесь был автопереход на следующее упражнение —
+  // теперь пользователь сам выбирает, к какому упражнению перейти).
+  // Правка 22: если завершено ПОСЛЕДНЕЕ упражнение тренировки, таймер уже
+  // остановлен, а экран сразу открывает план программы — со списком
+  // тренировок, чтобы выбрать следующую. В свободной тренировке правило
+  // не действует: там подходы добавляются по одному уже заполненными, и
+  // авто-переход сделал бы невозможным добавить второй подход
+  if (t && t.planRef && ex && !nextEmpty) {
+    if (isWorkoutFinished(t, ex)) { goToProgramPlan(t); return; }
+    state.currentTrainingId = t.id;
+    state.currentExerciseId = null;
     state.view = 'training';
     render();
+    return;
   }
-  openAddSet();
+  // За время отдыха пользователь мог уйти с экрана упражнения. «Продолжить»
+  // возвращает ровно на то упражнение, где отдых был засечён: подход сохранится
+  // туда, а карточка нового отдыха встанет сразу после только что сохранённого
+  // подхода — как и должно быть
+  if (t) {
+    state.currentTrainingId = t.id;
+    state.currentExerciseId = exerciseId || null;
+    state.view = 'exercise';
+    render();
+  }
+  openAddSet(nextEmpty || undefined);
+}
+
+// Заготовленная строка из плана, ещё не заполненная цифрами
+function isPresetEmpty(s) {
+  return s && s.weight == null && s.reps == null && s.distance == null;
 }
 
 // ============ ПРОПУСК В СПОРТЗАЛ ============
@@ -3136,6 +3405,7 @@ function doImportFromText() {
   if (!parsed.length) { alert('Не удалось распознать тренировки'); return; }
   showConfirm(`Найдено ${parsed.length} тренировок. Добавить их к текущим?`).then(ok => {
     if (!ok) return;
+    parsed.forEach(t => { if (!t.createdAt) t.createdAt = new Date().toISOString(); });
     state.trainings.push(...parsed); persist(); closeModal(); render(); alert(`Добавлено тренировок: ${parsed.length}`);
   });
 }
@@ -3207,7 +3477,7 @@ window.addEventListener('resize', () => {
 });
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) {
-    if (state.timer.deadline) renderTimer();
+    if (state.timer && state.timer.deadline) renderTimer();
     if (currentUser) syncFromCloud(); // подтягиваем облако при возврате в приложение
   }
 });
@@ -3216,3 +3486,17 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('online', () => { if (currentUser) syncFromCloud(); });
 
 render();
+
+// ============ ОБЁРТКИ ПЕРЕХОДОВ (правка 3) ============
+// Каждый переход на экран запоминает снимок текущего — для свайпа назад.
+// Обёртка не ломает сигнатуры: аргументы проходят насквозь
+(function () {
+  const navFns = ['openAllTrainings', 'openPrograms', 'openProgramsList', 'openProgramDetail',
+                  'openPlanScreen', 'openTraining', 'openExercise', 'showProgress',
+                  'startProgramWorkout', 'handleAddTraining', 'repeatTraining', 'nextSetFromTimer'];
+  for (const fn of navFns) {
+    const orig = window[fn];
+    if (typeof orig !== 'function') { console.warn('nav wrap: нет функции', fn); continue; }
+    window[fn] = function (...args) { pushNav(); return orig.apply(this, args); };
+  }
+})();
