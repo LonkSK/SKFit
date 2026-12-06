@@ -508,6 +508,15 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 .ex-preview-img { animation: ex-img-in .25s ease; }
 @keyframes ex-img-in { from { opacity: 0; } to { opacity: 1; } }
 .ex-preview-desc { font-size: 13px; color: var(--fg-2); line-height: 1.45; margin: 0; }
+/* Структурированное описание в превью: секции с нумерованными
+   заголовками и пунктами; **текст** пунктов подсвечен белым */
+.ex-desc-sec { margin-top: 12px; }
+.ex-desc-sec:first-child { margin-top: 0; }
+.ex-desc-sec-title { font-weight: 600; font-size: 13px; color: var(--fg); margin-bottom: 4px; }
+.ex-desc-sec ul { margin: 0; padding-left: 18px; }
+.ex-desc-sec li { font-size: 13px; color: var(--fg-2); line-height: 1.45; margin-bottom: 4px; }
+.ex-desc-sec li strong, .ex-preview-desc strong { color: var(--fg); font-weight: 600; }
+
 .ex-preview-actions { display: flex; gap: 8px; margin-top: 14px; }
 .ex-preview-actions button { flex: 1; padding: 12px; border-radius: 10px; border: none; font-size: 15px; font-weight: 600; font-family: inherit; cursor: pointer; }
 .ex-preview-add { background: var(--accent); color: #fff; }
