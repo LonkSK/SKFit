@@ -1437,12 +1437,24 @@ function viewExercise() {
               ${s.notes ? `<div class="list-item-sub">${escapeHtml(s.notes)}</div>` : ''}
             </div>
           </div>
-        </div>
-      `).join('')}
-      <div id="rest-timer-slot"></div>
+        </div>${timerSlotAfterSet(s.id)}
+      `).join('')}${timerSlotAtBottom(e)}
       <button class="secondary" onclick="openAddSet()">+ Добавить подход</button>
     </main>
   `;
+}
+
+// Карточка отдыха встаёт сразу после сохранённого подхода (якорь таймера).
+// Якорь удалён или стоит последним — карточка в нижнем слоте,
+// перед «+ Добавить подход»
+function timerSlotAfterSet(setId) {
+  const anchor = state.timer && state.timer.anchorSetId;
+  return anchor === setId ? '<div id="rest-timer-slot"></div>' : '';
+}
+function timerSlotAtBottom(e) {
+  const anchor = state.timer && state.timer.anchorSetId;
+  const pos = anchor ? e.sets.findIndex(s => s.id === anchor) : -1;
+  return (pos < 0 || pos >= e.sets.length - 1) ? '<div id="rest-timer-slot"></div>' : '';
 }
 
 function viewProgress() {
@@ -2455,7 +2467,7 @@ function openAddSet(existing) {
   const repsVal = base.reps != null ? base.reps : '';
   const distanceVal = base.distance != null ? base.distance : '';
   openModal(`
-    <h2>${existing ? 'Изменить подход' : 'Новый подход'}</h2>
+    <h2>${existing ? (isPresetEmpty(existing) ? 'Заполнить подход' : 'Изменить подход') : 'Новый подход'}</h2>
     ${prev ? `<p class="muted">Прошлый раз (${formatShortDate(prev.date)}): ${prev.sets.map(setText).join(', ')}</p>` : ''}
     <form onsubmit="handleSet(event, '${existing ? existing.id : ''}')">
       ${isRunning ? `
@@ -2499,10 +2511,17 @@ function handleSet(ev, editId) {
   if (editId) {
     const s = e.sets.find(x => x.id === editId);
     if (!s) { closeModal(); render(); return; } // подход удалён (другим устройством) — не падаем
+    // Пустая строка из плана, которую только что заполнили, — это выполненный
+    // подход: запускаем отдых и ставим карточку сразу после неё.
+    // Правка уже заполненного подхода (цифры, заметка) отдых не перезапускает
+    const wasEmpty = s.weight == null && s.reps == null && s.distance == null;
+    const filled = data.weight != null || data.reps != null || data.distance != null;
     Object.assign(s, data);
+    if (wasEmpty && filled) startTimer(REST_SECONDS_DEFAULT, s.id);
   } else {
-    e.sets.push({ id: uid(), ...data });
-    startTimer(REST_SECONDS_DEFAULT);
+    const ns = { id: uid(), ...data };
+    e.sets.push(ns);
+    startTimer(REST_SECONDS_DEFAULT, ns.id);
   }
   persist(); closeModal(); render();
 }
@@ -2528,7 +2547,8 @@ function saveTimerState() {
     if (state.timer.deadline) {
       localStorage.setItem(TIMER_KEY, JSON.stringify({
         deadline: state.timer.deadline, total: state.timer.total,
-        trainingId: state.timer.trainingId, exerciseId: state.timer.exerciseId
+        trainingId: state.timer.trainingId, exerciseId: state.timer.exerciseId,
+        anchorSetId: state.timer.anchorSetId || null
       }));
     } else {
       localStorage.removeItem(TIMER_KEY);
@@ -2562,12 +2582,13 @@ function playBeep() {
 // Отдых по умолчанию — 90 секунд
 const REST_SECONDS_DEFAULT = 90;
 
-function startTimer(seconds) {
+function startTimer(seconds, anchorSetId) {
   getAudioCtx(); // пробуждаем звук из жеста пользователя — иначе на iOS тик не прозвучит
   if (state.timer.intervalId) clearInterval(state.timer.intervalId);
   const ex = getCurrentExercise();
   state.timer = { deadline: Date.now() + seconds * 1000, total: seconds, intervalId: null,
-                  trainingId: state.currentTrainingId, exerciseId: ex ? ex.id : null };
+                  trainingId: state.currentTrainingId, exerciseId: ex ? ex.id : null,
+                  anchorSetId: anchorSetId || null };
   saveTimerState();
   startTimerTicker();
   renderTimer();
@@ -2602,7 +2623,8 @@ function restoreTimer() {
     const t = JSON.parse(raw);
     if (t.deadline && t.deadline > Date.now()) {
       state.timer = { deadline: t.deadline, total: t.total, intervalId: null,
-                      trainingId: t.trainingId || null, exerciseId: t.exerciseId || null };
+                      trainingId: t.trainingId || null, exerciseId: t.exerciseId || null,
+                      anchorSetId: t.anchorSetId || null };
       startTimerTicker();
       renderTimer();
     } else {
@@ -2662,18 +2684,28 @@ function extendRest(seconds) {
 }
 function nextSetFromTimer() {
   const { trainingId, exerciseId } = state.timer;
+  // Следующий пустой подход из плана — окно «Заполнить подход», лишних строк
+  // сверх заготовленных не появляется. В свободной тренировке — новый подход
+  const t = trainingId ? state.trainings.find(x => x.id === trainingId) : null;
+  const ex = t && exerciseId ? t.exercises.find(x => x.id === exerciseId) : null;
+  const nextEmpty = ex ? ex.sets.find(s => s.weight == null && s.reps == null && s.distance == null) : null;
   stopTimer();
   // За время отдыха пользователь мог уйти с экрана упражнения. «Продолжить»
   // возвращает ровно на то упражнение, где отдых был засечён: подход сохранится
   // туда, а карточка нового отдыха встанет сразу после только что сохранённого
   // подхода — как и должно быть
-  if (trainingId && state.trainings.some(t => t.id === trainingId)) {
-    state.currentTrainingId = trainingId;
+  if (t) {
+    state.currentTrainingId = t.id;
     state.currentExerciseId = exerciseId || null;
     state.view = 'exercise';
     render();
   }
-  openAddSet();
+  openAddSet(nextEmpty || undefined);
+}
+
+// Заготовленная строка из плана, ещё не заполненная цифрами
+function isPresetEmpty(s) {
+  return s && s.weight == null && s.reps == null && s.distance == null;
 }
 
 // ============ ПРОПУСК В СПОРТЗАЛ ============
