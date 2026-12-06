@@ -165,6 +165,9 @@ function sanitizeTrainings(list) {
     .filter(t => t && typeof t.id === 'string' && typeof t.date === 'string')
     .map(t => ({
       id: t.id,
+      // Правка 18: место в программе (неделя и слот A/B) — без проброса
+      // прогресс недель стирался бы при каждом перезапуске и синхронизации
+      planRef: sanitizePlanRef(t.planRef),
       title: formatTitle(typeof t.title === 'string' ? t.title : ''),
       date: /^\d{4}-\d{2}-\d{2}$/.test(t.date) ? t.date : localIsoDate(),
       bodyWeight: Number.isFinite(parseFloat(t.bodyWeight)) ? +t.bodyWeight : null,
@@ -746,6 +749,7 @@ function render() {
   else if (state.view === 'programs') app.innerHTML = viewPrograms();
   else if (state.view === 'programs_list') app.innerHTML = viewProgramsList();
   else if (state.view === 'program_detail') { const html = viewProgramDetail(); if (html) app.innerHTML = html; }
+  else if (state.view === 'plan') app.innerHTML = viewPlan();
   if (state.view === 'program_detail') syncProgCarousel(false);
   renderModal();
   renderTimer();
@@ -829,6 +833,146 @@ function getCurrentProgram() {
   const g = state.programsGender || 'women';
   const list = PROGRAMS[g] || [];
   return list[state.programIndex || 0] || list[0];
+}
+
+
+// ============ ЭКРАН ПЛАНА ПРОГРАММЫ (правка 18) ============
+// Кнопка «Начать программу тренировок» открывает план: 12 недель гармошкой,
+// внутри каждой — Тренировки A и B как заглушки. Активна ровно одна
+// тренировка — первая незавершённая; прошли её — открылась следующая.
+// Слот считается пройденным, когда в его тренировке заполнен хотя бы один
+// подход (вес или повторы). Прогресс живёт в planRef самих тренировок —
+// переживает перезапуск и облачную синхронизацию. Удаление тренировки
+// из истории открывает слот заново.
+
+// planRef тренировки — место в программе (неделя 1–12 и слот A/B)
+function sanitizePlanRef(r) {
+  if (!r || typeof r !== 'object') return null;
+  const week = parseInt(r.week, 10);
+  const slot = r.slot === 'A' || r.slot === 'B' ? r.slot : null;
+  if (!Number.isInteger(week) || week < 1 || week > 12 || !slot) return null;
+  return { program: typeof r.program === 'string' ? r.program : '', week, slot };
+}
+
+function planTrainingsFor(programTitle) {
+  return state.trainings.filter(t => t.planRef && t.planRef.program === programTitle);
+}
+
+// Состояние одного слота: тренировки, последняя из них, пройден ли
+function planSlotInfo(programTitle, week, slot) {
+  const list = planTrainingsFor(programTitle)
+    .filter(t => t.planRef.week === week && t.planRef.slot === slot)
+    .sort((a, b) => new Date(b.date) - new Date(a.date));
+  const done = list.some(t => t.exercises.some(e => e.sets.some(s => s.weight != null || s.reps != null)));
+  return { list, current: list[0] || null, done };
+}
+
+// Первый незавершённый слот по цепочке: неделя 1 → A, B; неделя 2 → A, B…
+function planActiveSlot(programTitle) {
+  for (let week = 1; week <= 12; week++) {
+    for (const slot of ['A', 'B']) {
+      if (!planSlotInfo(programTitle, week, slot).done) return { week, slot };
+    }
+  }
+  return null; // программа пройдена целиком
+}
+
+function planDoneCount(programTitle) {
+  let n = 0;
+  for (let week = 1; week <= 12; week++) {
+    for (const slot of ['A', 'B']) {
+      if (planSlotInfo(programTitle, week, slot).done) n++;
+    }
+  }
+  return n;
+}
+
+function openPlanScreen() {
+  haptic(12);
+  state.planOpenWeek = undefined; // undefined — при входе раскроется неделя с активной тренировкой
+  state.view = 'plan';
+  render();
+}
+
+function togglePlanWeek(week) {
+  haptic(12);
+  state.planOpenWeek = state.planOpenWeek === week ? null : week;
+  render();
+}
+
+// Запуск тренировки из плана: неделя → фаза (1–4 → 0, 5–8 → 1, 9–12 → 2)
+function startPlanSlot(week, slot) {
+  const p = getCurrentProgram();
+  if (!p || p.stub) return;
+  const ph = Math.min(2, Math.floor((week - 1) / 4));
+  startProgramWorkout(slot === 'A' ? 0 : 1, ph, week, slot);
+}
+
+function viewPlan() {
+  const p = getCurrentProgram();
+  if (p.stub) { openProgramStub(); return ''; }
+  const active = planActiveSlot(p.title);
+  const doneTotal = planDoneCount(p.title);
+
+  // при первом входе сразу раскрыта неделя с активной тренировкой
+  if (state.planOpenWeek === undefined && active) state.planOpenWeek = active.week;
+
+  const weeksHtml = Array.from({ length: 12 }, (_, i) => i + 1).map(week => {
+    const open = state.planOpenWeek === week;
+    const slots = ['A', 'B'].map(slot => {
+      const info = planSlotInfo(p.title, week, slot);
+      const w = p.workouts[slot === 'A' ? 0 : 1];
+      const ph = Math.min(2, Math.floor((week - 1) / 4));
+      const isActive = active && active.week === week && active.slot === slot;
+      let cls = 'plan-slot', status = '';
+      if (info.done) {
+        cls += ' done';
+        status = '<span class="plan-slot-check">✓</span>';
+      } else if (isActive) {
+        cls += ' active';
+        status = '<span class="plan-slot-go">Начать ›</span>';
+      } else {
+        cls += ' locked';
+        status = '<span class="plan-slot-lock">🔒</span>';
+      }
+      const action = info.done && info.current
+        ? `openTraining('${info.current.id}')`
+        : isActive ? `startPlanSlot(${week}, '${slot}')` : '';
+      return `
+        <div class="${cls}"${action ? ` onclick="${action}"` : ''}>
+          <div class="plan-slot-main">
+            <div class="plan-slot-name">${escapeHtml(w.name)}</div>
+            <div class="plan-slot-scheme">${escapeHtml(w.rows.map(r => r.schemes[ph]).join(' · '))}${w.finisherExercise ? ' + кардио' : ''}</div>
+          </div>
+          ${status}
+        </div>`;
+    }).join('');
+    const weekDone = ['A', 'B'].filter(s => planSlotInfo(p.title, week, s).done).length;
+    return `
+      <div class="plan-week${open ? ' open' : ''}">
+        <div class="plan-week-head" onclick="togglePlanWeek(${week})">
+          <div class="plan-week-title">Неделя ${week}</div>
+          <div class="plan-week-meta">${weekDone === 2 ? 'Готово ✓' : `Пройдено ${weekDone} из 2`}</div>
+          <div class="plan-week-chevron">${open ? '▾' : '›'}</div>
+        </div>
+        ${open ? `<div class="plan-week-body">${slots}</div>` : ''}
+      </div>`;
+  }).join('');
+
+  return `
+    <header class="header">
+      <button class="icon-btn" onclick="backToProgramsList()">‹</button>
+      <h1>План: ${escapeHtml(p.title)}</h1>
+      <div style="width:40px"></div>
+    </header>
+    <main class="content">
+      <div class="prog-hero">
+        <div class="prog-badge">12 недель · пройдено ${doneTotal} из 24</div>
+        <p class="prog-about">Тренировки открываются по очереди: каждая следующая — после того, как пройдена предыдущая. Удерживайте название упражнения, чтобы посмотреть технику.</p>
+      </div>
+      ${weeksHtml}
+      ${doneTotal === 24 ? '<div class="plan-finished">Программа пройдена целиком — отличная работа!</div>' : ''}
+    </main>`;
 }
 
 function viewPrograms() {
@@ -958,7 +1102,7 @@ function viewProgramDetail() {
 
       <div class="prog-carousel" id="prog-carousel" onscroll="onProgCarouselScroll()">${pagesHtml}</div>
 
-      <button type="button" class="prog-start-btn" onclick="startProgramWorkout(0, 0)">Начать программу тренировок</button>
+      <button type="button" class="prog-start-btn" onclick="openPlanScreen()">Начать программу тренировок</button>
 
       <div class="prog-block">
         <div class="prog-block-title">Ключевые принципы</div>
@@ -1028,7 +1172,7 @@ function openProgramStub() {
 // Тренировку A фазы «Недели 1–4» — с теми упражнениями, подходами и повторами,
 // что указаны в плане. Веса и повторы остаются пустыми — заполняются по ходу
 // тренировки, как при «Повторе».
-function startProgramWorkout(wIdx, phIdx) {
+function startProgramWorkout(wIdx, phIdx, planWeek, planSlot) {
   const p = getCurrentProgram();
   if (!p || p.stub) return;
   const w = p.workouts[wIdx];
@@ -1051,6 +1195,9 @@ function startProgramWorkout(wIdx, phIdx) {
       ...(w.finisherExercise ? [{ id: uid(), name: w.finisherExercise, sets: [{ id: uid(), weight: null, reps: null }] }] : [])
     ]
   };
+  // Правка 18: тренировка из плана запоминает своё место в программе —
+  // по planRef слот недели считается пройденным и открывается следующий
+  if (planWeek) training.planRef = { program: p.title, week: planWeek, slot: planSlot };
   state.trainings.push(training);
   persist();
   closeModal();
@@ -1599,6 +1746,8 @@ function handleSwipeBack() {
     backToHomeOrAll();
   } else if (state.view === 'program_detail') {
     backToProgramsList();
+  } else if (state.view === 'plan') {
+    state.view = 'program_detail'; render();
   } else if (state.view === 'programs_list') {
     backToPrograms();
   } else if (state.view === 'programs' || state.view === 'progress' || state.view === 'all') {
@@ -2086,6 +2235,9 @@ function showExPreview(name, noAdd) {
   // плавно проявляется в уже открытой карточке
   const ov = document.createElement('div');
   ov.id = 'ex-preview-overlay';
+  // Правка 17: тап по затемнённому фону мимо карточки закрывает превью,
+  // тапы по самой карточке (скролл описания, гифка) — нет
+  ov.addEventListener('click', e => { if (e.target === ov) closeExPreview(); });
   ov.innerHTML = `
     <div class="ex-preview-card">
       <div class="ex-preview-head">
