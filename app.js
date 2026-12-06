@@ -1394,7 +1394,10 @@ function viewTraining() {
       ${t.exercises.length === 0 ? '<p class="muted">Нет упражнений. Добавь первое!</p>' : t.exercises.map(e => `
         <div class="swipe-container" data-exercise-id="${e.id}">
           <button class="delete-action" onclick="event.stopPropagation(); deleteExercise('${e.id}', this.closest('.swipe-container'))">Удалить</button>
-          <div class="swipe-content list-item" onclick="handleListItemClick(event, 'openExercise', '${e.id}')">
+          <div class="swipe-content list-item" data-exname="${escapeHtml(e.name)}" oncontextmenu="return false"
+            ontouchstart="startTrainingExPreview(event, this)" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)"
+            onmousedown="startTrainingExPreview(event, this)" onmouseup="endExPreview()" onmouseleave="endExPreview()"
+            onclick="handleListItemClick(event, 'openExercise', '${e.id}')">
             <div class="list-item-main">
               <div class="list-item-title">${escapeHtml(e.name)}</div>
               <div class="list-item-sub">${e.sets.length ? summarySets(e.sets) : 'нет подходов'}</div>
@@ -1440,6 +1443,8 @@ function viewExercise() {
         </div>${timerSlotAfterSet(s.id)}
       `).join('')}${timerSlotAtBottom(e)}
       <button class="secondary" onclick="openAddSet()">Добавить подход</button>
+      <!-- Правка 23: облачко «Как делать упражнение» — тап открывает то же превью техники, что и долгий тап в списках -->
+      <button class="ex-howto-btn" data-exname="${escapeHtml(e.name)}" onclick="showExPreview(this.dataset.exname, true)">Как делать упражнение</button>
     </main>
   `;
 }
@@ -2343,6 +2348,24 @@ function startProgExPreview(ev, row, name) {
   }, 500);
 }
 
+// Долгий тап по строке упражнения в списке тренировки: то же превью техники,
+// без кнопки «Добавить» — упражнение уже в тренировке. Имя берём из dataset
+// строки (data-exname) — кавычки в названии безопасны.
+// Свайп не мешает: движение пальца отменяет таймер превью, а клик сразу
+// после открытия гасится через suppressClickUntil в showExPreview
+function startTrainingExPreview(ev, row) {
+  cancelExPress();
+  const name = row && row.dataset ? row.dataset.exname : null;
+  if (!name) return;
+  preloadExImage(name);
+  const t = ev.touches ? ev.touches[0] : ev;
+  exPressX = t.clientX; exPressY = t.clientY;
+  exPressTimer = setTimeout(() => {
+    exPressTimer = null;
+    showExPreview(name, true);
+  }, 500);
+}
+
 function exOptionClick(idx) {
   // Клик, пришедший сразу после отпускания долгого тапа,
   // не должен добавлять упражнение — превью уже открыто
@@ -2359,6 +2382,7 @@ function closeExPreview() {
 function showExPreview(name, noAdd) {
   closeExPreview();
   exPreviewOpen = true;
+  suppressClickUntil = Date.now() + 400; // клик от отпускания пальца после долгого тапа не открывает строку под превью
   haptic(12); // короткий тик, как у iOS-поповера
 
   const addIdx = noAdd ? -1 : exPickerNames.indexOf(name);
@@ -2506,7 +2530,6 @@ function handleSet(ev, editId) {
   ev.preventDefault();
   const e = getCurrentExercise();
   if (!e) { closeModal(); render(); return; } // упражнение исчезло (синхронизация) — выходим без падения
-  const t = getCurrentTraining();
   const fd = new FormData(ev.target);
   const data = { weight: parseFloat(fd.get('weight')) || null, reps: parseInt(fd.get('reps'), 10) || null, distance: parseFloat(fd.get('distance')) || null, notes: (fd.get('notes') || '').trim() || null };
   if (editId) {
