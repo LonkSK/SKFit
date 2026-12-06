@@ -756,6 +756,11 @@ function render() {
 // создаёт сегодняшнюю тренировку с готовым набором из плана.
 const PHASES = ['Недели 1–4', 'Недели 5–8', 'Недели 9–12'];
 
+const PROGRAM_SECTIONS = [
+  { id: 'women', title: 'Для женщин' },
+  { id: 'men', title: 'Для мужчин' }
+];
+
 const PROGRAMS = {
   women: [
     {
