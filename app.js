@@ -2559,7 +2559,8 @@ function playBeep() {
   } catch (_) {}
 }
 
-const REST_SECONDS_DEFAULT = 180;
+// Отдых по умолчанию — 90 секунд
+const REST_SECONDS_DEFAULT = 90;
 
 function startTimer(seconds) {
   getAudioCtx(); // пробуждаем звук из жеста пользователя — иначе на iOS тик не прозвучит
@@ -2610,22 +2611,33 @@ function restoreTimer() {
   } catch (e) {}
 }
 
-// Карточка отдыха (правки 1-2): на экране упражнения стоит между подходами
-// и «+ Добавить подход», на остальных экранах — плавающая плашка над фаб-кнопкой.
-// Синий градиент — пока идёт отсчёт (время по центру, «+30 сек» и «Пропустить»
-// справа); после нуля плашка зеленеет: слева «Отдых окончен», справа
-// «Продолжить» — следующий подход у того упражнения, где отдых был засечён
+// Карточка отдыха живёт ТОЛЬКО на экране упражнения — между подходами
+// и «+ Добавить подход». На остальных экранах карточки нет: отсчёт продолжается
+// в фоне, звук и виброотклик срабатывают, а карточка появится, когда вернётесь
+// к упражнению. Синий градиент — пока идёт отсчёт (время по центру, «+30 сек»
+// и «Пропустить» справа); после нуля плашка зеленеет: слева «Отдых окончен»,
+// справа «Продолжить» — следующий подход у того упражнения, где отдых засечён
 function renderTimer() {
+  // Плавающая плашка внизу экрана больше не используется — убираем остаток,
+  // если он остался от прошлой сессии
+  const stale = document.getElementById('timer-overlay');
+  if (stale) stale.remove();
   const slot = document.getElementById('rest-timer-slot');
-  const onExercise = state.view === 'exercise' && !!slot;
-  let el = $('#timer-overlay');
-  if (!state.timer || !state.timer.deadline) {
-    if (el) { el.innerHTML = ''; el.classList.remove('open'); }
-    if (slot) slot.innerHTML = '';
-    return;
-  }
+  if (!slot || state.view !== 'exercise') { if (slot) slot.innerHTML = ''; return; }
+  if (!state.timer || !state.timer.deadline) { slot.innerHTML = ''; return; }
   const remaining = getTimerRemaining();
   const done = remaining <= 0;
+  // Пока идёт отсчёт, меняем только цифры: перестройка DOM каждую секунду
+  // перезапускала анимацию появления карточки — она мигала на каждом тике
+  const existing = slot.querySelector('.rest-timer');
+  if (existing && !existing.classList.contains('done') && !done) {
+    const timeEl = existing.querySelector('.rest-timer-time');
+    if (timeEl) {
+      const m = Math.floor(remaining / 60); const s = remaining % 60;
+      timeEl.textContent = `${m}:${String(s).padStart(2, '0')}`;
+      return;
+    }
+  }
   let inner;
   if (!done) {
     const m = Math.floor(remaining / 60); const s = remaining % 60;
@@ -2636,16 +2648,7 @@ function renderTimer() {
     inner = `<div class="rest-timer-time done">Отдых окончен</div>` +
       `<button class="rest-timer-btn primary" onclick="nextSetFromTimer()">Продолжить</button>`;
   }
-  const card = `<div class="rest-timer${done ? ' done' : ''}">${inner}</div>`;
-  if (onExercise) {
-    slot.innerHTML = card;
-    if (el) { el.innerHTML = ''; el.classList.remove('open'); }
-  } else {
-    if (!el) { el = document.createElement('div'); el.id = 'timer-overlay'; document.body.appendChild(el); }
-    el.innerHTML = card;
-    el.classList.add('open');
-    if (slot) slot.innerHTML = '';
-  }
+  slot.innerHTML = `<div class="rest-timer${done ? ' done' : ''}">${inner}</div>`;
 }
 
 // «+30 сек»: продлевает дедлайн и сохраняет состояние — переживает перезапуск
@@ -2660,13 +2663,14 @@ function extendRest(seconds) {
 function nextSetFromTimer() {
   const { trainingId, exerciseId } = state.timer;
   stopTimer();
-  // Таймер живёт на всех экранах: за время отдыха пользователь мог уйти
-  // на главную. «Продолжить» открывает подход для того упражнения, где отдых
-  // был засечён, а не для того, которое случайно открыто сейчас
+  // За время отдыха пользователь мог уйти с экрана упражнения. «Продолжить»
+  // возвращает ровно на то упражнение, где отдых был засечён: подход сохранится
+  // туда, а карточка нового отдыха встанет сразу после только что сохранённого
+  // подхода — как и должно быть
   if (trainingId && state.trainings.some(t => t.id === trainingId)) {
     state.currentTrainingId = trainingId;
     state.currentExerciseId = exerciseId || null;
-    state.view = 'training';
+    state.view = 'exercise';
     render();
   }
   openAddSet();
@@ -3364,7 +3368,7 @@ window.addEventListener('resize', () => {
 });
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) {
-    if (state.timer.deadline) renderTimer();
+    if (state.timer && state.timer.deadline) renderTimer();
     if (currentUser) syncFromCloud(); // подтягиваем облако при возврате в приложение
   }
 });
