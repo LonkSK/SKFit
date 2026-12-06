@@ -241,6 +241,10 @@ html, body {
    снимается при отпускании или отмене жеста (свайп/скролл) */
 .prog-ex-row { transition: background .12s ease; }
 .prog-ex-row.prog-ex-pressed { background: var(--bg-3); border-radius: 8px; }
+/* Правка 16: при нажатии гасим разделители над и под строкой — «кнопка»
+   выглядит цельной, линии не торчат из-под скруглённых углов */
+.prog-ex-row.prog-ex-pressed { border-top-color: transparent; }
+.prog-ex-row.prog-ex-pressed + .prog-ex-row { border-top-color: transparent; }
 /* Подсказка о долгом тапе — под заголовком каждой тренировки */
 .prog-hint { font-size: 12px; color: var(--fg-2); margin-top: 3px; }
 
@@ -859,4 +863,53 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
   -webkit-appearance: none;
   appearance: none;
   color-scheme: dark;
+}
+
+/* --- ЭКРАН ПЛАНА ПРОГРАММЫ (правка 18) --- */
+.plan-week {
+  background: var(--bg-2);
+  border-radius: 12px;
+  margin-bottom: 10px;
+  overflow: hidden;
+}
+.plan-week-head {
+  display: flex; align-items: center; gap: 10px;
+  padding: 14px 16px;
+  cursor: pointer;
+  transition: background .15s ease;
+}
+.plan-week-head:active { background: var(--bg-3); }
+.plan-week-title { font-size: 16px; font-weight: 700; flex: 1; }
+.plan-week-meta { font-size: 12px; color: var(--fg-2); white-space: nowrap; }
+.plan-week-chevron { color: var(--fg-2); font-size: 16px; }
+.plan-week-body { padding: 0 10px 10px; }
+.plan-slot {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--bg-3);
+  margin-bottom: 8px;
+  transition: transform .08s ease;
+}
+.plan-slot-main { flex: 1; min-width: 0; }
+.plan-slot-name { font-weight: 600; font-size: 15px; }
+.plan-slot-scheme { font-size: 12px; color: var(--fg-2); margin-top: 2px; }
+.plan-slot-check { color: #32d74b; font-weight: 700; font-size: 18px; }
+.plan-slot-go { color: var(--accent); font-weight: 600; font-size: 13px; white-space: nowrap; }
+.plan-slot-lock { font-size: 13px; }
+.plan-slot.done { cursor: pointer; }
+.plan-slot.done:active { transform: scale(0.98); }
+.plan-slot.done .plan-slot-name { color: var(--fg-2); }
+.plan-slot.active {
+  background: rgba(10,132,255,0.16);
+  border: 1px solid rgba(10,132,255,0.4);
+}
+.plan-slot.locked { opacity: .45; }
+.plan-slot.locked:active { transform: none; }
+.plan-finished {
+  background: var(--bg-2);
+  border-radius: 12px;
+  padding: 16px;
+  text-align: center;
+  font-weight: 600;
 }
