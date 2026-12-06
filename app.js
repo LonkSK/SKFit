@@ -2637,7 +2637,8 @@ function restoreTimer() {
 // и «Добавить подход». На остальных экранах карточки нет: отсчёт продолжается
 // в фоне, звук и виброотклик срабатывают, а карточка появится, когда вернётесь
 // к упражнению. Синий градиент — пока идёт отсчёт (время по центру, «+30 сек»
-// и «Пропустить» справа); после нуля плашка зеленеет: слева «Отдых окончен»,
+// и «Пропустить» справа; «Пропустить» открывает следующий подход, как и
+// «Продолжить», только без ожидания); после нуля плашка зеленеет: слева «Отдых окончен»,
 // справа «+30 сек» и «Продолжить» — следующий подход у того упражнения, где отдых засечён
 function renderTimer() {
   // Плавающая плашка внизу экрана больше не используется — убираем остаток,
@@ -2665,7 +2666,7 @@ function renderTimer() {
     const m = Math.floor(remaining / 60); const s = remaining % 60;
     inner = `<div class="rest-timer-time">${m}:${String(s).padStart(2, '0')}</div>` +
       `<button class="rest-timer-btn ghost" onclick="extendRest(30)">+30 сек</button>` +
-      `<button class="rest-timer-btn" onclick="stopTimer()">Пропустить</button>`;
+      `<button class="rest-timer-btn" onclick="nextSetFromTimer()">Пропустить</button>`;
   } else {
     inner = `<div class="rest-timer-time done">Отдых окончен</div>` +
       `<button class="rest-timer-btn ghost" onclick="extendRest(30)">+30 сек</button>` +
