@@ -1439,7 +1439,7 @@ function viewExercise() {
           </div>
         </div>${timerSlotAfterSet(s.id)}
       `).join('')}${timerSlotAtBottom(e)}
-      <button class="secondary" onclick="openAddSet()">+ Добавить подход</button>
+      <button class="secondary" onclick="openAddSet()">Добавить подход</button>
     </main>
   `;
 }
