@@ -234,6 +234,7 @@ function formatTitle(title) {
 
 const state = {
   trainings: [],
+  tombstones: [], // id удалённых тренировок — чтобы удаление не «воскресало» при слиянии с облаком
   view: 'home',
   currentTrainingId: null,
   currentExerciseId: null,
@@ -246,6 +247,13 @@ const state = {
 // ============ UTILS ============
 const $ = (sel, root = document) => root.querySelector(sel);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+// Виброотклик в духе таптиков iOS. На Android работает нативная Vibration API;
+// на iPhone Safari её нет (Apple не открывает вибрацию веб-страницам) —
+// там функция тихо ничего не делает, приложение продолжает работать
+const haptic = (pattern = 10) => {
+  try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {}
+};
 
 function formatDate(iso) {
   const d = new Date(iso + 'T12:00:00');
@@ -373,9 +381,19 @@ try {
 let currentUser = null;
 let authReady = false;
 let cloudSyncTimer = null;
+// Снимок последней сохранённой версии: persistLocal сверяет с ним
+// и ставит метку updatedAt только реально изменившимся тренировкам
+let localShadow = null;
 
 // Кэш в localStorage — свой на каждый аккаунт
 function cacheKey() { return currentUser ? `skfit_v1_${currentUser.id}` : STORAGE_KEY; }
+
+// «Грязный» флаг: есть изменения, которые ещё не дошли до облака.
+// Живёт в localStorage — переживает перезапуск приложения
+function dirtyKey() { return currentUser ? `skfit_dirty_${currentUser.id}` : STORAGE_KEY + '_dirty'; }
+function markDirty() { try { localStorage.setItem(dirtyKey(), '1'); } catch (e) {} }
+function clearDirty() { try { localStorage.removeItem(dirtyKey()); } catch (e) {} }
+function isDirty() { try { return localStorage.getItem(dirtyKey()) === '1'; } catch (e) { return false; } }
 
 function normalizeTitles() {
   let changed = false;
@@ -402,27 +420,76 @@ async function initAuth() {
 }
 
 function loadLocal() {
+  localShadow = null;
   try {
     const raw = localStorage.getItem(cacheKey());
     if (raw) {
-      state.trainings = JSON.parse(raw).trainings || [];
+      const parsed = JSON.parse(raw);
+      state.trainings = parsed.trainings || [];
+      state.tombstones = parsed.tombstones || [];
       normalizeTitles();
     }
   } catch (e) { console.error('load error', e); }
+  // Снимок = то, что сейчас на диске: следующий persist отметит только реальные правки
+  if (!localShadow) {
+    localShadow = JSON.parse(JSON.stringify({ trainings: state.trainings, tombstones: state.tombstones || [], version: 1 }));
+  }
 }
 
 // Локальный кэш: работает мгновенно и офлайн
 function persistLocal() {
   try {
-    localStorage.setItem(cacheKey(), JSON.stringify({ trainings: state.trainings, version: 1 }));
+    // Помечаем изменившиеся с прошлой записи тренировки: метка нужна,
+    // чтобы при слиянии облака и кэша выбрать свежую версию
+    if (localShadow) {
+      const prev = new Map(localShadow.trainings.map(t => [t.id, JSON.stringify(t)]));
+      for (const t of state.trainings) {
+        if (prev.get(t.id) === JSON.stringify(t)) continue;
+        t.updatedAt = new Date().toISOString();
+      }
+    }
+    const blob = { trainings: state.trainings, tombstones: state.tombstones || [], version: 1 };
+    const str = JSON.stringify(blob);
+    localStorage.setItem(cacheKey(), str);
+    localShadow = JSON.parse(str);
   } catch (e) { console.error('save error', e); }
 }
 
 // persist вызывается из всех мест изменения данных
 function persist() {
   persistLocal();
+  markDirty(); // снимаем флаг только pushToCloud после успешной выгрузки
   clearTimeout(cloudSyncTimer);
   cloudSyncTimer = setTimeout(pushToCloud, 1500); // дебаунс: не спамим базу на каждое нажатие
+}
+
+// Слияние двух массивов тренировок по id: без конфликтов — просто объединение,
+// при конфликте (id есть в обоих) побеждает версия с более поздним updatedAt
+function newerTraining(a, b) {
+  const ta = a.updatedAt || '', tb = b.updatedAt || '';
+  if (ta === tb) return a; // меток нет или равны — считаем локальную свежей
+  return ta > tb ? a : b;
+}
+function mergeTrainings(local, cloud, tomb) {
+  const byId = new Map();
+  for (const t of (cloud || [])) if (!tomb.has(t.id)) byId.set(t.id, t);
+  for (const t of (local || [])) {
+    if (tomb.has(t.id)) continue;
+    const c = byId.get(t.id);
+    if (!c) byId.set(t.id, t);
+    else byId.set(t.id, newerTraining(t, c));
+  }
+  return [...byId.values()];
+}
+
+// Тренировки, пропавшие из списка (импорт, «удалить все») — надгробия,
+// иначе слияние вернёт их из облака на этом и других устройствах
+function tombstoneMissing(newList) {
+  state.tombstones = state.tombstones || [];
+  const keep = new Set((newList || []).map(t => t.id));
+  for (const t of state.trainings) {
+    if (!keep.has(t.id) && !state.tombstones.includes(t.id)) state.tombstones.push(t.id);
+  }
 }
 
 async function syncFromCloud() {
@@ -432,23 +499,33 @@ async function syncFromCloud() {
       .select('data').eq('user_id', currentUser.id).maybeSingle();
     if (error) throw error;
     if (data && data.data && Array.isArray(data.data.trainings)) {
-      // облако — источник истины при старте
-      state.trainings = data.data.trainings;
-      normalizeTitles();
+      const cloudTrainings = data.data.trainings;
+      const cloudTomb = Array.isArray(data.data.tombstones) ? data.data.tombstones : [];
+      state.tombstones = [...new Set([...(state.tombstones || []), ...cloudTomb])];
+      const merged = mergeTrainings(state.trainings, cloudTrainings, new Set(state.tombstones));
+      const sameAsCloud = JSON.stringify(merged) === JSON.stringify(cloudTrainings);
+      state.trainings = merged;
+      // Сохраняем объединённое состояние, не перетирая метки времени облачных версий
+      localShadow = JSON.parse(JSON.stringify({ trainings: merged, tombstones: state.tombstones, version: 1 }));
       persistLocal();
+      // В объединении есть локальные данные, которых нет в облаке, — выгружаем
+      if (!sameAsCloud) await pushToCloud();
       // пропуск подтягиваем с аккаунта, только если на устройстве его нет:
       // так код, отсканированный офлайн, не перетирается облачным
       if (data.data.gymPass && !getGymPass()) saveGymPass(data.data.gymPass);
-      render();
-    } else if (state.trainings.length) {
+    } else if (state.trainings.length || (state.tombstones || []).length) {
       // в облаке пусто — выгружаем локальные данные
-      pushToCloud();
+      await pushToCloud();
     } else {
       await migrateFromShared();
     }
+    clearDirty();
+    render();
   } catch (e) {
     console.error('cloud sync error', e);
-    // офлайн или ошибка сети — приложение продолжает работать на localStorage
+    // офлайн или ошибка сети — остаёмся на localStorage; dirty-флаг сохранён,
+    // данные уйдут в облако при следующем запуске, возврате в приложение
+    // или событии online
   }
 }
 
@@ -474,15 +551,26 @@ async function migrateFromShared() {
 }
 
 async function pushToCloud() {
-  if (!sb || !currentUser) return;
+  if (!sb || !currentUser) return false;
   try {
-    await sb.from('user_state').upsert({
+    const { error } = await sb.from('user_state').upsert({
       user_id: currentUser.id,
       email: currentUser.email || null,
-      data: { trainings: state.trainings, gymPass: getGymPass(), version: 1 },
+      data: {
+        trainings: state.trainings,
+        tombstones: state.tombstones || [],
+        gymPass: getGymPass(),
+        version: 1
+      },
       updated_at: new Date().toISOString()
     });
-  } catch (e) { console.error('cloud push error', e); }
+    if (error) throw error; // ошибка сети или базы — раньше она терялась молча
+    clearDirty();
+    return true;
+  } catch (e) {
+    console.error('cloud push error', e);
+    return false;
+  }
 }
 
 async function signUp() {
@@ -1242,8 +1330,12 @@ function initGestures() {
       // направление драга в реальном времени: заливка следует за пальцем
       const c = activeSwipeElement.closest('.swipe-container');
       if (c) {
+        const wasRep = c.classList.contains('drag-rep'), wasDel = c.classList.contains('drag-del');
         c.classList.toggle('drag-rep', canRepeat && x > 40);
         c.classList.toggle('drag-del', x < -40);
+        // короткий тик в момент, когда строка «встала» на зону действия
+        if (!wasDel && x < -40) haptic(8);
+        if (!wasRep && canRepeat && x > 40) haptic(8);
       }
     }
   }, { passive: false });
@@ -1284,24 +1376,24 @@ function initGestures() {
       // правый жест всегда возвращает строку на место
       if (tid && totalX > 110) {
         el.classList.remove('swiped'); el.classList.remove('swiped-rep');
-        repeatTraining(tid, cont);
+        haptic(15); repeatTraining(tid, cont);
       } else if (tid && totalX < -110) {
         el.classList.remove('swiped'); el.classList.remove('swiped-rep');
-        deleteTraining(tid, cont);
+        haptic(15); deleteTraining(tid, cont);
       } else if (eid && totalX < -110) {
         el.classList.remove('swiped'); el.classList.remove('swiped-rep');
-        deleteExercise(eid, cont);
+        haptic(15); deleteExercise(eid, cont);
       } else if (sid && totalX < -110) {
         el.classList.remove('swiped'); el.classList.remove('swiped-rep');
-        deleteSet(sid, cont);
-      } else if (totalX < -40) { el.classList.add('swiped'); el.classList.remove('swiped-rep'); }
-      else if (canRepeat && totalX > 40) { el.classList.add('swiped-rep'); el.classList.remove('swiped'); }
+        haptic(15); deleteSet(sid, cont);
+      } else if (totalX < -40) { if (!el.classList.contains('swiped')) haptic(8); el.classList.add('swiped'); el.classList.remove('swiped-rep'); }
+      else if (canRepeat && totalX > 40) { if (!el.classList.contains('swiped-rep')) haptic(8); el.classList.add('swiped-rep'); el.classList.remove('swiped'); }
       else { el.classList.remove('swiped'); el.classList.remove('swiped-rep'); }
     } else if (activeSwipeElement && deltaY < 60) {
       // быстрый флик без перетаскивания — прежнее пороговое поведение
       const total = dragBase + deltaX;
-      if (total < -40) { activeSwipeElement.classList.add('swiped'); activeSwipeElement.classList.remove('swiped-rep'); }
-      else if (canRepeat && total > 40) { activeSwipeElement.classList.add('swiped-rep'); activeSwipeElement.classList.remove('swiped'); }
+      if (total < -40) { if (!activeSwipeElement.classList.contains('swiped')) haptic(8); activeSwipeElement.classList.add('swiped'); activeSwipeElement.classList.remove('swiped-rep'); }
+      else if (canRepeat && total > 40) { if (!activeSwipeElement.classList.contains('swiped-rep')) haptic(8); activeSwipeElement.classList.add('swiped-rep'); activeSwipeElement.classList.remove('swiped'); }
       else if (Math.abs(deltaX) > 40) { activeSwipeElement.classList.remove('swiped'); activeSwipeElement.classList.remove('swiped-rep'); }
     }
 
@@ -1494,7 +1586,10 @@ function deleteTraining(id, el) {
   closeSwipeRow(el); // плашка сразу отъезжает, диалог не держит её открытой
   showConfirm('Удалить тренировку?', { danger: true }).then(ok => {
     if (!ok) return;
+    haptic(20);
     animateRemove(el, () => {
+      state.tombstones = state.tombstones || [];
+      if (!state.tombstones.includes(id)) state.tombstones.push(id);
       state.trainings = state.trainings.filter(t => t.id !== id);
       persist();
       if (state.trainings.length === 0 || state.currentTrainingId === id) goHome();
@@ -1508,6 +1603,7 @@ function repeatTraining(id, el) {
   closeSwipeRow(el);
   showConfirm('Повторить тренировку?').then(ok => {
     if (!ok) return;
+    haptic(15);
     const srcTraining = state.trainings.find(t => t.id === id);
   if (!srcTraining) return;
   const copy = {
@@ -1786,6 +1882,7 @@ function closeExPreview() {
 function showExPreview(name) {
   closeExPreview();
   exPreviewOpen = true;
+  haptic(12); // короткий тик, как у iOS-поповера
 
   const addIdx = exPickerNames.indexOf(name);
 
@@ -1861,6 +1958,7 @@ function deleteExercise(id, el) {
   closeSwipeRow(el);
   showConfirm('Удалить упражнение?', { danger: true }).then(ok => {
     if (!ok) return;
+    haptic(20);
     animateRemove(el, () => {
       const t = getCurrentTraining(); if (t) t.exercises = t.exercises.filter(e => e.id !== id);
       persist(); backToTraining();
@@ -1933,6 +2031,7 @@ function deleteSet(id, el) {
   closeSwipeRow(el);
   showConfirm('Удалить подход?', { danger: true }).then(ok => {
     if (!ok) return;
+    haptic(20);
     animateRemove(el, () => {
       const e = getCurrentExercise();
       if (e) e.sets = e.sets.filter(s => s.id !== id);
@@ -1981,6 +2080,7 @@ function startTimerTicker() {
       clearInterval(state.timer.intervalId);
       state.timer.intervalId = null;
       playBeep();
+      haptic([120, 80, 120]); // тройной тик: отдых закончен
       renderTimer();
     } else {
       renderTimer();
@@ -2597,6 +2697,8 @@ function importData(input) {
       const data = JSON.parse(e.target.result); if (!data.trainings) throw new Error('нет поля trainings');
       showConfirm('Заменить текущие данные?', { danger: true }).then(ok => {
         if (!ok) return;
+        tombstoneMissing(data.trainings);
+        haptic(15);
         state.trainings = data.trainings; persist(); closeModal(); render();
         alert('Импортировано тренировок: ' + state.trainings.length);
       });
@@ -2607,6 +2709,9 @@ function importData(input) {
 function clearAll() {
   showConfirm('Удалить ВСЕ данные? Необратимо.', { danger: true }).then(ok => {
     if (!ok) return;
+    state.tombstones = state.tombstones || [];
+    for (const t of state.trainings) if (!state.tombstones.includes(t.id)) state.tombstones.push(t.id);
+    haptic([20, 60, 20]);
     state.trainings = []; persist(); closeModal(); goHome();
   });
 }
@@ -2704,4 +2809,6 @@ document.addEventListener('visibilitychange', () => {
     if (currentUser) syncFromCloud(); // подтягиваем облако при возврате в приложение
   }
 });
+// Интернет вернулся — сразу догружаем накопленные офлайн-изменения
+window.addEventListener('online', () => { if (currentUser) syncFromCloud(); });
 render();
