@@ -7,6 +7,8 @@ const CACHE = 'skfit-runtime';
 
 // Полный комплект файлов приложения + библиотека Supabase с CDN
 // (без неё офлайн не восстановится сессия из localStorage).
+// Версия в index.html ЗАФИКСИРОВАНА (@2.119.2): онлайн- и офлайн-копии
+// библиотеки всегда совпадают, плавающий "@2" так не умеет.
 // Каждый файл кэшируется отдельной операцией: если чего-то нет на сервере,
 // установка не падает и не оставляет кэш пустым.
 const PRECACHE = [
@@ -19,10 +21,12 @@ const PRECACHE = [
   './icon-192.png',
   './icon-512.png',
   './icon-180.png',
-  './icon-192-maskable.png',
   './icon-512-maskable.png',
-  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'
+  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2'
 ];
+
+// Точные хосты CDN: includes('jsdelivr') пропускал бы и evil-jsdelivr.com
+const CDN_HOSTS = ['cdn.jsdelivr.net', 'unpkg.com'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -54,16 +58,21 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   const sameOrigin = url.origin === self.location.origin;
-  const isCdn = url.hostname.includes('jsdelivr') || url.hostname.includes('unpkg');
+  const isCdn = CDN_HOSTS.includes(url.hostname);
   // запросы к API Supabase НЕ кэшируем — там живые данные и авторизация
   if (!sameOrigin && !isCdn) return;
 
   event.respondWith((async () => {
     try {
       // 1. пробуем сеть — она всегда в приоритете; cache: 'reload'
-      // обходит 10-минутный HTTP-кэш GitHub Pages, правки подхватываются сразу
-      const fresh = await fetch(req, { cache: sameOrigin ? 'reload' : 'default' });
-      if (fresh && fresh.ok) {
+      // обходит 10-минутный HTTP-кэш GitHub Pages, правки подхватываются сразу.
+      // CDN-скрипты запрашиваем в режиме cors: скриптовые запросы идут no-cors,
+      // у opaque-ответа ok === false, и на лету они никогда не кэшировались
+      const fresh = await fetch(req, {
+        cache: sameOrigin ? 'reload' : 'default',
+        ...(isCdn ? { mode: 'cors' } : {})
+      });
+      if (fresh && (fresh.ok || fresh.type === 'opaque')) {
         const cache = await caches.open(CACHE);
         cache.put(req, fresh.clone());
       }

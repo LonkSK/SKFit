@@ -502,10 +502,11 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 }
 .ex-preview-img { display: block; width: 100%; height: 100%; object-fit: contain;
   pointer-events: none; -webkit-touch-callout: none; -webkit-user-drag: none;
+
+  animation: ex-img-in .25s ease;
 }
 /* Гифка доезжает следом за открытой карточкой и мягко проявляется,
    не «прыгая» в середину текста */
-.ex-preview-img { animation: ex-img-in .25s ease; }
 @keyframes ex-img-in { from { opacity: 0; } to { opacity: 1; } }
 .ex-preview-desc { font-size: 13px; color: var(--fg-2); line-height: 1.45; margin: 0; }
 /* Структурированное описание в превью: секции с нумерованными
@@ -518,9 +519,20 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 .ex-desc-sec li strong, .ex-preview-desc strong { color: var(--fg); font-weight: 600; }
 
 .ex-preview-actions { display: flex; gap: 8px; margin-top: 14px; }
-.ex-preview-actions button { flex: 1; padding: 12px; border-radius: 10px; border: none; font-size: 15px; font-weight: 600; font-family: inherit; cursor: pointer; }
+.ex-preview-actions button {
+  flex: 1;
+  padding: 14px;
+  min-height: 48px;
+  border-radius: 10px;
+  border: none;
+  font-size: 16px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
 .ex-preview-add { background: var(--accent); color: #fff; }
-.ex-preview-cancel { background: var(--bg-2); color: var(--fg); }
+.ex-preview-cancel { background: var(--bg-2); color: var(--fg); border: 1px solid var(--border); }
+
 
 /* --- ПРОПУСК В СПОРТЗАЛ ---
    Полноэкранный оверлей с карточкой пропуска: белое поле со штрихкодом,

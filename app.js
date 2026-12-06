@@ -38,40 +38,28 @@ const haptic = (pattern = 10) => {
   } catch (e) {}
 };
 
+const MONTHS_RU = ['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
+
+// Локальная дата в формате ISO (YYYY-MM-DD). toISOString() даёт UTC:
+// в UTC+7 тренировка, созданная с полуночи до 07:00, уходила на вчерашний день
+function localIsoDate(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 function formatDate(iso) {
   const d = new Date(iso + 'T12:00:00');
   const days = ['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
-  const months = ['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
-  return `${days[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
+  return `${days[d.getDay()]}, ${d.getDate()} ${MONTHS_RU[d.getMonth()]} ${d.getFullYear()}`;
 }
 
 function formatShortDate(iso) {
   const d = new Date(iso + 'T12:00:00');
-  const months = ['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
-  return `${d.getDate()} ${months[d.getMonth()]}`;
+  return `${d.getDate()} ${MONTHS_RU[d.getMonth()]}`;
 }
 
 function escapeHtml(s) {
   return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
-
-// ============ ГЛОБАЛЬНЫЙ ОТКЛИК КНОПОК ============
-// Одно правило на все кнопки приложения: нажатие чуть утапливает
-// и притемняет кнопку, возврат плавный. Работает и для будущих кнопок.
-(function () {
-  const s = document.createElement('style');
-  s.id = 'global-button-press';
-  s.textContent = `
-    button {
-      -webkit-tap-highlight-color: transparent;
-      touch-action: manipulation;
-      transition: transform .08s ease, filter .08s ease, opacity .08s ease !important;
-    }
-    button:active { transform: scale(0.97); filter: brightness(0.8); }
-    button:disabled { opacity: .5; transform: none; filter: none; }
-  `;
-  document.head.appendChild(s);
-})();
 
 // ============ ПЛАВНОЕ УДАЛЕНИЕ СТРОК ============
 // Строка уезжает влево за красную панель, затем схлопывается по высоте,
@@ -168,6 +156,34 @@ let cloudSyncTimer = null;
 // и ставит метку updatedAt только реально изменившимся тренировкам
 let localShadow = null;
 
+// ============ САНИТАЙЗЕР ДАННЫХ ============
+// Приводит список тренировок к жёсткой схеме: отбрасывает битые записи,
+// чинит типы. Применяется к любому входу извне: импорт JSON, облако,
+// старые версии кэша — иначе одна кривая запись роняет рендер навсегда
+function sanitizeTrainings(list) {
+  return (Array.isArray(list) ? list : [])
+    .filter(t => t && typeof t.id === 'string' && typeof t.date === 'string')
+    .map(t => ({
+      id: t.id,
+      title: formatTitle(typeof t.title === 'string' ? t.title : ''),
+      date: /^\d{4}-\d{2}-\d{2}$/.test(t.date) ? t.date : localIsoDate(),
+      bodyWeight: Number.isFinite(parseFloat(t.bodyWeight)) ? +t.bodyWeight : null,
+      exercises: (Array.isArray(t.exercises) ? t.exercises : [])
+        .filter(e => e && typeof e.name === 'string')
+        .map(e => ({
+          id: typeof e.id === 'string' && e.id ? e.id : uid(),
+          name: e.name,
+          sets: (Array.isArray(e.sets) ? e.sets : []).map(s => ({
+            id: typeof s === 'object' && s && typeof s.id === 'string' && s.id ? s.id : uid(),
+            weight: s && Number.isFinite(parseFloat(s.weight)) ? +s.weight : null,
+            reps: s && Number.isInteger(parseInt(s.reps, 10)) ? parseInt(s.reps, 10) : null,
+            distance: s && Number.isFinite(parseFloat(s.distance)) ? +s.distance : null,
+            notes: s && typeof s.notes === 'string' && s.notes.trim() ? s.notes.trim() : null
+          }))
+        }))
+    }));
+}
+
 // Кэш в localStorage — свой на каждый аккаунт
 function cacheKey() { return currentUser ? `skfit_v1_${currentUser.id}` : STORAGE_KEY; }
 
@@ -208,8 +224,10 @@ function loadLocal() {
     const raw = localStorage.getItem(cacheKey());
     if (raw) {
       const parsed = JSON.parse(raw);
-      state.trainings = parsed.trainings || [];
-      state.tombstones = parsed.tombstones || [];
+      state.trainings = sanitizeTrainings(parsed.trainings);
+      state.tombstones = Array.isArray(parsed.tombstones) ? parsed.tombstones : [];
+      normalizeTombstones();
+      pruneTombstones();
       normalizeTitles();
     }
   } catch (e) { console.error('load error', e); }
@@ -235,7 +253,16 @@ function persistLocal() {
     const str = JSON.stringify(blob);
     localStorage.setItem(cacheKey(), str);
     localShadow = JSON.parse(str);
-  } catch (e) { console.error('save error', e); }
+  } catch (e) {
+    console.error('save error', e);
+    // Квота localStorage исчерпана: данные живут только в памяти.
+    // Молча терять их нельзя — предупреждаем и сразу пробуем выгрузить в облако
+    if (!persistLocal._warned) {
+      persistLocal._warned = true;
+      alert('Не удалось сохранить данные локально (нет места в хранилище). Включите интернет — данные уйдут в облако.');
+    }
+    try { pushToCloud(); } catch (_) {}
+  }
 }
 
 // persist вызывается из всех мест изменения данных
@@ -267,12 +294,34 @@ function mergeTrainings(local, cloud, tomb) {
 
 // Тренировки, пропавшие из списка (импорт, «удалить все») — надгробия,
 // иначе слияние вернёт их из облака на этом и других устройствах
-function tombstoneMissing(newList) {
-  state.tombstones = state.tombstones || [];
-  const keep = new Set((newList || []).map(t => t.id));
-  for (const t of state.trainings) {
-    if (!keep.has(t.id) && !state.tombstones.includes(t.id)) state.tombstones.push(t.id);
+const TOMBSTONE_TTL = 90 * 24 * 3600 * 1000; // надгробия старше 90 дней больше не нужны
+
+// Надгробия храним как {id, at}: старые записи вычищаются и не разрастаются.
+// Строки из прошлых версий данных нормализуются с меткой «сейчас»
+function normalizeTombstones() {
+  const seen = new Map();
+  for (const raw of (state.tombstones || [])) {
+    const id = typeof raw === 'string' ? raw : raw && raw.id;
+    if (!id) continue;
+    const at = raw && typeof raw === 'object' && raw.at ? new Date(raw.at).getTime() : Date.now();
+    if (!seen.has(id) || seen.get(id) < at) seen.set(id, at);
   }
+  state.tombstones = [...seen].map(([id, at]) => ({ id, at: new Date(at).toISOString() }));
+}
+function tombIds() { return new Set((state.tombstones || []).map(t => t.id)); }
+function addTombstone(id) {
+  if (!state.tombstones.some(t => t.id === id)) state.tombstones.push({ id, at: new Date().toISOString() });
+}
+function pruneTombstones() {
+  const cut = Date.now() - TOMBSTONE_TTL;
+  state.tombstones = (state.tombstones || []).filter(t => new Date(t.at).getTime() > cut);
+}
+
+function tombstoneMissing(newList) {
+  if (!state.tombstones) state.tombstones = [];
+  const keep = new Set((newList || []).map(t => t.id));
+  for (const t of state.trainings) if (!keep.has(t.id)) addTombstone(t.id);
+  pruneTombstones();
 }
 
 async function syncFromCloud() {
@@ -282,12 +331,22 @@ async function syncFromCloud() {
       .select('data').eq('user_id', currentUser.id).maybeSingle();
     if (error) throw error;
     if (data && data.data && Array.isArray(data.data.trainings)) {
-      const cloudTrainings = data.data.trainings;
+      const cloudTrainings = sanitizeTrainings(data.data.trainings);
       const cloudTomb = Array.isArray(data.data.tombstones) ? data.data.tombstones : [];
-      state.tombstones = [...new Set([...(state.tombstones || []), ...cloudTomb])];
+      // слияние надгробий: у каждой записи остаётся самая поздняя метка времени
+      const mergedTomb = new Map((state.tombstones || []).map(t => [t.id, t]));
+      for (const raw of cloudTomb) {
+        const id = typeof raw === 'string' ? raw : raw && raw.id;
+        if (!id) continue;
+        const at = raw && typeof raw === 'object' && raw.at ? raw.at : new Date().toISOString();
+        const prevT = mergedTomb.get(id);
+        if (!prevT || new Date(at) > new Date(prevT.at)) mergedTomb.set(id, { id, at });
+      }
+      state.tombstones = [...mergedTomb.values()];
+      pruneTombstones();
       // облако и кэш сливаются по id: офлайн-тренировки и правки не теряются,
       // при конфликте побеждает более свежая версия (по updatedAt)
-      state.trainings = mergeTrainings(state.trainings, cloudTrainings, new Set(state.tombstones));
+      state.trainings = mergeTrainings(state.trainings, cloudTrainings, tombIds());
       normalizeTitles();
       const sameAsCloud = JSON.stringify(state.trainings) === JSON.stringify(cloudTrainings);
       // сохраняем объединённое состояние, не перетирая метки времени облачных версий
@@ -321,23 +380,28 @@ async function migrateFromShared() {
   try {
     const { data, error } = await sb.from('app_state')
       .select('data').eq('id', MIGRATION_ID).maybeSingle();
-    localStorage.setItem(MIGRATION_MARKER, '1'); // в любом случае больше не спрашиваем
-    if (error) return;
-    if (data && data.data && Array.isArray(data.data.trainings) && data.data.trainings.length) {
-      const ok = await showConfirm(`Найдены общие данные (${data.data.trainings.length} тренировок). Перенести их в этот аккаунт?`);
-      if (!ok) return;
-      state.trainings = data.data.trainings;
-      normalizeTitles();
-      persistLocal();
-      await pushToCloud();
-      render();
+    // Сетевой сбой — метку НЕ ставим: миграцию попробуем в следующий раз.
+    // Осознанный ответ пользователя или пустой ответ — больше не спрашиваем
+    if (error) { console.error('migration fetch error', error); return; }
+    if (!data || !data.data || !Array.isArray(data.data.trainings) || !data.data.trainings.length) {
+      localStorage.setItem(MIGRATION_MARKER, '1');
+      return;
     }
+    const ok = await showConfirm(`Найдены общие данные (${data.data.trainings.length} тренировок). Перенести их в этот аккаунт?`);
+    if (!ok) return;
+    localStorage.setItem(MIGRATION_MARKER, '1');
+    state.trainings = sanitizeTrainings(data.data.trainings);
+    normalizeTitles();
+    persistLocal();
+    await pushToCloud();
+    render();
   } catch (e) { console.error('migration error', e); }
 }
 
 async function pushToCloud() {
   if (!sb || !currentUser) return false;
   try {
+    pruneTombstones();
     const { error } = await sb.from('user_state').upsert({
       user_id: currentUser.id,
       email: currentUser.email || null,
@@ -413,7 +477,7 @@ function getPreviousSetsForExercise(name, excludeTrainingId) {
     .sort((a, b) => new Date(b.date) - new Date(a.date));
   for (const t of list) {
     const ex = t.exercises.find(e => e.name === name);
-    if (ex && ex.sets.length) return { date: t.date, sets: ex.sets };
+    if (ex && ex.sets.length) return { date: t.date, sets: ex.sets, trainingId: t.id };
   }
   return null;
 }
@@ -489,7 +553,7 @@ function calPanelHtml(year, month) {
   const activeDates = {}; // day -> trainingId
   state.trainings.forEach(t => {
     const [y, m, dd] = t.date.split('-');
-    if (parseInt(y) === year && parseInt(m) === month + 1) activeDates[parseInt(dd)] = t.id;
+    if (parseInt(y, 10) === year && parseInt(m, 10) === month + 1) activeDates[parseInt(dd, 10)] = t.id;
   });
   let html = '<div class="heatmap-grid">';
   const firstDay = new Date(year, month, 1).getDay();
@@ -505,7 +569,7 @@ function calPanelHtml(year, month) {
     const active = {};
     state.trainings.forEach(t => {
       const [yy, mm, dd] = t.date.split('-');
-      if (parseInt(yy) === y2 && parseInt(mm) === m2 + 1) active[parseInt(dd)] = t.id;
+      if (parseInt(yy, 10) === y2 && parseInt(mm, 10) === m2 + 1) active[parseInt(dd, 10)] = t.id;
     });
     const isNow = now.getFullYear() === y2 && now.getMonth() === m2;
     return { days, active, isNow };
@@ -805,7 +869,7 @@ function viewExercise() {
   const t = getCurrentTraining();
   const e = getCurrentExercise();
   if (!t || !e) { state.view = 'home'; return viewHome(); }
-  const prev = getPreviousSetsForExercise(e.name);
+  const prev = getPreviousSetsForExercise(e.name, t.id);
   return `
     <header class="header">
       <button class="icon-btn" onclick="backToTraining()">‹</button>
@@ -813,7 +877,7 @@ function viewExercise() {
       <div style="width:40px"></div>
     </header>
     <main class="content">
-      ${prev && prev.date !== t.date ? `
+      ${prev && (prev.date !== t.date || prev.trainingId !== t.id) ? `
         <div class="info-card">
           <div class="info-row"><span>Прошлый раз · ${formatDate(prev.date)}</span></div>
           <div class="info-row" style="font-size:13px;color:var(--fg-2)">${prev.sets.map(setText).join(' · ')}</div>
@@ -1205,6 +1269,7 @@ function handleSwipeBack() {
     closeGymPassViews();
     return;
   }
+  if (exPreviewOpen) { closeExPreview(); return; }
   if (state.modal) {
     closeModal();
   } else if (state.view === 'exercise') {
@@ -1267,9 +1332,17 @@ function renderModal() {
     } else {
       el.innerHTML = '';
     }
+    el._current = null;
     return;
   }
   clearTimeout(el._closeTimer); // открытие поверх закрывающегося — отменяем очистку
+  // Уже открыто: то же содержимое не трогаем — перерисовка (syncFromCloud при
+  // возврате из фона) стирала бы набранный ввод и фокус в открытой модалке
+  if (el.classList.contains('open')) { if (el._current === state.modal) return; }
+  el._current = state.modal;
+  // Уже открыто — не перестраиваем: перерисовка (например, syncFromCloud при
+  // возврате из фона) стирала бы набранный ввод и фокус в открытой модалке
+  if (el.classList.contains('open')) return;
   el.innerHTML = `<div class="modal-backdrop" onclick="closeModal()"></div><div class="modal-sheet">${state.modal}</div>`;
   // Принудительный reflow: заставляем браузер отрисовать стартовое состояние
   // (шторка за экраном, фон прозрачный), иначе переход с классом .open
@@ -1295,7 +1368,7 @@ function getSelectedChips() {
 }
 
 function openAddTraining() {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localIsoDate();
   const chips = MUSCLE_GROUPS.filter(g => g !== 'Кардио').map(g =>
     `<button type="button" class="muscle-chip" onclick="toggleMuscleChip(this)">${escapeHtml(g)}</button>`
   ).join('') +
@@ -1374,8 +1447,8 @@ function deleteTraining(id, el) {
     if (!ok) return;
     haptic(20);
     animateRemove(el, () => {
-      state.tombstones = state.tombstones || [];
-      if (!state.tombstones.includes(id)) state.tombstones.push(id);
+      if (!state.tombstones) state.tombstones = [];
+      addTombstone(id);
       state.trainings = state.trainings.filter(t => t.id !== id);
       persist();
       if (state.trainings.length === 0 || state.currentTrainingId === id) goHome();
@@ -1395,7 +1468,7 @@ function repeatTraining(id, el) {
   const copy = {
     id: uid(),
     title: srcTraining.title,
-    date: new Date().toISOString().slice(0, 10),
+    date: localIsoDate(),
     bodyWeight: null,
     exercises: srcTraining.exercises.map(e => ({ id: uid(), name: e.name, sets: [] }))
   };
@@ -1406,7 +1479,12 @@ function repeatTraining(id, el) {
     render();
   });
 }
-function updateTrainingDate(id, v) { const t = state.trainings.find(t => t.id === id); if (t) { t.date = v; persist(); render(); } }
+function updateTrainingDate(id, v) {
+  const t = state.trainings.find(t => t.id === id);
+  if (!t) return;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) { t.date = v; persist(); render(); }
+  else render(); // пустое/кривое значение — возвращаем прежнюю дату в поле
+}
 function updateTrainingWeight(id, v) { const t = state.trainings.find(t => t.id === id); if (t) { t.bodyWeight = parseFloat(v) || null; persist(); render(); } }
 function updateTrainingTitle(id, v) {
   const t = state.trainings.find(x => x.id === id);
@@ -1557,22 +1635,9 @@ function openAddExercise() {
   // Автофокус на поле ввода только если список рекомендованных пуст,
   // иначе клавиатура закроет собой список упражнений
   if (!recommendedRowsHTML) setTimeout(() => $('input[name=name]')?.focus(), 100);
-  // Пока пользователь листает и выбирает — все гифки тихо качаются в фон.
-  // exImgPreload дедуплицирует: повторные вызовы ничего не перекачивают
-  preloadAllExImages();
-}
-
-// Фоновая предзагрузка всех гифок из exerciseMedia: очередь с тремя
-// параллельными загрузками, чтобы не душить сеть и не мешать рендеру списка.
-// Разовая нагрузка за сессию: exImgPreload не даст качать файлы повторно
-function preloadAllExImages() {
-  const names = Object.keys(exerciseMedia);
-  let i = 0;
-  const worker = () => {
-    if (i >= names.length) return;
-    preloadExImage(names[i++]).then(worker);
-  };
-  worker(); worker(); worker();
+  // Точечная предзагрузка уже работает при долгом тапе (startExPress):
+  // батч-качивать все ~100 гифок при открытии пикера не нужно —
+  // это десятки мегабайт сети и выбивание собственного кэша приложения
 }
 
 // ============ ПРЕВЬЮ УПРАЖНЕНИЯ (долгий тап) ============
@@ -1730,8 +1795,10 @@ function insertExImg(ov, img) {
 }
 
 function quickAddExercise(name) {
+  const t = getCurrentTraining();
+  if (!t) return; // тренировка закрылась, пока открывался пикер — не падаем
   const newExercise = { id: uid(), name: name, sets: [] };
-  getCurrentTraining().exercises.push(newExercise);
+  t.exercises.push(newExercise);
   persist(); closeExPreview(); closeModal(); 
   state.currentExerciseId = newExercise.id; state.view = 'exercise'; render();
   setTimeout(() => openAddSet(), 300);
@@ -1760,6 +1827,7 @@ function getLastSetOfCurrentExercise() {
 function openAddSet(existing) {
   const e = getCurrentExercise();
   const t = getCurrentTraining();
+  if (!e || !t) { closeModal(); return; } // контекст потерян (синхронизация, выход на главную) — окно не открываем
   const prev = getPreviousSetsForExercise(e.name, t.id);
   const s = existing || {};
   const isRunning = e.name === 'Бег';
@@ -1806,13 +1874,22 @@ function bump(btn, delta) {
 }
 
 function handleSet(ev, editId) {
-  ev.preventDefault(); const fd = new FormData(ev.target); const e = getCurrentExercise();
-  const data = { weight: parseFloat(fd.get('weight')) || null, reps: parseInt(fd.get('reps')) || null, distance: parseFloat(fd.get('distance')) || null, notes: fd.get('notes').trim() || null };
-  if (editId) Object.assign(e.sets.find(s => s.id === editId), data);
-  else { e.sets.push({ id: uid(), ...data }); startTimer(180); }
+  ev.preventDefault();
+  const e = getCurrentExercise();
+  if (!e) { closeModal(); render(); return; } // упражнение исчезло (синхронизация) — выходим без падения
+  const fd = new FormData(ev.target);
+  const data = { weight: parseFloat(fd.get('weight')) || null, reps: parseInt(fd.get('reps'), 10) || null, distance: parseFloat(fd.get('distance')) || null, notes: (fd.get('notes') || '').trim() || null };
+  if (editId) {
+    const s = e.sets.find(x => x.id === editId);
+    if (!s) { closeModal(); render(); return; } // подход удалён (другим устройством) — не падаем
+    Object.assign(s, data);
+  } else {
+    e.sets.push({ id: uid(), ...data });
+    startTimer(REST_SECONDS_DEFAULT);
+  }
   persist(); closeModal(); render();
 }
-function editSet(id) { const e = getCurrentExercise(); const s = e.sets.find(x => x.id === id); if (s) openAddSet(s); }
+function editSet(id) { const e = getCurrentExercise(); if (!e) return; const s = e.sets.find(x => x.id === id); if (s) openAddSet(s); }
 function deleteSet(id, el) {
   closeSwipeRow(el);
   showConfirm('Удалить подход?', { danger: true }).then(ok => {
@@ -1832,7 +1909,10 @@ const TIMER_KEY = 'skfit_timer_v1';
 function saveTimerState() {
   try {
     if (state.timer.deadline) {
-      localStorage.setItem(TIMER_KEY, JSON.stringify({ deadline: state.timer.deadline, total: state.timer.total }));
+      localStorage.setItem(TIMER_KEY, JSON.stringify({
+        deadline: state.timer.deadline, total: state.timer.total,
+        trainingId: state.timer.trainingId, exerciseId: state.timer.exerciseId
+      }));
     } else {
       localStorage.removeItem(TIMER_KEY);
     }
@@ -1844,16 +1924,32 @@ function getTimerRemaining() {
   return Math.max(0, Math.ceil((state.timer.deadline - Date.now()) / 1000));
 }
 
+// Один AudioContext на всё приложение: создание контекста в обработчике
+// жеста пользователя «будит» его на iOS Safari — в противном случае писк
+// из setInterval (вне жеста) не прозвучит. Контекст больше не копится
+let audioCtx = null;
+function getAudioCtx() {
+  const Ctor = window.AudioContext || window.webkitAudioContext;
+  if (!Ctor) return null;
+  audioCtx = audioCtx || new Ctor();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
 function playBeep() {
   try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = getAudioCtx(); if (!ctx) return;
     const osc = ctx.createOscillator(); osc.connect(ctx.destination); osc.frequency.value = 880; osc.start(); osc.stop(ctx.currentTime + 0.3);
   } catch (_) {}
 }
 
+const REST_SECONDS_DEFAULT = 180;
+
 function startTimer(seconds) {
+  getAudioCtx(); // пробуждаем звук из жеста пользователя — иначе на iOS тик не прозвучит
   if (state.timer.intervalId) clearInterval(state.timer.intervalId);
-  state.timer = { deadline: Date.now() + seconds * 1000, total: seconds, intervalId: null };
+  const ex = getCurrentExercise();
+  state.timer = { deadline: Date.now() + seconds * 1000, total: seconds, intervalId: null,
+                  trainingId: state.currentTrainingId, exerciseId: ex ? ex.id : null };
   saveTimerState();
   startTimerTicker();
   renderTimer();
@@ -1876,7 +1972,7 @@ function startTimerTicker() {
 
 function stopTimer() {
   if (state.timer.intervalId) clearInterval(state.timer.intervalId);
-  state.timer = { deadline: null, total: 0, intervalId: null };
+  state.timer = { deadline: null, total: 0, intervalId: null, trainingId: null, exerciseId: null };
   saveTimerState();
   renderTimer();
 }
@@ -1887,7 +1983,8 @@ function restoreTimer() {
     if (!raw) return;
     const t = JSON.parse(raw);
     if (t.deadline && t.deadline > Date.now()) {
-      state.timer = { deadline: t.deadline, total: t.total, intervalId: null };
+      state.timer = { deadline: t.deadline, total: t.total, intervalId: null,
+                      trainingId: t.trainingId || null, exerciseId: t.exerciseId || null };
       startTimerTicker();
       renderTimer();
     } else {
@@ -1908,7 +2005,20 @@ function renderTimer() {
   el.innerHTML = `<div class="${ovalClass}">${displayText}</div><button class="timer-btn-main" onclick="nextSetFromTimer()">Следующий подход</button><button class="timer-btn-secondary" onclick="stopTimer()">Пропустить отдых</button>`;
   el.classList.add('open');
 }
-function nextSetFromTimer() { stopTimer(); openAddSet(); }
+function nextSetFromTimer() {
+  const { trainingId, exerciseId } = state.timer;
+  stopTimer();
+  // Оверлей таймера живёт на всех экранах: за время отдыха пользователь мог
+  // уйти на главную. «Следующий подход» открывается для того упражнения,
+  // где отдых был засечён, а не для того, которое случайно открыто сейчас
+  if (trainingId && state.trainings.some(t => t.id === trainingId)) {
+    state.currentTrainingId = trainingId;
+    state.currentExerciseId = exerciseId || null;
+    state.view = 'training';
+    render();
+  }
+  openAddSet();
+}
 
 // ============ ПРОПУСК В СПОРТЗАЛ ============
 // Штрихкод клубной карточки сканируется камерой один раз и хранится
@@ -2484,7 +2594,7 @@ function openSettings() {
 }
 function exportData() {
   const blob = new Blob([JSON.stringify({ trainings: state.trainings, version: 1 }, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `skfit-${new Date().toISOString().slice(0,10)}.json`; a.click(); URL.revokeObjectURL(url);
+  const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `skfit-${localIsoDate()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); // отсрочка: мгновенный revoke в части браузеров отменяет загрузку
 }
 function importData(input) {
   const f = input.files[0]; if (!f) return;
@@ -2505,8 +2615,8 @@ function importData(input) {
 function clearAll() {
   showConfirm('Удалить ВСЕ данные? Необратимо.', { danger: true }).then(ok => {
     if (!ok) return;
-    state.tombstones = state.tombstones || [];
-    for (const t of state.trainings) if (!state.tombstones.includes(t.id)) state.tombstones.push(t.id);
+    if (!state.tombstones) state.tombstones = [];
+    for (const t of state.trainings) addTombstone(t.id);
     haptic([20, 60, 20]);
     state.trainings = []; persist(); closeModal(); goHome();
   });
@@ -2560,7 +2670,7 @@ function parseTrainingText(text) {
 function parseExerciseLine(line) {
   let m = line.match(/^Бег\s+([\d\/]+)/i);
   if (m) {
-    const dists = m[1].split('/').map(d => parseInt(d)).filter(d => d);
+    const dists = m[1].split('/').map(d => parseInt(d, 10)).filter(d => d);
     return { id: uid(), name: 'Бег', sets: dists.map(d => ({ id: uid(), weight: null, reps: null, distance: d, notes: null })) };
   }
   m = line.match(/^(.+?)\s+([\d,\.\/]+)\*([\d\/]+)(?:\s+(.+))?$/);
