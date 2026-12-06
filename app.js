@@ -747,7 +747,6 @@ function render() {
   else if (state.view === 'exercise') app.innerHTML = viewExercise();
   else if (state.view === 'progress') app.innerHTML = viewProgress();
   else if (state.view === 'programs') app.innerHTML = viewPrograms();
-  else if (state.view === 'programs_list') app.innerHTML = viewProgramsList();
   else if (state.view === 'program_detail') { const html = viewProgramDetail(); if (html) app.innerHTML = html; }
   else if (state.view === 'plan') app.innerHTML = viewPlan();
   if (state.view === 'program_detail') syncProgCarousel(false);
@@ -975,16 +974,40 @@ function viewPlan() {
     </main>`;
 }
 
+// Разделы — гармошкой: тап по разделу раскрывает список программ под ним,
+// повторный тап сворачивает. Отдельного экрана списка раздела больше нет
+function toggleProgramSection(id) {
+  haptic(12);
+  state.programsOpenSection = state.programsOpenSection === id ? null : id;
+  render();
+}
+
+// Открытие программы из гармошки: запоминаем раздел, чтобы возврат
+// из программы и из плана раскрывал тот же раздел
+function openProgramCard(gender, i) {
+  haptic(12);
+  state.programsGender = gender;
+  openProgramDetail(i);
+}
+
 function viewPrograms() {
-  const sections = PROGRAM_SECTIONS.map(s => `
-    <div class="program-section" onclick="openProgramsList('${s.id}')">
-      <div>
-        <div class="program-section-title">${s.title}</div>
-        <div class="program-section-sub">${(PROGRAMS[s.id] || []).map(p => escapeHtml(p.title)).join(' · ')}</div>
-      </div>
-      <div class="chevron">›</div>
-    </div>
-  `).join('');
+  const sections = PROGRAM_SECTIONS.map(s => {
+    const open = state.programsOpenSection === s.id;
+    const cards = (PROGRAMS[s.id] || []).map((p, i) => `
+      <div class="program-card ${p.stub ? 'is-stub' : ''}" onclick="openProgramCard('${s.id}', ${i})">
+        <div class="program-card-title">${escapeHtml(p.title)}</div>
+        <div class="program-card-sub">${p.stub ? 'Заглушка — план появится позже' : escapeHtml(p.badge)}</div>
+        ${p.stub ? '' : '<div class="program-card-hint">Открыть ›</div>'}
+      </div>`).join('');
+    return `
+      <div class="program-section${open ? ' open' : ''}">
+        <div class="program-section-head" onclick="toggleProgramSection('${s.id}')">
+          <div class="program-section-title">${s.title}</div>
+          <div class="prog-acc-chevron">${open ? '▾' : '›'}</div>
+        </div>
+        ${open ? `<div class="program-section-body">${cards}</div>` : ''}
+      </div>`;
+  }).join('');
   return `
     <header class="header">
       <button class="icon-btn" onclick="goHome()">‹</button>
@@ -992,30 +1015,7 @@ function viewPrograms() {
       <div style="width:40px"></div>
     </header>
     <main class="content">
-      <p class="muted">Выбери раздел — дальше будет список программ под твою цель</p>
       <div class="program-sections">${sections}</div>
-    </main>
-  `;
-}
-
-function viewProgramsList() {
-  const g = state.programsGender || 'women';
-  const section = PROGRAM_SECTIONS.find(s => s.id === g);
-  const title = section ? section.title : 'Программы';
-  return `
-    <header class="header">
-      <button class="icon-btn" onclick="backToPrograms()">‹</button>
-      <h1>${title}</h1>
-      <div style="width:40px"></div>
-    </header>
-    <main class="content">
-      ${(PROGRAMS[g] || []).map((p, i) => `
-        <div class="program-card ${p.stub ? 'is-stub' : ''}" onclick="openProgramDetail(${i})">
-          <div class="program-card-title">${escapeHtml(p.title)}</div>
-          <div class="program-card-sub">${p.stub ? 'Заглушка — план появится позже' : escapeHtml(p.badge)}</div>
-          ${p.stub ? '' : '<div class="program-card-hint">Открыть ›</div>'}
-        </div>
-      `).join('')}
     </main>
   `;
 }
@@ -1152,8 +1152,13 @@ function openProgramDetail(i) {
 }
 
 function backToProgramsList() {
-  state.view = 'programs_list';
+  const prog = getCurrentProgram();
+  if (!state.programsGender && prog) {
+    state.programsGender = Object.keys(PROGRAMS).find(g => (PROGRAMS[g] || []).some(p => p.title === prog.title)) || null;
+  }
+  state.view = 'programs';
   state.programIndex = null;
+  state.programsOpenSection = state.programsGender || null;
   render();
 }
 
@@ -1279,6 +1284,12 @@ function viewAllTrainings() {
 function viewTraining() {
   const t = getCurrentTraining();
   if (!t) { state.view = 'home'; return viewHome(); }
+  // Тренировки из программы: пока в очередном упражнении не заполнен ни один
+  // подход, следующие заблокированы — кликнуть их нельзя. Превью по долгому
+  // тапу доступно и у заблокированных: можно посмотреть, что предстоит
+  const isPlan = !!(t.planRef && t.planRef.program);
+  const hasData = s => s.weight != null || s.reps != null || s.distance != null;
+  const firstUndone = isPlan ? t.exercises.findIndex(e => !e.sets.some(hasData)) : -1;
   return `
     <header class="header">
       <button class="icon-btn" onclick="backToHomeOrAll()">‹</button>
@@ -1301,18 +1312,24 @@ function viewTraining() {
         </div>
       </div>
       <h2 class="section-title">Упражнения</h2>
-      ${t.exercises.length === 0 ? '<p class="muted">Нет упражнений. Добавь первое!</p>' : t.exercises.map(e => `
-        <div class="swipe-container" data-exercise-id="${e.id}">
+      ${t.exercises.length === 0 ? '<p class="muted">Нет упражнений. Добавь первое!</p>' : t.exercises.map((e, i) => {
+        const locked = isPlan && firstUndone !== -1 && i > firstUndone;
+        return `
+        <div class="swipe-container${locked ? ' ex-locked' : ''}" data-exercise-id="${e.id}">
           <button class="delete-action" onclick="event.stopPropagation(); deleteExercise('${e.id}', this.closest('.swipe-container'))">Удалить</button>
-          <div class="swipe-content list-item" onclick="handleListItemClick(event, 'openExercise', '${e.id}')">
+          <div class="swipe-content list-item"
+            ${locked ? '' : `onclick="handleListItemClick(event, 'openExercise', '${e.id}')"`}
+            oncontextmenu="return false"
+            ontouchstart="startProgExPreview(event, this, this.dataset.exname)" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)"
+            data-exname="${escapeHtml(e.name)}">
             <div class="list-item-main">
               <div class="list-item-title">${escapeHtml(e.name)}</div>
               <div class="list-item-sub">${e.sets.length ? summarySets(e.sets) : 'нет подходов'}</div>
             </div>
-            <div class="chevron">›</div>
+            <div class="chevron">${locked ? '🔒' : '›'}</div>
           </div>
-        </div>
-      `).join('')}
+        </div>`;
+      }).join('')}
       <button class="secondary" onclick="openAddExercise()">+ Добавить упражнение</button>
     </main>
   `;
@@ -1323,6 +1340,11 @@ function viewExercise() {
   const e = getCurrentExercise();
   if (!t || !e) { state.view = 'home'; return viewHome(); }
   const prev = getPreviousSetsForExercise(e.name, t.id);
+  // Компактный таймер отдыха: живёт прямо в списке подходов, между последним
+  // сохранённым и кнопкой добавления. Отдых засечён для этого упражнения —
+  // окно появляется здесь; на других экранах тикер считает в фоне
+  const restHtml = (state.timer.deadline && state.timer.exerciseId === e.id)
+    ? '<div class="rest-timer" id="rest-timer-window"></div>' : '';
   return `
     <header class="header">
       <button class="icon-btn" onclick="backToTraining()">‹</button>
@@ -1349,6 +1371,7 @@ function viewExercise() {
           </div>
         </div>
       `).join('')}
+      ${restHtml}
       <button class="secondary" onclick="openAddSet()">+ Добавить подход</button>
     </main>
   `;
@@ -1443,25 +1466,72 @@ function goHome() {
 function openAllTrainings() {
   state.view = 'all'; render();
 }
-function openPrograms() { state.view = 'programs'; render(); }
-function openProgramsList(gender) {
+function openPrograms() {
   haptic(12);
-  state.programsGender = gender;
-  state.view = 'programs_list';
+  state.view = 'programs';
+  state.programsOpenSection = null;
   render();
 }
-function backToPrograms() { state.view = 'programs'; render(); }
+function backToPrograms() {
+  state.view = 'programs';
+  state.programIndex = null;
+  state.programsOpenSection = null;
+  render();
+}
 function openTraining(id) {
-  state.currentTrainingId = id; state.view = 'training'; render();
+  state.currentTrainingId = id;
+  state.currentExerciseId = null;
+  state.view = 'training'; render();
 }
 function openExercise(id) {
-  state.currentExerciseId = id; state.view = 'exercise'; render();
+  const t = getCurrentTraining();
+  const e = t && t.exercises.find(x => x.id === id);
+  // Тренировки из программы: упражнения открываются строго по порядку —
+  // пока в текущем не заполнен ни один подход, следующие заблокированы
+  if (t && t.planRef && e) {
+    const hasData = s => s.weight != null || s.reps != null || s.distance != null;
+    const firstUndone = t.exercises.findIndex(x => !x.sets.some(hasData));
+    if (firstUndone !== -1 && t.exercises.indexOf(e) > firstUndone) { haptic(8); return; }
+  }
+  state.currentExerciseId = id;
+  state.view = 'exercise';
+  render();
+  // Провалились в упражнение из программы — подход открывается сразу:
+  // редактируем первый пустой предзаданный подход, счётчик подходов не растёт
+  if (t && t.planRef && e && e.sets.length &&
+      e.sets.every(s => s.weight == null && s.reps == null && s.distance == null)) {
+    setTimeout(() => {
+      if (state.view !== 'exercise' || state.currentExerciseId !== id) return;
+      const cur = getCurrentExercise();
+      if (!cur) return;
+      const empty = cur.sets.find(s => s.weight == null && s.reps == null && s.distance == null);
+      if (empty) editSet(empty.id); else openAddSet();
+    }, 350);
+  }
 }
 function backToTraining() {
   state.view = 'training'; state.currentExerciseId = null; render();
 }
 function backToHomeOrAll() {
-  state.currentTrainingId = null; state.currentExerciseId = null;
+  state.currentExerciseId = null;
+  // Тренировка из плана: назад — в недели программы, с раскрытой той же неделей
+  const t = getCurrentTraining();
+  if (t && t.planRef) {
+    const gender = Object.keys(PROGRAMS).find(g => (PROGRAMS[g] || []).some(p => p.title === t.planRef.program));
+    if (gender) {
+      state.programsGender = gender;
+      const idx = (PROGRAMS[gender] || []).findIndex(p => p.title === t.planRef.program);
+      if (idx !== -1) {
+        state.programIndex = idx;
+        state.planOpenWeek = t.planRef.week;
+        state.currentTrainingId = null;
+        state.view = 'plan';
+        render();
+        return;
+      }
+    }
+  }
+  state.currentTrainingId = null;
   state.view = 'home';
   render();
 }
@@ -1748,8 +1818,6 @@ function handleSwipeBack() {
     backToProgramsList();
   } else if (state.view === 'plan') {
     state.view = 'program_detail'; render();
-  } else if (state.view === 'programs_list') {
-    backToPrograms();
   } else if (state.view === 'programs' || state.view === 'progress' || state.view === 'all') {
     goHome();
   }
@@ -2438,7 +2506,8 @@ function playBeep() {
   } catch (_) {}
 }
 
-const REST_SECONDS_DEFAULT = 180;
+// Отдых по умолчанию — 90 секунд (раньше было 180)
+const REST_SECONDS_DEFAULT = 90;
 
 function startTimer(seconds) {
   getAudioCtx(); // пробуждаем звук из жеста пользователя — иначе на iOS тик не прозвучит
@@ -2490,30 +2559,41 @@ function restoreTimer() {
 }
 
 function renderTimer() {
-  let el = $('#timer-overlay'); if (!el) { el = document.createElement('div'); el.id = 'timer-overlay'; document.body.appendChild(el); }
-  if (!state.timer.deadline) { el.innerHTML = ''; el.classList.remove('open'); return; }
+  // Старый полноэкранный оверлей удалён: отдых показывается компактным
+  // окошком в списке подходов (viewExercise). Если такой оверлей остался
+  // от прошлой версии приложения — снимаем его
+  const legacy = document.getElementById('timer-overlay');
+  if (legacy) legacy.remove();
+  const box = document.getElementById('rest-timer-window');
+  if (!box) return;
+  if (!state.timer.deadline) { box.remove(); return; }
   const remaining = getTimerRemaining();
-  let displayText = ''; let ovalClass = 'timer-oval';
   if (remaining > 0) {
     const m = Math.floor(remaining / 60); const s = remaining % 60;
-    displayText = `${m}:${String(s).padStart(2,'0')}`;
-  } else { displayText = 'Работаем'; ovalClass += ' done'; }
-  el.innerHTML = `<div class="${ovalClass}">${displayText}</div><button class="timer-btn-main" onclick="nextSetFromTimer()">Следующий подход</button><button class="timer-btn-secondary" onclick="stopTimer()">Пропустить отдых</button>`;
-  el.classList.add('open');
-}
-function nextSetFromTimer() {
-  const { trainingId, exerciseId } = state.timer;
-  stopTimer();
-  // Оверлей таймера живёт на всех экранах: за время отдыха пользователь мог
-  // уйти на главную. «Следующий подход» открывается для того упражнения,
-  // где отдых был засечён, а не для того, которое случайно открыто сейчас
-  if (trainingId && state.trainings.some(t => t.id === trainingId)) {
-    state.currentTrainingId = trainingId;
-    state.currentExerciseId = exerciseId || null;
-    state.view = 'training';
-    render();
+    box.innerHTML = `<span class="rest-timer-time">${m}:${String(s).padStart(2,'0')}</span>` +
+      `<button class="rest-timer-btn" onclick="addRestSeconds(30)">+30 с</button>` +
+      `<button class="rest-timer-btn ghost" onclick="stopTimer()">Пропустить</button>`;
+  } else {
+    box.innerHTML = `<span class="rest-timer-time done">Отдых окончен</span>` +
+      `<button class="rest-timer-btn primary" onclick="nextSetFromTimer()">Следующий подход</button>`;
   }
-  openAddSet();
+}
+
+// Плюс 30 секунд к текущему отдыху
+function addRestSeconds(n) {
+  if (!state.timer.deadline) return;
+  state.timer.deadline += n * 1000;
+  state.timer.total += n;
+  saveTimerState();
+  renderTimer();
+}
+
+function nextSetFromTimer() {
+  stopTimer();
+  render();
+  // Окошко таймера живёт только на экране упражнения, где отдых засечён,
+  // поэтому «Следующий подход» открывается здесь же — без прыжков по экранам
+  if (state.view === 'exercise') openAddSet();
 }
 
 // ============ ПРОПУСК В СПОРТЗАЛ ============
