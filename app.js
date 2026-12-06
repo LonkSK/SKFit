@@ -2506,6 +2506,7 @@ function handleSet(ev, editId) {
   ev.preventDefault();
   const e = getCurrentExercise();
   if (!e) { closeModal(); render(); return; } // упражнение исчезло (синхронизация) — выходим без падения
+  const t = getCurrentTraining();
   const fd = new FormData(ev.target);
   const data = { weight: parseFloat(fd.get('weight')) || null, reps: parseInt(fd.get('reps'), 10) || null, distance: parseFloat(fd.get('distance')) || null, notes: (fd.get('notes') || '').trim() || null };
   if (editId) {
@@ -2517,10 +2518,16 @@ function handleSet(ev, editId) {
     const wasEmpty = s.weight == null && s.reps == null && s.distance == null;
     const filled = data.weight != null || data.reps != null || data.distance != null;
     Object.assign(s, data);
+    // Правка 22: заполнен последний подход последнего упражнения тренировки
+    // из плана — тренировка окончена. Отдых не запускаем: экран сразу
+    // открывает план программы со списком тренировок
+    if (wasEmpty && filled && isWorkoutFinished(t, e)) { persist(); closeModal(); goToProgramPlan(t); return; }
     if (wasEmpty && filled) startTimer(REST_SECONDS_DEFAULT, s.id);
   } else {
     const ns = { id: uid(), ...data };
     e.sets.push(ns);
+    // Правка 22: см. комментарий в ветке выше
+    if (isWorkoutFinished(t, e)) { persist(); closeModal(); goToProgramPlan(t); return; }
     startTimer(REST_SECONDS_DEFAULT, ns.id);
   }
   persist(); closeModal(); render();
@@ -2687,6 +2694,29 @@ function extendRest(seconds) {
   startTimerTicker();
   renderTimer();
 }
+// Правка 22: тренировка из плана считается оконченной, когда заполнено
+// последнее упражнение в списке (все его подходы заполнены)
+function isWorkoutFinished(t, ex) {
+  if (!t || !t.planRef || !ex || !t.exercises.length) return false;
+  const last = t.exercises[t.exercises.length - 1];
+  return last.id === ex.id && !ex.sets.some(isPresetEmpty);
+}
+
+// Переход на план программы: программа берётся из planRef тренировки,
+// контекст упражнения сбрасывается, фоновой отсчёт гасится — и открывается
+// список тренировок программы, чтобы выбрать следующую
+function goToProgramPlan(t) {
+  const found = findProgramByTitle(t.planRef.program);
+  if (found) {
+    state.programsGender = found.gender;
+    state.programIndex = found.index;
+  }
+  state.currentTrainingId = null;
+  state.currentExerciseId = null;
+  stopTimer(); // отдых от последнего подхода больше не нужен
+  haptic(15);
+  openPlanScreen();
+}
 function nextSetFromTimer() {
   const { trainingId, exerciseId } = state.timer;
   // Следующий пустой подход из плана — окно «Заполнить подход», лишних строк
@@ -2700,10 +2730,13 @@ function nextSetFromTimer() {
   // завершено, и экран переключается на список упражнений тренировки
   // (правка 21: раньше здесь был автопереход на следующее упражнение —
   // теперь пользователь сам выбирает, к какому упражнению перейти).
-  // В свободной тренировке правило не действует: там подходы добавляются
-  // по одному уже заполненными, и авто-переход сделал бы невозможным
-  // добавить второй подход к тому же упражнению
+  // Правка 22: если завершено ПОСЛЕДНЕЕ упражнение тренировки, таймер уже
+  // остановлен, а экран сразу открывает план программы — со списком
+  // тренировок, чтобы выбрать следующую. В свободной тренировке правило
+  // не действует: там подходы добавляются по одному уже заполненными, и
+  // авто-переход сделал бы невозможным добавить второй подход
   if (t && t.planRef && ex && !nextEmpty) {
+    if (isWorkoutFinished(t, ex)) { goToProgramPlan(t); return; }
     state.currentTrainingId = t.id;
     state.currentExerciseId = null;
     state.view = 'training';
