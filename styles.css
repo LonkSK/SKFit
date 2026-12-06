@@ -114,22 +114,30 @@ html, body {
 .programs-hint { margin-top: auto; align-self: flex-end; font-size: 13px; font-weight: 600; color: var(--accent); }
 
 /* --- ЭКРАНЫ ПРОГРАММ --- */
-/* Разделы: две крупные кликабельные кнопки-карточки */
+/* Разделы — гармошкой: тап по шапке раскрывает список программ раздела,
+   повторный тап сворачивает */
 .program-sections { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
 .program-section {
   background: var(--bg-2);
   border-radius: 12px;
+  overflow: hidden;
+}
+.program-section-head {
   padding: 18px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   cursor: pointer;
-  transition: background .15s ease, transform .08s ease;
+  transition: background .15s ease;
 }
-.program-section:active { background: var(--bg-3); transform: scale(0.98); }
+.program-section-head:active { background: var(--bg-3); }
 .program-section-title { font-size: 17px; font-weight: 700; }
-.program-section-sub { font-size: 13px; color: var(--fg-2); margin-top: 3px; }
+.prog-acc-chevron { color: var(--fg-2); font-size: 18px; transition: transform .2s ease; }
+.program-section.open .prog-acc-chevron { transform: rotate(90deg); }
+.program-section-body { padding: 0 10px 10px; }
+.program-section-body .program-card { background: var(--bg-3); margin-bottom: 8px; }
+.program-section-body .program-card:last-child { margin-bottom: 0; }
 
 /* Карточка программы в списке */
 .program-card {
@@ -562,15 +570,6 @@ html, body {
 .chip { background: var(--bg-3); color: var(--accent); border: 1px solid var(--border); padding: 8px 12px; border-radius: 20px; font-size: 14px; font-weight: 500; cursor: pointer; font-family: inherit; transition: background 0.15s, transform 0.08s; }
 .chip:active { background: var(--accent); color: #fff; transform: scale(0.96); filter: none; }
 
-/* --- ТАЙМЕР --- */
-#timer-overlay { position: fixed; inset: 0; z-index: 200; background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
-#timer-overlay.open { display: flex; }
-.timer-oval { width: 260px; height: 140px; border-radius: 70px; background: var(--bg-2); border: 4px solid var(--accent); display: flex; align-items: center; justify-content: center; font-size: 48px; font-weight: 700; margin-bottom: 40px; color: var(--fg); box-shadow: 0 0 30px rgba(10,132,255,0.3); transition: all 0.3s ease; }
-.timer-oval.done { border-color: #32d74b; color: #32d74b; font-size: 36px; text-transform: uppercase; letter-spacing: 1px; box-shadow: 0 0 30px rgba(50, 215, 75, 0.3); }
-.timer-btn-main { width: 100%; max-width: 280px; padding: 16px; border-radius: 12px; background: var(--accent); color: #fff; font-size: 18px; font-weight: 600; border: none; margin-bottom: 16px; cursor: pointer; font-family: inherit; }
-.timer-btn-main:active { opacity: 0.8; }
-.timer-btn-secondary { width: 100%; max-width: 280px; padding: 16px; border-radius: 12px; background: transparent; color: var(--fg-2); font-size: 16px; border: none; cursor: pointer; font-family: inherit; }
-
 /* Поля ввода можно выделять и копировать */
 input, textarea { -webkit-user-select: auto; user-select: auto; }
 
@@ -913,3 +912,35 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
   text-align: center;
   font-weight: 600;
 }
+
+/* --- КОМПАКТНЫЙ ТАЙМЕР ОТДЫХА (окошко между подходами) --- */
+.rest-timer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-2);
+  border: 1px solid rgba(10,132,255,0.35);
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 10px;
+  animation: rest-in .25s ease;
+}
+@keyframes rest-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.rest-timer-time { flex: 1; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rest-timer-time.done { color: #32d74b; font-size: 15px; }
+.rest-timer-btn {
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-3);
+  color: var(--fg);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+.rest-timer-btn.ghost { color: var(--fg-2); }
+.rest-timer-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* --- ЗАБЛОКИРОВАННЫЕ УПРАЖНЕНИЯ (тренировки из программы) --- */
+.swipe-container.ex-locked .swipe-content { opacity: .4; }
