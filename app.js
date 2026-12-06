@@ -745,28 +745,90 @@ function render() {
   else if (state.view === 'progress') app.innerHTML = viewProgress();
   else if (state.view === 'programs') app.innerHTML = viewPrograms();
   else if (state.view === 'programs_list') app.innerHTML = viewProgramsList();
+  else if (state.view === 'program_detail') { const html = viewProgramDetail(); if (html) app.innerHTML = html; }
   renderModal();
   renderTimer();
 }
 
 // ============ ГОТОВЫЕ ПРОГРАММЫ ТРЕНИРОВОК ============
-// Пока заглушки: два раздела, в каждом по две программы.
-// Позже здесь появятся настоящие планы (упражнения, подходы, расписание)
-const WORKOUT_PROGRAMS = {
-  women: ['Программа 1', 'Программа 2'],
-  men: ['Программа 1', 'Программа 2']
+// Программа — это данные: описание, две тренировки с прогрессией по фазам
+// и принципы. Упражнения названы так же, как в библиотеке, — «Запустить»
+// создаёт сегодняшнюю тренировку с готовым набором из плана.
+const PHASES = ['Недели 1–4', 'Недели 5–8', 'Недели 9–12'];
+
+const PROGRAMS = {
+  women: [
+    {
+      title: 'Похудение',
+      badge: '12 недель · 2 тренировки в неделю',
+      about: 'Силовые тренировки дважды в неделю (например, понедельник и четверг) с кардио-финишером. Между тренировками минимум 48 часов на восстановление. Каждые 4 недели нагрузка растёт — это удерживает прогресс и не даёт телу адаптироваться.',
+      structure: [
+        { name: 'Разминка', dur: '5–10 мин', desc: 'Суставная гимнастика, лёгкое кардио — ходьба или велотренажёр.' },
+        { name: 'Силовая часть', dur: '30–40 мин', desc: 'Основные многосуставные упражнения.' },
+        { name: 'Кардио-финишер', dur: '10–20 мин', desc: 'HIIT или интенсивное кардио — по плану фазы ниже.' },
+        { name: 'Заминка', dur: '5 мин', desc: 'Растяжка основных мышечных групп.' }
+      ],
+      workouts: [
+        {
+          name: 'Тренировка A',
+          focus: 'Акцент: передняя цепь, ягодицы',
+          rows: [
+            { name: 'Приседания со штангой', alt: 'или Приседания в тренажёре Смита', schemes: ['3 × 10–12', '4 × 8–10', '4 × 6–8'], sets: [3, 4, 4], rest: '90 сек' },
+            { name: 'Жим гантелей лёжа', alt: 'или Отжимания от пола (с колен или классические)', schemes: ['3 × 10–12', '4 × 8–10', '4 × 6–8'], sets: [3, 4, 4], rest: '90 сек' },
+            { name: 'Тяга штанги в наклоне', alt: 'или Тяга верхнего блока', schemes: ['3 × 10–12', '4 × 8–10', '4 × 6–8'], sets: [3, 4, 4], rest: '90 сек' },
+            { name: 'Ягодичный мост', alt: 'можно с весом', schemes: ['3 × 12–15', '3 × 12–15', '4 × 10–12'], sets: [3, 3, 4], rest: '60 сек' },
+            { name: 'Планка', alt: 'удержание по времени', schemes: ['3 × 30–45 сек', '3 × 45–60 сек', '3 × 60–75 сек'], sets: [3, 3, 3], rest: '60 сек' }
+          ],
+          finishers: [
+            '10–15 минут LISS (низкоинтенсивное кардио) на беговой дорожке или велотренажёре в спокойном темпе, пульс 60–70% от максимума.',
+            '15 минут HIIT на велотренажёре или беговой дорожке: 30 секунд спринта / 90 секунд восстановления.',
+            '20 минут HIIT на скакалке или эллиптическом тренажёре: 40 секунд интенсивной работы / 80 секунд отдыха.'
+          ]
+        },
+        {
+          name: 'Тренировка B',
+          focus: 'Акцент: задняя цепь, плечи, руки',
+          rows: [
+            { name: 'Румынская тяга', alt: 'или Становая тяга (с умеренным весом)', schemes: ['3 × 10–12', '4 × 8–10', '4 × 6–8'], sets: [3, 4, 4], rest: '90 сек' },
+            { name: 'Жим гантелей сидя', alt: 'или Жим Арнольда', schemes: ['3 × 10–12', '4 × 8–10', '4 × 6–8'], sets: [3, 4, 4], rest: '90 сек' },
+            { name: 'Подтягивания', alt: 'с резинкой или в гравитроне, либо Горизонтальная тяга блока', schemes: ['3 × 10–12', '4 × 8–10', '4 × 6–8'], sets: [3, 4, 4], rest: '90 сек' },
+            { name: 'Выпады с гантелями', alt: 'на каждую ногу', schemes: ['3 × 10–12', '4 × 10–12', '4 × 10–12'], sets: [3, 4, 4], rest: '60 сек' },
+            { name: 'Скручивания', alt: 'или Подъём ног в висе', schemes: ['3 × 15–20', '3 × 15–20', '4 × 12–15'], sets: [3, 3, 4], rest: '60 сек' }
+          ],
+          finishers: [
+            '10–15 минут LISS на гребном или эллиптическом тренажёре.',
+            '15 минут HIIT на гребном тренажёре или скакалке: 30 секунд работы / 90 секунд восстановления.',
+            '20 минут HIIT на беговой дорожке (бег в горку) или велотренажёре: 40 секунд работы / 80 секунд отдыха.'
+          ]
+        }
+      ],
+      principles: [
+        { lead: 'Прогрессия нагрузки', text: 'Каждые 4 недели увеличивайте вес снарядов или количество повторений — это предотвращает адаптацию и поддерживает прогресс.' },
+        { lead: 'Правильное питание', text: 'Похудение происходит на кухне: нужен умеренный дефицит калорий 300–500 ккал в день. Без него даже лучшая программа малоэффективна.' },
+        { lead: 'Восстановление', text: 'Два тренировочных дня в неделю — немного, поэтому важны дни отдыха: хорошо высыпайтесь и не тренируйтесь через сильную усталость или боль.' },
+        { lead: 'Ежедневная активность', text: 'Больше ходите пешком, выбирайте лестницу вместо лифта — это заметно увеличивает расход калорий за день.' }
+      ]
+    },
+    { title: 'Программа 2', stub: true }
+  ],
+  men: [
+    { title: 'Программа 1', stub: true },
+    { title: 'Программа 2', stub: true }
+  ]
 };
-const PROGRAM_SECTIONS = [
-  { id: 'women', title: 'Для женщин' },
-  { id: 'men', title: 'Для мужчин' }
-];
+
+function getCurrentProgram() {
+  const g = state.programsGender || 'women';
+  const list = PROGRAMS[g] || [];
+  return list[state.programIndex || 0] || list[0];
+}
 
 function viewPrograms() {
   const sections = PROGRAM_SECTIONS.map(s => `
     <div class="program-section" onclick="openProgramsList('${s.id}')">
       <div>
         <div class="program-section-title">${s.title}</div>
-        <div class="program-section-sub">${WORKOUT_PROGRAMS[s.id].map(escapeHtml).join(' · ')}</div>
+        <div class="program-section-sub">${(PROGRAMS[s.id] || []).map(p => escapeHtml(p.title)).join(' · ')}</div>
       </div>
       <div class="chevron">›</div>
     </div>
@@ -795,30 +857,159 @@ function viewProgramsList() {
       <div style="width:40px"></div>
     </header>
     <main class="content">
-      ${WORKOUT_PROGRAMS[g].map((name, i) => `
-        <div class="list-item" onclick="openProgramStub(${i})">
-          <div class="list-item-main">
-            <div class="list-item-title">${escapeHtml(name)}</div>
-            <div class="list-item-sub">Заглушка — план появится позже</div>
-          </div>
-          <div class="chevron">›</div>
+      ${(PROGRAMS[g] || []).map((p, i) => `
+        <div class="program-card ${p.stub ? 'is-stub' : ''}" onclick="openProgramDetail(${i})">
+          <div class="program-card-title">${escapeHtml(p.title)}</div>
+          <div class="program-card-sub">${p.stub ? 'Заглушка — план появится позже' : escapeHtml(p.badge)}</div>
+          ${p.stub ? '' : '<div class="program-card-hint">Открыть ›</div>'}
         </div>
       `).join('')}
     </main>
   `;
 }
 
-function openProgramStub(i) {
+function viewProgramDetail() {
+  const p = getCurrentProgram();
+  if (p.stub) { openProgramStub(); return ''; }
+  const ph = state.programPhase || 0;
+
+  const structureHtml = p.structure.map(s => `
+    <div class="prog-struct-row">
+      <div class="prog-struct-name">${escapeHtml(s.name)}</div>
+      <div class="prog-struct-dur">${escapeHtml(s.dur)}</div>
+      <div class="prog-struct-desc">${escapeHtml(s.desc)}</div>
+    </div>
+  `).join('');
+
+  const chipsHtml = PHASES.map((label, i) =>
+    `<button type="button" class="prog-chip${i === ph ? ' on' : ''}" onclick="setProgramPhase(${i})">${label}</button>`
+  ).join('');
+
+  const workoutsHtml = p.workouts.map((w, wi) => `
+    <div class="prog-workout">
+      <div class="prog-workout-head">
+        <div class="prog-workout-name">${escapeHtml(w.name)}</div>
+        <div class="prog-workout-focus">${escapeHtml(w.focus)}</div>
+      </div>
+      <div class="prog-ex-list">
+        ${w.rows.map(r => `
+          <div class="prog-ex-row">
+            <div class="prog-ex-main">
+              <div class="prog-ex-name">${escapeHtml(r.name)}</div>
+              ${r.alt ? `<div class="prog-ex-alt">${escapeHtml(r.alt)}</div>` : ''}
+            </div>
+            <div class="prog-ex-scheme">${escapeHtml(r.schemes[ph])}</div>
+            <div class="prog-ex-rest">${escapeHtml(r.rest)}</div>
+          </div>
+        `).join('')}
+      </div>
+      <div class="prog-finisher">
+        <div class="prog-finisher-label">Кардио-финишер · ${PHASES[ph]}</div>
+        <div class="prog-finisher-text">${escapeHtml(w.finishers[ph])}</div>
+      </div>
+      <button type="button" class="prog-start-btn" onclick="startProgramWorkout(${wi})">Запустить ${escapeHtml(w.name)}</button>
+    </div>
+  `).join('');
+
+  const principlesHtml = p.principles.map(pr => `
+    <div class="prog-principle">
+      <div class="prog-principle-lead">${escapeHtml(pr.lead)}</div>
+      <div class="prog-principle-text">${escapeHtml(pr.text)}</div>
+    </div>
+  `).join('');
+
+  return `
+    <header class="header">
+      <button class="icon-btn" onclick="backToProgramsList()">‹</button>
+      <h1>${escapeHtml(p.title)}</h1>
+      <div style="width:40px"></div>
+    </header>
+    <main class="content">
+      <div class="prog-hero">
+        <div class="prog-badge">${escapeHtml(p.badge)}</div>
+        <p class="prog-about">${escapeHtml(p.about)}</p>
+      </div>
+
+      <div class="prog-block">
+        <div class="prog-block-title">Как устроена тренировка</div>
+        ${structureHtml}
+      </div>
+
+      <div class="prog-phase-block">
+        <div class="prog-block-title">Схемы по фазам</div>
+        <div class="prog-phase-chips">${chipsHtml}</div>
+      </div>
+
+      ${workoutsHtml}
+
+      <div class="prog-block">
+        <div class="prog-block-title">Ключевые принципы</div>
+        ${principlesHtml}
+      </div>
+    </main>
+  `;
+}
+
+function setProgramPhase(i) {
+  haptic(8);
+  state.programPhase = i;
+  render();
+}
+
+function openProgramDetail(i) {
   haptic(12);
-  const g = state.programsGender || 'women';
-  const name = WORKOUT_PROGRAMS[g][i] || 'Программа';
+  state.programIndex = i;
+  state.programPhase = 0;
+  const p = getCurrentProgram();
+  if (p.stub) { openProgramStub(); return; }
+  state.view = 'program_detail';
+  render();
+}
+
+function backToProgramsList() {
+  state.view = 'programs_list';
+  state.programIndex = null;
+  render();
+}
+
+function openProgramStub() {
+  haptic(12);
   openModal(`
-    <h2>${escapeHtml(name)}</h2>
+    <h2>${escapeHtml(getCurrentProgram().title)}</h2>
     <p class="muted">План тренировок пока в разработке — скоро здесь появятся упражнения, подходы и расписание.</p>
     <div class="modal-actions">
       <button type="button" class="primary" onclick="closeModal()">Закрыть</button>
     </div>
   `);
+}
+
+// Запуск дня программы: создаём сегодняшнюю тренировку с готовым списком
+// упражнений и количеством подходов по выбранной фазе. Веса и повторы
+// остаются пустыми — заполняются по ходу тренировки, как при «Повторе».
+function startProgramWorkout(wIdx) {
+  const p = getCurrentProgram();
+  if (!p || p.stub) return;
+  const w = p.workouts[wIdx];
+  if (!w) return;
+  const ph = state.programPhase || 0;
+  haptic(20);
+  const training = {
+    id: uid(),
+    title: formatTitle(`${p.title} - ${w.name}`),
+    date: localIsoDate(),
+    bodyWeight: null,
+    exercises: w.rows.map(r => ({
+      id: uid(),
+      name: r.name,
+      sets: Array.from({ length: r.sets[ph] }, () => ({ id: uid(), weight: null, reps: null }))
+    }))
+  };
+  state.trainings.push(training);
+  persist();
+  closeModal();
+  state.currentTrainingId = training.id;
+  state.view = 'training';
+  render();
 }
 
 function viewHome() {
@@ -1352,6 +1543,8 @@ function handleSwipeBack() {
     backToTraining();
   } else if (state.view === 'training') {
     backToHomeOrAll();
+  } else if (state.view === 'program_detail') {
+    backToProgramsList();
   } else if (state.view === 'programs_list') {
     backToPrograms();
   } else if (state.view === 'programs' || state.view === 'progress' || state.view === 'all') {
