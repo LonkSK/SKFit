@@ -75,7 +75,6 @@ const exercisesByGroup = {
     "Приседания в тренажёре Смита"
   ]
 };
-;
 
 // Упражнения, предлагаемые в каждой тренировке независимо от типа.
 // Пресс влит в Кардио — секция всегда видна в любой тренировке.
@@ -248,11 +247,33 @@ const state = {
 const $ = (sel, root = document) => root.querySelector(sel);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
+// ============ ВИБРООТКЛИК ============
 // Виброотклик в духе таптиков iOS. На Android работает нативная Vibration API;
 // на iPhone Safari её нет (Apple не открывает вибрацию веб-страницам) —
-// там функция тихо ничего не делает, приложение продолжает работать
+// там функция тихо ничего не делает, приложение продолжает работать.
+// Переключатель — в настройках: ключ '0' означает «выключено»
+const HAPTIC_KEY = 'skfit_haptic_v1';
+function isHapticOn() {
+  try { return localStorage.getItem(HAPTIC_KEY) !== '0'; } catch (e) { return true; }
+}
+function setHapticOn(v) {
+  try {
+    if (v) localStorage.removeItem(HAPTIC_KEY); // по умолчанию включена — ключ не храним
+    else localStorage.setItem(HAPTIC_KEY, '0');
+  } catch (e) {}
+}
+function toggleHaptic() {
+  const next = !isHapticOn();
+  setHapticOn(next);
+  const sw = document.getElementById('haptic-switch');
+  if (sw) sw.classList.toggle('on', next);
+  if (next) haptic(20); // тик-подтверждение: сразу понятно, что вибрация включилась
+}
 const haptic = (pattern = 10) => {
-  try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {}
+  try {
+    if (!isHapticOn()) return;
+    if (navigator.vibrate) navigator.vibrate(pattern);
+  } catch (e) {}
 };
 
 function formatDate(iso) {
@@ -389,7 +410,7 @@ let localShadow = null;
 function cacheKey() { return currentUser ? `skfit_v1_${currentUser.id}` : STORAGE_KEY; }
 
 // «Грязный» флаг: есть изменения, которые ещё не дошли до облака.
-// Живёт в localStorage — переживает перезапуск приложения
+// Живёт в localStorage — переживает перезапуск приложения и офлайн-сессии
 function dirtyKey() { return currentUser ? `skfit_dirty_${currentUser.id}` : STORAGE_KEY + '_dirty'; }
 function markDirty() { try { localStorage.setItem(dirtyKey(), '1'); } catch (e) {} }
 function clearDirty() { try { localStorage.removeItem(dirtyKey()); } catch (e) {} }
@@ -458,7 +479,7 @@ function persistLocal() {
 // persist вызывается из всех мест изменения данных
 function persist() {
   persistLocal();
-  markDirty(); // снимаем флаг только pushToCloud после успешной выгрузки
+  markDirty(); // флаг снимает только pushToCloud после успешной выгрузки
   clearTimeout(cloudSyncTimer);
   cloudSyncTimer = setTimeout(pushToCloud, 1500); // дебаунс: не спамим базу на каждое нажатие
 }
@@ -502,13 +523,15 @@ async function syncFromCloud() {
       const cloudTrainings = data.data.trainings;
       const cloudTomb = Array.isArray(data.data.tombstones) ? data.data.tombstones : [];
       state.tombstones = [...new Set([...(state.tombstones || []), ...cloudTomb])];
-      const merged = mergeTrainings(state.trainings, cloudTrainings, new Set(state.tombstones));
-      const sameAsCloud = JSON.stringify(merged) === JSON.stringify(cloudTrainings);
-      state.trainings = merged;
-      // Сохраняем объединённое состояние, не перетирая метки времени облачных версий
-      localShadow = JSON.parse(JSON.stringify({ trainings: merged, tombstones: state.tombstones, version: 1 }));
+      // облако и кэш сливаются по id: офлайн-тренировки и правки не теряются,
+      // при конфликте побеждает более свежая версия (по updatedAt)
+      state.trainings = mergeTrainings(state.trainings, cloudTrainings, new Set(state.tombstones));
+      normalizeTitles();
+      const sameAsCloud = JSON.stringify(state.trainings) === JSON.stringify(cloudTrainings);
+      // сохраняем объединённое состояние, не перетирая метки времени облачных версий
+      localShadow = JSON.parse(JSON.stringify({ trainings: state.trainings, tombstones: state.tombstones, version: 1 }));
       persistLocal();
-      // В объединении есть локальные данные, которых нет в облаке, — выгружаем
+      // в объединении есть локальные данные, которых нет в облаке, — выгружаем
       if (!sameAsCloud) await pushToCloud();
       // пропуск подтягиваем с аккаунта, только если на устройстве его нет:
       // так код, отсканированный офлайн, не перетирается облачным
@@ -1330,7 +1353,8 @@ function initGestures() {
       // направление драга в реальном времени: заливка следует за пальцем
       const c = activeSwipeElement.closest('.swipe-container');
       if (c) {
-        const wasRep = c.classList.contains('drag-rep'), wasDel = c.classList.contains('drag-del');
+        const wasRep = c.classList.contains('drag-rep');
+        const wasDel = c.classList.contains('drag-del');
         c.classList.toggle('drag-rep', canRepeat && x > 40);
         c.classList.toggle('drag-del', x < -40);
         // короткий тик в момент, когда строка «встала» на зону действия
@@ -2672,7 +2696,18 @@ async function gymPassPhoto(input) {
 // ============ SETTINGS, IMPORT/EXPORT ============
 function openSettings() {
   openModal(`
-    <h2>Настройки</h2>
+    <style>
+      .set-row { display:flex; align-items:center; justify-content:space-between; padding:14px 2px; border-bottom:1px solid var(--border); cursor:pointer; font-size:16px; }
+      .set-row:active { opacity:.6; }
+      .ios-switch { position:relative; width:51px; height:31px; border-radius:16px; background:#39393d; transition:background .2s ease; flex-shrink:0; }
+      .ios-switch::after { content:''; position:absolute; top:2px; left:2px; width:27px; height:27px; border-radius:50%; background:#fff; transition:transform .2s ease; box-shadow:0 2px 4px rgba(0,0,0,.4); }
+      .ios-switch.on { background:#34c759; }
+      .ios-switch.on::after { transform:translateX(20px); }
+    </style>
+    <div class="set-row" onclick="toggleHaptic()">
+      <span>Виброотклик</span>
+      <span id="haptic-switch" class="ios-switch ${isHapticOn() ? 'on' : ''}"></span>
+    </div>
     <button class="secondary" onclick="openImportFromText()">Импорт из текста (дневник)</button>
     <button class="secondary" onclick="exportData()">Экспорт в JSON</button>
     <button class="secondary" onclick="document.getElementById('imp-file').click()">Импорт из JSON</button>
@@ -2698,7 +2733,6 @@ function importData(input) {
       showConfirm('Заменить текущие данные?', { danger: true }).then(ok => {
         if (!ok) return;
         tombstoneMissing(data.trainings);
-        haptic(15);
         state.trainings = data.trainings; persist(); closeModal(); render();
         alert('Импортировано тренировок: ' + state.trainings.length);
       });
@@ -2809,6 +2843,8 @@ document.addEventListener('visibilitychange', () => {
     if (currentUser) syncFromCloud(); // подтягиваем облако при возврате в приложение
   }
 });
+
 // Интернет вернулся — сразу догружаем накопленные офлайн-изменения
 window.addEventListener('online', () => { if (currentUser) syncFromCloud(); });
+
 render();
