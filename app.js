@@ -2530,6 +2530,7 @@ function handleSet(ev, editId) {
   ev.preventDefault();
   const e = getCurrentExercise();
   if (!e) { closeModal(); render(); return; } // упражнение исчезло (синхронизация) — выходим без падения
+  const t = getCurrentTraining(); // тренировка нужна для правила завершения (правка 22)
   const fd = new FormData(ev.target);
   const data = { weight: parseFloat(fd.get('weight')) || null, reps: parseInt(fd.get('reps'), 10) || null, distance: parseFloat(fd.get('distance')) || null, notes: (fd.get('notes') || '').trim() || null };
   if (editId) {
