@@ -2742,12 +2742,13 @@ function importData(input) {
 }
 function clearAll() {
   showConfirm('Удалить ВСЕ данные? Необратимо.', { danger: true }).then(ok => {
-    if (!ok) return;
-    state.tombstones = state.tombstones || [];
-    for (const t of state.trainings) if (!state.tombstones.includes(t.id)) state.tombstones.push(t.id);
-    haptic([20, 60, 20]);
-    state.trainings = []; persist(); closeModal(); goHome();
-  });
+       if (!ok) return;
+      state.tombstones = state.tombstones || [];
+      for (const t of state.trainings) if (!state.tombstones.includes(t.id)) state.tombstones.push(t.id);
+      haptic([20, 60, 20]);
+      state.trainings = []; persist(); closeModal(); goHome();
+    });
+
 }
 
 function openImportFromText() {
