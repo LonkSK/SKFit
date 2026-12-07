@@ -454,6 +454,9 @@ async function pushToCloud() {
   // задача проверит сессию перед записью и не применит чужой снимок.
   const task = async () => {
     if (generation !== authGeneration || !currentUser || currentUser.id !== user.id) return false;
+    // Повторная проверка внутри очереди: пока задача ожидала предыдущую запись,
+    // мог начаться новый pull и снять разрешение на отправку.
+    if (cloudSyncReadyGeneration !== generation) return false;
 
     const revision = localRevision;
     const snapshot = JSON.parse(JSON.stringify({
