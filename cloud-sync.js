@@ -446,21 +446,50 @@ async function pushToCloud() {
 
     try {
       const now = new Date().toISOString();
-      const { error } = await sb.from('user_state').upsert({
-        user_id: user.id,
-        email: user.email || null,
-        data: {
+      const restoreIds = isCloudReplacementPending()
+        ? snapshot.trainings.map(t => t.id)
+        : [];
+      const { data: canonicalData, error } = await sb.rpc('skfit_sync_user_state', {
+        p_email: user.email || null,
+        p_data: {
           trainings: snapshot.trainings,
           tombstones: snapshot.tombstones,
           gymPass: snapshot.gymPass,
           lastSyncAt: now,
           version: 1
         },
-        updated_at: now
+        p_restore_ids: restoreIds
       });
       if (error) throw error;
 
-      if (generation === authGeneration && currentUser && currentUser.id === user.id) {
+      if (generation === authGeneration && currentUser && currentUser.id === user.id &&
+          canonicalData && typeof canonicalData === 'object') {
+        // Сервер мог получить tombstone с другого устройства уже после
+        // формирования локального снимка. Немедленно применяем его локально.
+        const before = JSON.stringify({
+          trainings: state.trainings,
+          tombstones: state.tombstones || []
+        });
+        const serverTombstones = Array.isArray(canonicalData.tombstones)
+          ? canonicalData.tombstones : [];
+        const knownIds = tombIds();
+        for (const raw of serverTombstones) {
+          const id = typeof raw === 'string' ? raw : raw && raw.id;
+          if (id && !knownIds.has(id)) state.tombstones.push(raw);
+        }
+        normalizeTombstones();
+        const deletedIds = tombIds();
+        state.trainings = state.trainings.filter(t => !deletedIds.has(t.id));
+        const after = JSON.stringify({
+          trainings: state.trainings,
+          tombstones: state.tombstones || []
+        });
+        if (before !== after) {
+          localRevision++;
+          persistLocal();
+          markDirty();
+        }
+
         if (localRevision === revision) clearDirty();
         else markDirty();
       }
