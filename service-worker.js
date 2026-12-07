@@ -3,21 +3,23 @@
 // поэтому офлайн всегда есть полный комплект: HTML, стили, скрипт, иконки.
 // Обновления подхватываются сразу: при каждом онлайн-запросе приоритет у сети.
 
-const CACHE = 'skfit-runtime';
+const CACHE = 'skfit-runtime-v2';
 
-// Полный комплект файлов приложения + библиотека Supabase с CDN
-// (без неё офлайн не восстановится сессия из localStorage).
-// Версия в index.html ЗАФИКСИРОВАНА (@2.119.2): онлайн- и офлайн-копии
-// библиотеки всегда совпадают, плавающий "@2" так не умеет.
-// Каждый файл кэшируется отдельной операцией: если чего-то нет на сервере,
-// установка не падает и не оставляет кэш пустым.
-const PRECACHE = [
+// Критические файлы кэшируются атомарно: новый worker не активируется,
+// если не смог получить полный комплект приложения. Старый worker и его кэш
+// продолжают работать до успешной установки новой версии.
+const CORE_PRECACHE = [
   './',
   './index.html',
   './styles.css',
   './app.js',
   './exercises.js',
-  './manifest.json',
+  './manifest.json'
+];
+
+// Иконки и CDN — необязательные ресурсы: их отсутствие не должно блокировать
+// обновление приложения. Supabase остаётся закреплённой на точной версии.
+const OPTIONAL_PRECACHE = [
   './icon-192.png',
   './icon-512.png',
   './icon-180.png',
@@ -31,11 +33,14 @@ const CDN_HOSTS = ['cdn.jsdelivr.net', 'unpkg.com'];
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    await Promise.all(PRECACHE.map(async (url) => {
+    // addAll завершится ошибкой, если хотя бы один обязательный файл недоступен.
+    // В таком случае install отменится, а текущий worker останется активным.
+    await cache.addAll(CORE_PRECACHE);
+    await Promise.all(OPTIONAL_PRECACHE.map(async (url) => {
       try { await cache.add(url); }
-      catch (e) { console.warn('precache skip:', url, e); }
+      catch (e) { console.warn('optional precache skip:', url, e); }
     }));
-    // новый service worker вступает в силу сразу, без ожидания закрытия вкладок
+    // Активируем новую версию только после подготовки обязательных ресурсов.
     self.skipWaiting();
   })());
 });
