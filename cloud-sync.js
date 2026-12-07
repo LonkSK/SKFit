@@ -116,6 +116,10 @@ async function initAuth() {
 }
 
 function loadLocal() {
+  // При смене аккаунта нельзя оставлять в памяти записи или tombstones
+  // предыдущего пользователя, даже если у нового ещё нет локального кэша.
+  state.trainings = [];
+  state.tombstones = [];
   localShadow = null;
   try {
     const raw = localStorage.getItem(cacheKey());
@@ -438,15 +442,20 @@ async function signIn() {
 
 async function signOut() {
   if (!sb) return;
-  // Инвалидируем запросы до await: старый ответ не должен примениться,
-  // пока Supabase завершает выход из аккаунта.
+  // Инвалидируем запросы и отделяем данные аккаунта до await:
+  // пока Supabase завершает выход, новые локальные действия уже не должны
+  // записывать данные прежнего пользователя в гостевой кэш.
   authGeneration++;
   clearTimeout(cloudSyncTimer);
   currentUser = null;
-  try { await sb.auth.signOut(); } catch (e) { console.error('signout error', e); }
   state.trainings = [];
+  state.tombstones = [];
+  localShadow = null;
+  state.currentTrainingId = null;
+  state.currentExerciseId = null;
   navHistory.length = 0;
   state.view = 'home';
   closeModal();
   render();
+  try { await sb.auth.signOut(); } catch (e) { console.error('signout error', e); }
 }
