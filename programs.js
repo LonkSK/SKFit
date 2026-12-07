@@ -1,0 +1,303 @@
+// Данные готовых программ, управление фазами и логика 12-недельного плана.
+// Зависимости от state, render(), persist(), haptic() и модальных окон
+// разрешаются во время вызова функций после загрузки app.js.
+
+// ============ ГОТОВЫЕ ПРОГРАММЫ ТРЕНИРОВОК ============
+// Программа — это данные: описание, две тренировки с прогрессией по фазам
+// и принципы. Упражнения названы так же, как в библиотеке, — кнопка
+// «Начать программу тренировок» создаёт тренировку с готовым набором из плана.
+const PHASES = ['Недели 1–4', 'Недели 5–8', 'Недели 9–12'];
+
+const PROGRAM_SECTIONS = [
+  { id: 'women', title: 'Для женщин' },
+  { id: 'men', title: 'Для мужчин' }
+];
+
+const PROGRAMS = {
+  women: [
+    {
+      title: 'Похудение',
+      badge: '12 недель · 2 тренировки в неделю',
+      about: 'Тренировки дважды в неделю с кардио в конце. Между тренировками минимум 2 дня на восстановление. Каждые 4 недели нагрузка растёт — это удерживает прогресс и не даёт телу адаптироваться.',
+      structure: [
+        { name: 'Разминка', dur: '5–10 мин', desc: 'Суставная гимнастика, лёгкое кардио — ходьба или велотренажёр.' },
+        { name: 'Силовая часть', dur: '30–40 мин', desc: 'Основные многосуставные упражнения.' },
+        { name: 'Кардио', dur: '10–20 мин', desc: 'Интенсивное кардио — по плану фазы ниже.' },
+        { name: 'Заминка', dur: '5 мин', desc: 'Растяжка основных мышечных групп.' }
+      ],
+      workouts: [
+        {
+          name: 'Тренировка A',
+          focus: 'Акцент: передняя часть тела, ягодицы',
+          finisherExercise: 'Беговая дорожка',
+          rows: [
+            { name: 'Приседания в тренажёре Смита', alt: '', schemes: ['3 × 12', '4 × 10', '4 × 8'], sets: [3, 4, 4], rest: '90 сек' },
+            { name: 'Жим гантелей лёжа', alt: '', schemes: ['3 × 12', '4 × 10', '4 × 8'], sets: [3, 4, 4], rest: '90 сек' },
+            { name: 'Тяга верхнего блока', alt: '', schemes: ['3 × 12', '4 × 10', '4 × 8'], sets: [3, 4, 4], rest: '90 сек' },
+            { name: 'Ягодичный мост', alt: 'можно с весом', schemes: ['3 × 15', '3 × 15', '4 × 12'], sets: [3, 3, 4], rest: '60 сек' },
+            { name: 'Планка', alt: 'удержание по времени', schemes: ['3 × 45 сек', '3 × 60 сек', '3 × 75 сек'], sets: [3, 3, 3], rest: '60 сек' }
+          ],
+          finishers: [
+            '15 минут на беговой дорожке в спокойном темпе.',
+            '15 минут на беговой дорожке в спокойном темпе.',
+            '15 минут на беговой дорожке в спокойном темпе.'
+          ]
+        },
+        {
+          name: 'Тренировка B',
+          focus: 'Акцент: задняя часть тела, плечи, руки',
+          finisherExercise: 'Эллиптический тренажёр',
+          rows: [
+            { name: 'Румынская тяга', alt: '', schemes: ['3 × 12', '4 × 10', '4 × 8'], sets: [3, 4, 4], rest: '90 сек' },
+            { name: 'Жим гантелей сидя', alt: '', schemes: ['3 × 12', '4 × 10', '4 × 8'], sets: [3, 4, 4], rest: '90 сек' },
+            { name: 'Подтягивания', alt: 'с резинкой или в гравитроне', schemes: ['3 × 12', '4 × 10', '4 × 8'], sets: [3, 4, 4], rest: '90 сек' },
+            { name: 'Выпады с гантелями', alt: 'на каждую ногу', schemes: ['3 × 12', '4 × 12', '4 × 12'], sets: [3, 4, 4], rest: '60 сек' },
+            { name: 'Скручивания', alt: '', schemes: ['3 × 20', '3 × 20', '4 × 15'], sets: [3, 3, 4], rest: '60 сек' }
+          ],
+          finishers: [
+            '15 минут на эллиптическом тренажере в спокойном темпе.',
+            '15 минут на эллиптическом тренажере в спокойном темпе.',
+            '15 минут на эллиптическом тренажере в спокойном темпе.'
+          ]
+        }
+      ],
+      principles: [
+        { lead: 'Прогрессия нагрузки', text: 'Каждые 4 недели увеличивайте вес снарядов или количество повторений — это предотвращает адаптацию и поддерживает прогресс.' },
+        { lead: 'Правильное питание', text: 'Похудение происходит на кухне: нужен умеренный дефицит калорий 300–500 ккал в день. Без него даже лучшая программа малоэффективна.' },
+        { lead: 'Восстановление', text: 'Два тренировочных дня в неделю — немного, поэтому важны дни отдыха: хорошо высыпайтесь и не тренируйтесь через сильную усталость или боль.' },
+        { lead: 'Ежедневная активность', text: 'Больше ходите пешком, выбирайте лестницу вместо лифта — это заметно увеличивает расход калорий за день.' }
+      ]
+    },
+    { title: 'Программа 2', stub: true }
+  ],
+  men: [
+    { title: 'Программа 1', stub: true },
+    { title: 'Программа 2', stub: true }
+  ]
+};
+
+function getCurrentProgram() {
+  const g = state.programsGender || 'women';
+  const list = PROGRAMS[g] || [];
+  return list[state.programIndex || 0] || list[0];
+}
+
+
+// ============ ЭКРАН ПЛАНА ПРОГРАММЫ (правка 18) ============
+// Кнопка «Начать программу тренировок» открывает план: 12 недель гармошкой,
+// внутри каждой — Тренировки A и B как заглушки. Активна ровно одна
+// тренировка — первая незавершённая; прошли её — открылась следующая.
+// Слот считается пройденным, когда в его тренировке заполнен хотя бы один
+// подход (вес или повторы). Прогресс живёт в planRef самих тренировок —
+// переживает перезапуск и облачную синхронизацию. Удаление тренировки
+// из истории открывает слот заново.
+
+// planRef тренировки — место в программе (неделя 1–12 и слот A/B)
+function sanitizePlanRef(r) {
+  if (!r || typeof r !== 'object') return null;
+  const week = parseInt(r.week, 10);
+  const slot = r.slot === 'A' || r.slot === 'B' ? r.slot : null;
+  if (!Number.isInteger(week) || week < 1 || week > 12 || !slot) return null;
+  return { program: typeof r.program === 'string' ? r.program : '', week, slot };
+}
+
+function planTrainingsFor(programTitle) {
+  return state.trainings.filter(t => t.planRef && t.planRef.program === programTitle);
+}
+
+// Состояние одного слота: тренировки, последняя из них, пройден ли
+function planSlotInfo(programTitle, week, slot) {
+  const list = planTrainingsFor(programTitle)
+    .filter(t => t.planRef.week === week && t.planRef.slot === slot)
+    .sort((a, b) => new Date(b.date) - new Date(a.date));
+  const done = list.some(t => t.exercises.some(e => e.sets.some(s => s.weight != null || s.reps != null)));
+  return { list, current: list[0] || null, done };
+}
+
+// Первый незавершённый слот по цепочке: неделя 1 → A, B; неделя 2 → A, B…
+function planActiveSlot(programTitle) {
+  for (let week = 1; week <= 12; week++) {
+    for (const slot of ['A', 'B']) {
+      if (!planSlotInfo(programTitle, week, slot).done) return { week, slot };
+    }
+  }
+  return null; // программа пройдена целиком
+}
+
+function planDoneCount(programTitle) {
+  let n = 0;
+  for (let week = 1; week <= 12; week++) {
+    for (const slot of ['A', 'B']) {
+      if (planSlotInfo(programTitle, week, slot).done) n++;
+    }
+  }
+  return n;
+}
+
+function openPlanScreen() {
+  haptic(12);
+  state.planOpenWeek = undefined; // undefined — при входе раскроется неделя с активной тренировкой
+  state.view = 'plan';
+  render();
+}
+
+function togglePlanWeek(week) {
+  haptic(12);
+  state.planOpenWeek = state.planOpenWeek === week ? null : week;
+  render();
+}
+
+// Запуск тренировки из плана: неделя → фаза (1–4 → 0, 5–8 → 1, 9–12 → 2)
+function startPlanSlot(week, slot) {
+  const p = getCurrentProgram();
+  if (!p || p.stub) return;
+  const ph = Math.min(2, Math.floor((week - 1) / 4));
+  startProgramWorkout(slot === 'A' ? 0 : 1, ph, week, slot);
+}
+
+function planInfoKey(title) {
+  return 'skfit_planinfo_' + String(title || '').slice(0, 80);
+}
+function isPlanInfoDismissed(title) {
+  try { return localStorage.getItem(planInfoKey(title)) === '1'; } catch (e) { return false; }
+}
+function closePlanInfo() {
+  haptic(12);
+  try {
+    const p = getCurrentProgram();
+    if (p) localStorage.setItem(planInfoKey(p.title), '1');
+  } catch (e) {}
+  render();
+}
+
+function setProgramPhase(i) {
+  haptic(8);
+  state.programPhase = i;
+  syncProgCarousel(true);
+}
+
+// Синхронизация карусели фаз: мгновенно при открытии экрана, плавно по тапу
+// на чип. Положение страницы считается из прокрутки ленты
+function syncProgCarousel(smooth) {
+  const c = document.getElementById('prog-carousel');
+  if (!c) return;
+  const i = Math.max(0, Math.min(PHASES.length - 1, state.programPhase || 0));
+  c.scrollTo({ left: c.clientWidth * i, behavior: smooth ? 'smooth' : 'auto' });
+  document.querySelectorAll('.prog-chip').forEach((ch, k) => ch.classList.toggle('on', k === i));
+}
+
+// Свайп по ленте: активной становится фаза, чья страница прошла половину
+// ширины вьюпорта — подсветка чипа перепрыгивает на середине движения
+function onProgCarouselScroll() {
+  const c = document.getElementById('prog-carousel');
+  if (!c || !c.clientWidth) return;
+  const i = Math.round(c.scrollLeft / c.clientWidth);
+  if (i !== state.programPhase && i >= 0 && i < PHASES.length) {
+    state.programPhase = i;
+    haptic(8);
+    document.querySelectorAll('.prog-chip').forEach((ch, k) => ch.classList.toggle('on', k === i));
+  }
+}
+
+function openProgramDetail(i) {
+  haptic(12);
+  state.programIndex = i;
+  state.programPhase = 0;
+  const p = getCurrentProgram();
+  if (p.stub) { openProgramStub(); return; }
+  state.view = 'program_detail';
+  render();
+}
+
+function backToProgramsList() {
+  state.view = 'programs_list';
+  state.programIndex = null;
+  render();
+}
+
+function openProgramStub() {
+  haptic(12);
+  openModal(`
+    <h2>${escapeHtml(getCurrentProgram().title)}</h2>
+    <p class="muted">План тренировок пока в разработке — скоро здесь появятся упражнения, подходы и расписание.</p>
+    <div class="modal-actions">
+      <button type="button" class="primary" onclick="closeModal()">Закрыть</button>
+    </div>
+  `);
+}
+
+// Запуск программы: кнопка «Начать программу тренировок» всегда открывает
+// Тренировку A фазы «Недели 1–4» — с теми упражнениями, подходами и повторами,
+// что указаны в плане. Веса и повторы остаются пустыми — заполняются по ходу
+// тренировки, как при «Повторе».
+function startProgramWorkout(wIdx, phIdx, planWeek, planSlot) {
+  const p = getCurrentProgram();
+  if (!p || p.stub) return;
+  const w = p.workouts[wIdx];
+  if (!w) return;
+  // Фаза передаётся кнопкой (0 — Недели 1–4)
+  const ph = Number.isInteger(phIdx) ? phIdx : (state.programPhase || 0);
+  haptic(20);
+  const training = {
+    id: uid(),
+    createdAt: new Date().toISOString(),
+    title: formatTitle(`${p.title} - ${w.name}`),
+    date: localIsoDate(),
+    bodyWeight: null,
+    exercises: [
+      ...w.rows.map(r => ({
+        id: uid(),
+        name: r.name,
+        sets: Array.from({ length: r.sets[ph] }, () => ({ id: uid(), weight: null, reps: null }))
+      })),
+      // Кардио завершение — полноценное последнее упражнение тренировки
+      ...(w.finisherExercise ? [{ id: uid(), name: w.finisherExercise, sets: [{ id: uid(), weight: null, reps: null }] }] : [])
+    ]
+  };
+  // Правка 18: тренировка из плана запоминает своё место в программе —
+  // по planRef слот недели считается пройденным и открывается следующий
+  if (planWeek) training.planRef = { program: p.title, week: planWeek, slot: planSlot };
+  state.trainings.push(training);
+  persist();
+  closeModal();
+  state.currentTrainingId = training.id;
+  state.view = 'training';
+  render();
+}
+
+// ============ ВИДЖЕТ «МОИ АКТИВНЫЕ ПРОГРАММЫ» (правки 4-5) ============
+// Карточка на главной под «Динамикой веса»: название активной программы
+// и линия из 24 отрезков — по одному на слот плана, пройденные закрашены.
+// Активной считается программа, из которой есть тренировки с planRef;
+// при нескольких — та, где последняя тренировка. Тап открывает план.
+function findProgramByTitle(title) {
+  for (const g of Object.keys(PROGRAMS)) {
+    const idx = (PROGRAMS[g] || []).findIndex(p => p.title === title);
+    if (idx >= 0) return { gender: g, index: idx };
+  }
+  return null;
+}
+
+function getActiveProgramInfo() {
+  let best = null;
+  for (const t of state.trainings) {
+    if (!t.planRef || !t.planRef.program) continue;
+    const ts = t.createdAt || (t.date ? t.date + 'T00:00:00' : '');
+    if (!best || ts > best.ts) best = { title: t.planRef.program, ts };
+  }
+  return best;
+}
+
+function openPlanFromWidget() {
+  haptic(12);
+  const info = getActiveProgramInfo();
+  if (!info) { openPrograms(); return; }
+  const found = findProgramByTitle(info.title);
+  if (found) {
+    state.programsGender = found.gender;
+    state.programIndex = found.index;
+    openPlanScreen(); // при входе сама раскроет активную неделю
+  } else {
+    openPrograms();
+  }
+}
