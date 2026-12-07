@@ -101,10 +101,11 @@ function importData(input) {
       showConfirm(message, { danger: true }).then(ok => {
         if (!ok) return;
         // Изменяем состояние только после полной проверки и подтверждения.
-        markCloudReplacement();
+        if (!markCloudReplacement()) return;
         tombstoneMissing(imported);
         state.trainings = imported;
         persist();
+        if (currentUser) syncFromCloud();
         closeModal();
         render();
         alert(`Импортировано тренировок: ${imported.length}. Пропущено: ${skipped}.`);
