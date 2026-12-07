@@ -17,6 +17,8 @@ const CORE_PRECACHE = [
   './barcode-scanner.js',
   './data-transfer.js',
   './exercise-editor.js',
+  './navigation.js',
+  './gestures.js',
   './exercises.js',
   './manifest.json'
 ];
