@@ -345,9 +345,14 @@ async function performSyncFromCloud(runGeneration) {
         clearCloudReplacement();
       }
     } else {
-      await migrateFromShared(runGeneration);
+      // Явная замена из JSON должна иметь приоритет над старой общей миграцией:
+      // иначе пустой импорт мог бы неожиданно вернуть прежний общий дневник.
+      if (!isCloudReplacementPending()) {
+        await migrateFromShared(runGeneration);
+      }
       if (runGeneration === authGeneration && currentUser && currentUser.id === user.id) {
-        await pushToCloud();
+        const pushed = await pushToCloud();
+        if (pushed && isCloudReplacementPending()) clearCloudReplacement();
       }
     }
     if (runGeneration !== authGeneration || !currentUser || currentUser.id !== user.id) return;
