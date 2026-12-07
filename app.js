@@ -152,6 +152,15 @@ try {
 let currentUser = null;
 let authReady = false;
 let cloudSyncTimer = null;
+// Ревизия локальных данных: успешная отправка снимает dirty только для того
+// снимка, который действительно был отправлен в облако.
+let localRevision = 0;
+// Защита от устаревших ответов после смены аккаунта и параллельных sync.
+let authGeneration = 0;
+let syncPromise = null;
+let syncQueued = false;
+let cloudPushPromise = null;
+let cloudPushGeneration = -1;
 // Снимок последней сохранённой версии: persistLocal сверяет с ним
 // и ставит метку updatedAt только реально изменившимся тренировкам
 let localShadow = null;
@@ -213,6 +222,8 @@ async function initAuth() {
     const { data } = await sb.auth.getSession();
     if (data && data.session && data.session.user) {
       currentUser = data.session.user;
+      authGeneration++;
+      localRevision++;
       loadLocal();
       render();
       syncFromCloud();
@@ -271,10 +282,11 @@ function persistLocal() {
 
 // persist вызывается из всех мест изменения данных
 function persist() {
+  localRevision++;
   persistLocal();
-  markDirty(); // флаг снимает только pushToCloud после успешной выгрузки
+  markDirty(); // снимается только после отправки актуальной ревизии
   clearTimeout(cloudSyncTimer);
-  cloudSyncTimer = setTimeout(pushToCloud, 1500); // дебаунс: не спамим базу на каждое нажатие
+  cloudSyncTimer = setTimeout(pushToCloud, 1500);
 }
 
 // Слияние двух массивов тренировок по id: без конфликтов — просто объединение,
@@ -296,18 +308,19 @@ function mergeTrainings(local, cloud, tomb) {
   return [...byId.values()];
 }
 
-// Тренировки, пропавшие из списка (импорт, «удалить все») — надгробия,
-// иначе слияние вернёт их из облака на этом и других устройствах
-const TOMBSTONE_TTL = 90 * 24 * 3600 * 1000; // надгробия старше 90 дней больше не нужны
+// Tombstones — постоянная история удалений аккаунта. Без ID устройств
+// нельзя безопасно подтвердить получение удаления каждой установкой,
+// поэтому не удаляем их по TTL, пока аккаунт активен.
+const ACCOUNT_INACTIVITY_TTL = 180 * 24 * 3600 * 1000;
 
-// Надгробия храним как {id, at}: старые записи вычищаются и не разрастаются.
-// Строки из прошлых версий данных нормализуются с меткой «сейчас»
 function normalizeTombstones() {
   const seen = new Map();
   for (const raw of (state.tombstones || [])) {
     const id = typeof raw === 'string' ? raw : raw && raw.id;
-    if (!id) continue;
-    const at = raw && typeof raw === 'object' && raw.at ? new Date(raw.at).getTime() : Date.now();
+    if (typeof id !== 'string' || !id) continue;
+    const parsedAt = raw && typeof raw === 'object' && raw.at
+      ? new Date(raw.at).getTime() : Date.now();
+    const at = Number.isFinite(parsedAt) ? parsedAt : Date.now();
     if (!seen.has(id) || seen.get(id) < at) seen.set(id, at);
   }
   state.tombstones = [...seen].map(([id, at]) => ({ id, at: new Date(at).toISOString() }));
@@ -316,65 +329,117 @@ function tombIds() { return new Set((state.tombstones || []).map(t => t.id)); }
 function addTombstone(id) {
   if (!state.tombstones.some(t => t.id === id)) state.tombstones.push({ id, at: new Date().toISOString() });
 }
+// Сохранено как совместимый вызов для старых участков приложения.
+// Автоматическая очистка tombstones отключена: она могла воскресить удалённые записи.
 function pruneTombstones() {
-  const cut = Date.now() - TOMBSTONE_TTL;
-  state.tombstones = (state.tombstones || []).filter(t => new Date(t.at).getTime() > cut);
+  normalizeTombstones();
 }
 
 function tombstoneMissing(newList) {
   if (!state.tombstones) state.tombstones = [];
   const keep = new Set((newList || []).map(t => t.id));
   for (const t of state.trainings) if (!keep.has(t.id)) addTombstone(t.id);
-  pruneTombstones();
+  normalizeTombstones();
 }
 
-async function syncFromCloud() {
-  if (!sb || !currentUser) return;
+async function performSyncFromCloud(runGeneration) {
+  const user = currentUser;
+  if (!sb || !user) return;
+  const revisionAtStart = localRevision;
   try {
     const { data, error } = await sb.from('user_state')
-      .select('data').eq('user_id', currentUser.id).maybeSingle();
+      .select('data, updated_at').eq('user_id', user.id).maybeSingle();
     if (error) throw error;
+    // Ответ старого запроса нельзя применять к другому аккаунту.
+    if (runGeneration !== authGeneration || !currentUser || currentUser.id !== user.id) return;
+
     if (data && data.data && Array.isArray(data.data.trainings)) {
       const cloudTrainings = sanitizeTrainings(data.data.trainings);
       const cloudTomb = Array.isArray(data.data.tombstones) ? data.data.tombstones : [];
-      // слияние надгробий: у каждой записи остаётся самая поздняя метка времени
-      const mergedTomb = new Map((state.tombstones || []).map(t => [t.id, t]));
-      for (const raw of cloudTomb) {
-        const id = typeof raw === 'string' ? raw : raw && raw.id;
-        if (!id) continue;
-        const at = raw && typeof raw === 'object' && raw.at ? raw.at : new Date().toISOString();
-        const prevT = mergedTomb.get(id);
-        if (!prevT || new Date(at) > new Date(prevT.at)) mergedTomb.set(id, { id, at });
+      const lastSyncRaw = data.data.lastSyncAt || data.updated_at;
+      const lastSyncAt = lastSyncRaw ? new Date(lastSyncRaw).getTime() : Date.now();
+      const accountWasInactive = Number.isFinite(lastSyncAt) &&
+        Date.now() - lastSyncAt > ACCOUNT_INACTIVITY_TTL;
+
+      if (accountWasInactive) {
+        // После долгого отсутствия облако — единственный источник истины.
+        // Старый локальный кэш не объединяем: иначе удалённые тренировки
+        // могли бы вернуться из офлайн-копии.
+        state.trainings = cloudTrainings;
+        state.tombstones = cloudTomb;
+        normalizeTombstones();
+        localRevision++;
+        localShadow = JSON.parse(JSON.stringify({
+          trainings: state.trainings, tombstones: state.tombstones, version: 1
+        }));
+        persistLocal();
+      } else {
+        // Слияние tombstones: сохраняем все удаления из облака и локального кэша.
+        const mergedTomb = new Map((state.tombstones || []).map(t => [t.id, t]));
+        for (const raw of cloudTomb) {
+          const id = typeof raw === 'string' ? raw : raw && raw.id;
+          if (!id) continue;
+          const parsedAt = raw && typeof raw === 'object' && raw.at
+            ? new Date(raw.at).getTime() : Date.now();
+          const at = Number.isFinite(parsedAt) ? new Date(parsedAt).toISOString() : new Date().toISOString();
+          const prevT = mergedTomb.get(id);
+          if (!prevT || new Date(at) > new Date(prevT.at)) mergedTomb.set(id, { id, at });
+        }
+        state.tombstones = [...mergedTomb.values()];
+        normalizeTombstones();
+
+        // Если пользователь менял данные во время fetch, в state уже находится
+        // актуальная локальная версия — объединяем именно её, а не старый снимок.
+        state.trainings = mergeTrainings(state.trainings, cloudTrainings, tombIds());
+        normalizeTitles();
+        localShadow = JSON.parse(JSON.stringify({
+          trainings: state.trainings, tombstones: state.tombstones, version: 1
+        }));
+        persistLocal();
       }
-      state.tombstones = [...mergedTomb.values()];
-      pruneTombstones();
-      // облако и кэш сливаются по id: офлайн-тренировки и правки не теряются,
-      // при конфликте побеждает более свежая версия (по updatedAt)
-      state.trainings = mergeTrainings(state.trainings, cloudTrainings, tombIds());
-      normalizeTitles();
-      const sameAsCloud = JSON.stringify(state.trainings) === JSON.stringify(cloudTrainings);
-      // сохраняем объединённое состояние, не перетирая метки времени облачных версий
-      localShadow = JSON.parse(JSON.stringify({ trainings: state.trainings, tombstones: state.tombstones, version: 1 }));
-      persistLocal();
-      // в объединении есть локальные данные, которых нет в облаке, — выгружаем
-      if (!sameAsCloud) await pushToCloud();
-      // пропуск подтягиваем с аккаунта, только если на устройстве его нет:
-      // так код, отсканированный офлайн, не перетирается облачным
+
       if (data.data.gymPass && !getGymPass()) saveGymPass(data.data.gymPass);
+      // Даже при отсутствии изменений обновляем lastSyncAt. Push сам проверяет
+      // ревизию и не снимет dirty, если пользователь изменил данные в полёте.
+      await pushToCloud();
     } else if (state.trainings.length || (state.tombstones || []).length) {
-      // в облаке пусто — выгружаем локальные данные
       await pushToCloud();
     } else {
       await migrateFromShared();
+      if (runGeneration === authGeneration && currentUser && currentUser.id === user.id) {
+        await pushToCloud();
+      }
     }
-    clearDirty();
+    if (runGeneration !== authGeneration || !currentUser || currentUser.id !== user.id) return;
     render();
   } catch (e) {
     console.error('cloud sync error', e);
-    // офлайн или ошибка сети — остаёмся на localStorage; dirty-флаг сохранён,
-    // данные уйдут в облако при следующем запуске, возврате в приложение
-    // или событии online
+    // Ошибка сети не очищает dirty: повторим синхронизацию при online/visibility.
   }
+}
+
+function syncFromCloud() {
+  if (!sb || !currentUser) return Promise.resolve(false);
+  if (syncPromise) {
+    syncQueued = true;
+    return syncPromise;
+  }
+  syncPromise = (async () => {
+    do {
+      syncQueued = false;
+      const runGeneration = authGeneration;
+      await performSyncFromCloud(runGeneration);
+    } while (syncQueued && currentUser);
+  })().finally(() => {
+    syncPromise = null;
+    // Если другой аккаунт вошёл в момент завершения старого запроса,
+    // не теряем поставленный им запрос на синхронизацию.
+    if (syncQueued && currentUser) {
+      syncQueued = false;
+      syncFromCloud();
+    }
+  });
+  return syncPromise;
 }
 
 // Одноразовая миграция: переносим общие данные из старой таблицы app_state в аккаунт
@@ -404,25 +469,59 @@ async function migrateFromShared() {
 
 async function pushToCloud() {
   if (!sb || !currentUser) return false;
+  const generation = authGeneration;
+  if (cloudPushPromise && cloudPushGeneration === generation) return cloudPushPromise;
+
+  const user = currentUser;
+  const revision = localRevision;
+  const snapshot = JSON.parse(JSON.stringify({
+    trainings: state.trainings,
+    tombstones: state.tombstones || [],
+    gymPass: getGymPass()
+  }));
+  const promise = (async () => {
+    try {
+      const now = new Date().toISOString();
+      const { error } = await sb.from('user_state').upsert({
+        user_id: user.id,
+        email: user.email || null,
+        data: {
+          trainings: snapshot.trainings,
+          tombstones: snapshot.tombstones,
+          gymPass: snapshot.gymPass,
+          lastSyncAt: now,
+          version: 1
+        },
+        updated_at: now
+      });
+      if (error) throw error;
+      if (generation === authGeneration && currentUser && currentUser.id === user.id) {
+        if (localRevision === revision) clearDirty();
+        else markDirty();
+      }
+      return true;
+    } catch (e) {
+      console.error('cloud push error', e);
+      return false;
+    }
+  })();
+
+  cloudPushPromise = promise;
+  cloudPushGeneration = generation;
   try {
-    pruneTombstones();
-    const { error } = await sb.from('user_state').upsert({
-      user_id: currentUser.id,
-      email: currentUser.email || null,
-      data: {
-        trainings: state.trainings,
-        tombstones: state.tombstones || [],
-        gymPass: getGymPass(),
-        version: 1
-      },
-      updated_at: new Date().toISOString()
-    });
-    if (error) throw error; // ошибка сети или базы — раньше она терялась молча
-    clearDirty();
-    return true;
-  } catch (e) {
-    console.error('cloud push error', e);
-    return false;
+    return await promise;
+  } finally {
+    if (cloudPushPromise === promise) {
+      cloudPushPromise = null;
+      cloudPushGeneration = -1;
+    }
+    // Правка появилась после отправленного снимка — отправим её отдельным push.
+    if (generation === authGeneration && currentUser && currentUser.id === user.id &&
+        localRevision !== revision) {
+      markDirty();
+      clearTimeout(cloudSyncTimer);
+      cloudSyncTimer = setTimeout(pushToCloud, 0);
+    }
   }
 }
 
@@ -447,6 +546,8 @@ async function signIn() {
   if (error) return alert('Ошибка входа: ' + error.message);
   const { data } = await sb.auth.getSession();
   currentUser = data.session.user;
+  authGeneration++;
+  localRevision++;
   state.trainings = [];
   navHistory.length = 0;
   state.view = 'home';
@@ -458,6 +559,8 @@ async function signIn() {
 async function signOut() {
   if (!sb) return;
   try { await sb.auth.signOut(); } catch (e) { console.error('signout error', e); }
+  authGeneration++;
+  clearTimeout(cloudSyncTimer);
   currentUser = null;
   state.trainings = [];
   navHistory.length = 0;
@@ -3361,19 +3464,90 @@ function exportData() {
   const blob = new Blob([JSON.stringify({ trainings: state.trainings, version: 1 }, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `skfit-${localIsoDate()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); // отсрочка: мгновенный revoke в части браузеров отменяет загрузку
 }
+function validateImportTrainings(list) {
+  const accepted = [];
+  const seen = new Set();
+  let skipped = 0;
+  const validDate = value => {
+    if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+    const [y, m, d] = value.split('-').map(Number);
+    const date = new Date(Date.UTC(y, m - 1, d));
+    return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+  };
+
+  for (const t of list) {
+    if (!t || typeof t !== 'object' || Array.isArray(t) ||
+        typeof t.id !== 'string' || !t.id.trim() || t.id.length > 128 ||
+        !validDate(t.date) ||
+        (t.exercises != null && !Array.isArray(t.exercises))) {
+      skipped++;
+      continue;
+    }
+    if (seen.has(t.id)) { skipped++; continue; }
+
+    let nestedValid = true;
+    for (const ex of (t.exercises || [])) {
+      if (!ex || typeof ex !== 'object' || Array.isArray(ex) ||
+          typeof ex.name !== 'string' || !ex.name.trim() || ex.name.length > 200 ||
+          (ex.sets != null && !Array.isArray(ex.sets))) {
+        nestedValid = false;
+        break;
+      }
+      for (const set of (ex.sets || [])) {
+        if (!set || typeof set !== 'object' || Array.isArray(set)) {
+          nestedValid = false;
+          break;
+        }
+      }
+      if (!nestedValid) break;
+    }
+    if (!nestedValid) { skipped++; continue; }
+    seen.add(t.id);
+    accepted.push(t);
+  }
+  return { trainings: sanitizeTrainings(accepted), skipped };
+}
+
 function importData(input) {
-  const f = input.files[0]; if (!f) return;
+  const f = input.files && input.files[0];
+  if (!f) return;
+  const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+  if (f.size > MAX_IMPORT_BYTES) {
+    alert('Файл слишком большой. Максимальный размер — 5 МБ.');
+    input.value = '';
+    return;
+  }
   const reader = new FileReader();
+  reader.onerror = () => alert('Не удалось прочитать файл. Попробуй выбрать его ещё раз.');
   reader.onload = e => {
     try {
-      const data = JSON.parse(e.target.result); if (!data.trainings) throw new Error('нет поля trainings');
-      showConfirm('Заменить текущие данные?', { danger: true }).then(ok => {
+      const data = JSON.parse(e.target.result);
+      if (!data || typeof data !== 'object' || Array.isArray(data) ||
+          !Array.isArray(data.trainings)) {
+        throw new Error('ожидается JSON-объект с массивом trainings');
+      }
+      if (data.trainings.length > 10000) throw new Error('слишком много тренировок (максимум 10 000)');
+      const result = validateImportTrainings(data.trainings);
+      const imported = result.trainings;
+      const skipped = result.skipped;
+      const message = skipped
+        ? `Заменить текущие данные на ${imported.length} корректных тренировок? Некорректных или повторяющихся записей будет пропущено: ${skipped}.`
+        : `Заменить текущие данные на ${imported.length} тренировок?`;
+      showConfirm(message, { danger: true }).then(ok => {
         if (!ok) return;
-        tombstoneMissing(data.trainings);
-        state.trainings = data.trainings; persist(); closeModal(); render();
-        alert('Импортировано тренировок: ' + state.trainings.length);
+        // Изменяем состояние только после полной проверки и подтверждения.
+        tombstoneMissing(imported);
+        state.trainings = imported;
+        persist();
+        closeModal();
+        render();
+        alert(`Импортировано тренировок: ${imported.length}. Пропущено: ${skipped}.`);
       });
-    } catch (err) { alert('Ошибка: ' + err.message); }
+    } catch (err) {
+      alert('Ошибка импорта: ' + err.message);
+    } finally {
+      input.value = '';
+    }
   };
   reader.readAsText(f);
 }
