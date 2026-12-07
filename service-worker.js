@@ -24,11 +24,16 @@ const OPTIONAL_PRECACHE = [
   './icon-512.png',
   './icon-180.png',
   './icon-512-maskable.png',
-  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2'
+  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2',
+  'https://unpkg.com/@supabase/supabase-js@2.119.2/dist/umd/supabase.js'
 ];
 
 // Точные хосты CDN: includes('jsdelivr') пропускал бы и evil-jsdelivr.com
 const CDN_HOSTS = ['cdn.jsdelivr.net', 'unpkg.com'];
+const CDN_FALLBACKS = {
+  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2':
+    'https://unpkg.com/@supabase/supabase-js@2.119.2/dist/umd/supabase.js'
+};
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -82,10 +87,30 @@ self.addEventListener('fetch', (event) => {
     try {
       // Сеть в приоритете; cache: 'reload' обходит HTTP-кэш GitHub Pages.
       // CDN-скрипты запрашиваем в режиме cors, чтобы можно было кэшировать ответ.
-      const fresh = await fetch(req, {
+      const fetchOptions = {
         cache: sameOrigin ? 'reload' : 'default',
         ...(isCdn ? { mode: 'cors' } : {})
-      });
+      };
+      const fallbackUrl = CDN_FALLBACKS[req.url];
+      let fresh = null;
+      try {
+        fresh = await fetch(req, fetchOptions);
+      } catch (primaryError) {
+        if (!fallbackUrl) throw primaryError;
+        console.warn('primary CDN unavailable, trying fallback:', req.url);
+        fresh = await fetch(fallbackUrl, { mode: 'cors' });
+      }
+
+      // Если CDN вернул ошибку HTTP, пробуем резервный источник и сохраняем
+      // его ответ под исходным URL, чтобы HTML менять не пришлось.
+      if ((!fresh || (!fresh.ok && fresh.type !== 'opaque')) && fallbackUrl) {
+        try {
+          const backup = await fetch(fallbackUrl, { mode: 'cors' });
+          if (backup && backup.ok) fresh = backup;
+        } catch (fallbackError) {
+          console.warn('fallback CDN unavailable:', fallbackUrl, fallbackError);
+        }
+      }
 
       // Не заменяем рабочую копию ошибочным ответом сервера (404/5xx):
       // если есть предыдущая версия ресурса, продолжаем отдавать её.
