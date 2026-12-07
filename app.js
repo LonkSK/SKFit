@@ -175,6 +175,8 @@ function sanitizeTrainings(list) {
     .map(t => ({
       id: t.id,
       createdAt: typeof t.createdAt === 'string' ? t.createdAt : null,
+      // Сохраняем метку версии для разрешения конфликтов между кэшем и облаком.
+      updatedAt: typeof t.updatedAt === 'string' ? t.updatedAt : null,
       // Правка 18: место в программе (неделя и слот A/B) — без проброса
       // прогресс недель стирался бы при каждом перезапуске и синхронизации
       planRef: sanitizePlanRef(t.planRef),
@@ -404,7 +406,7 @@ async function performSyncFromCloud(runGeneration) {
     } else if (state.trainings.length || (state.tombstones || []).length) {
       await pushToCloud();
     } else {
-      await migrateFromShared();
+      await migrateFromShared(runGeneration);
       if (runGeneration === authGeneration && currentUser && currentUser.id === user.id) {
         await pushToCloud();
       }
@@ -442,12 +444,14 @@ function syncFromCloud() {
 }
 
 // Одноразовая миграция: переносим общие данные из старой таблицы app_state в аккаунт
-async function migrateFromShared() {
+async function migrateFromShared(expectedGeneration = authGeneration) {
   if (!sb || !currentUser) return;
+  const user = currentUser;
   if (localStorage.getItem(MIGRATION_MARKER)) return;
   try {
     const { data, error } = await sb.from('app_state')
       .select('data').eq('id', MIGRATION_ID).maybeSingle();
+    if (expectedGeneration !== authGeneration || !currentUser || currentUser.id !== user.id) return;
     // Сетевой сбой — метку НЕ ставим: миграцию попробуем в следующий раз.
     // Осознанный ответ пользователя или пустой ответ — больше не спрашиваем
     if (error) { console.error('migration fetch error', error); return; }
@@ -456,7 +460,7 @@ async function migrateFromShared() {
       return;
     }
     const ok = await showConfirm(`Найдены общие данные (${data.data.trainings.length} тренировок). Перенести их в этот аккаунт?`);
-    if (!ok) return;
+    if (!ok || expectedGeneration !== authGeneration || !currentUser || currentUser.id !== user.id) return;
     localStorage.setItem(MIGRATION_MARKER, '1');
     state.trainings = sanitizeTrainings(data.data.trainings);
     normalizeTitles();
@@ -557,10 +561,12 @@ async function signIn() {
 
 async function signOut() {
   if (!sb) return;
-  try { await sb.auth.signOut(); } catch (e) { console.error('signout error', e); }
+  // Инвалидируем запросы до await: старый ответ не должен примениться,
+  // пока Supabase завершает выход из аккаунта.
   authGeneration++;
   clearTimeout(cloudSyncTimer);
   currentUser = null;
+  try { await sb.auth.signOut(); } catch (e) { console.error('signout error', e); }
   state.trainings = [];
   navHistory.length = 0;
   state.view = 'home';
