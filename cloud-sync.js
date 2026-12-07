@@ -86,7 +86,14 @@ function normalizeTitles() {
 }
 
 async function initAuth() {
-  if (!sb) { authReady = true; render(); return; }
+  // Гостевые тренировки хранятся под STORAGE_KEY. Их нужно восстановить,
+  // если Supabase недоступен, сессии нет или проверка сессии завершилась ошибкой.
+  if (!sb) {
+    loadLocal();
+    authReady = true;
+    render();
+    return;
+  }
   try {
     const { data } = await sb.auth.getSession();
     if (data && data.session && data.session.user) {
@@ -96,8 +103,14 @@ async function initAuth() {
       loadLocal();
       render();
       syncFromCloud();
+    } else {
+      loadLocal();
     }
-  } catch (e) { console.error('auth check error', e); }
+  } catch (e) {
+    console.error('auth check error', e);
+    // Ошибка проверки авторизации не должна скрывать локальные данные гостя.
+    loadLocal();
+  }
   authReady = true;
   render();
 }
