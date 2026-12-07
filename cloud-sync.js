@@ -30,6 +30,9 @@ let syncQueued = false;
 let cloudPushQueue = Promise.resolve();
 // Запрет преждевременной отправки JSON-замены до чтения облачных записей.
 let cloudReplacementReady = false;
+// Запись разрешается только после успешного чтения и объединения облачного состояния
+// для текущей авторизационной сессии.
+let cloudSyncReadyGeneration = null;
 // Снимок последней сохранённой версии: persistLocal сверяет с ним
 // и ставит метку updatedAt только реально изменившимся тренировкам
 let localShadow = null;
@@ -124,6 +127,7 @@ async function initAuth() {
     if (data && data.session && data.session.user) {
       currentUser = data.session.user;
       authGeneration++;
+      cloudSyncReadyGeneration = null;
       localRevision++;
       loadLocal();
       render();
@@ -256,6 +260,9 @@ function tombstoneMissing(newList) {
 async function performSyncFromCloud(runGeneration) {
   const user = currentUser;
   if (!sb || !user) return;
+  // Пока читаем облако, отложенные таймеры persist() не должны отправить
+  // потенциально устаревший локальный снимок.
+  cloudSyncReadyGeneration = null;
   try {
     const { data, error } = await sb.from('user_state')
       .select('data, updated_at').eq('user_id', user.id).maybeSingle();
@@ -338,6 +345,9 @@ async function performSyncFromCloud(runGeneration) {
       }
 
       if (data.data.gymPass && !getGymPass()) saveGymPass(data.data.gymPass);
+      // Облачное состояние успешно прочитано и объединено с локальным.
+      // Теперь запись безопасна для последовательного сценария использования.
+      cloudSyncReadyGeneration = runGeneration;
       // Даже при отсутствии изменений обновляем lastSyncAt. Push сам проверяет
       // ревизию и не снимет dirty, если пользователь изменил данные в полёте.
       const pushed = await pushToCloud();
@@ -346,6 +356,8 @@ async function performSyncFromCloud(runGeneration) {
         clearCloudReplacement();
       }
     } else if (state.trainings.length || (state.tombstones || []).length) {
+      // Успешный fetch подтвердил, что облачной записи пока нет.
+      cloudSyncReadyGeneration = runGeneration;
       const pushed = await pushToCloud();
       if (pushed && isCloudReplacementPending() &&
           runGeneration === authGeneration && currentUser && currentUser.id === user.id) {
@@ -361,6 +373,8 @@ async function performSyncFromCloud(runGeneration) {
         cloudReplacementReady = true;
       }
       if (runGeneration === authGeneration && currentUser && currentUser.id === user.id) {
+        // Миграция завершена либо облако подтвердило отсутствие записи.
+        cloudSyncReadyGeneration = runGeneration;
         const pushed = await pushToCloud();
         if (pushed && isCloudReplacementPending()) clearCloudReplacement();
       }
@@ -426,6 +440,10 @@ async function migrateFromShared(expectedGeneration = authGeneration) {
 
 async function pushToCloud() {
   if (!sb || !currentUser) return false;
+  // Не отправляем локальный снимок до успешного чтения облака в этой сессии.
+  // При ошибке fetch данные остаются локально и будут отправлены после следующей
+  // успешной синхронизации, а не затрут неизвестное облачное состояние.
+  if (cloudSyncReadyGeneration !== authGeneration) return false;
   // Не позволяем persist() отправить импорт до того, как sync прочитал
   // облачный список и добавил tombstones для удаляемых облачных записей.
   if (isCloudReplacementPending() && !cloudReplacementReady) return false;
@@ -533,6 +551,7 @@ async function signIn() {
   const { data } = await sb.auth.getSession();
   currentUser = data.session.user;
   authGeneration++;
+  cloudSyncReadyGeneration = null;
   localRevision++;
   state.trainings = [];
   navHistory.length = 0;
@@ -550,6 +569,7 @@ async function signOut() {
   authGeneration++;
   clearTimeout(cloudSyncTimer);
   cloudReplacementReady = false;
+  cloudSyncReadyGeneration = null;
   currentUser = null;
   state.trainings = [];
   state.tombstones = [];
