@@ -317,3 +317,153 @@ function deleteSet(id, el) {
 }
 
 
+
+
+// ============ ВЫБОР УПРАЖНЕНИЙ ДЛЯ ТРЕНИРОВКИ ============
+// Свои упражнения, добавленные вручную в тренировках. Известными считаются
+// упражнения из групп словаря плюс универсальные (Кардио).
+// В режиме «Другое» известным считается всё, что встречалось в любых тренировках
+function getCustomExercisesForTitle(title) {
+  const t = formatTitle(title);
+  const isOther = t === OTHER_CHIP;
+  const parts = isOther ? [...MUSCLE_GROUPS] : t.split(' - ');
+  const known = new Set();
+  for (const part of parts) {
+    const list = exercisesByGroup[part.trim()];
+    if (list) for (const n of list) known.add(n);
+  }
+  for (const list of Object.values(universalExercises)) {
+    for (const n of list) known.add(n);
+  }
+  const current = new Set(getCurrentTraining().exercises.map(e => e.name));
+  const custom = new Set();
+  const source = isOther ? state.trainings : state.trainings.filter(tr => formatTitle(tr.title) === t);
+  for (const tr of source) {
+    for (const ex of tr.exercises) {
+      if (!known.has(ex.name) && !current.has(ex.name)) custom.add(ex.name);
+    }
+  }
+  return [...custom].sort();
+}
+
+// Список имён упражнений текущего окна добавления —
+// строки-кнопки обращаются к нему по индексу, чтобы не подставлять
+// названия прямо в атрибуты onclick
+let exPickerNames = [];
+// Аккордеон категорий в мультигрупповых тренировках:
+// открыта не более чем одна секция за раз
+function toggleExAccordion(header) {
+  if (exPreviewOpen) return; // долгий тап по строке не должен сворачивать секцию
+  const acc = header.closest('.ex-acc');
+  if (!acc) return;
+  const body = acc.querySelector('.ex-acc-body');
+  const wasOpen = acc.classList.contains('open');
+  // Сворачиваем прочие открытые секции — в каждый момент открыта одна
+  const picker = header.closest('.ex-picker');
+  if (picker) {
+    picker.querySelectorAll('.ex-acc.open').forEach(other => {
+      if (other === acc) return;
+      other.classList.remove('open');
+      const ob = other.querySelector('.ex-acc-body');
+      if (ob) ob.style.maxHeight = '0px';
+    });
+  }
+  if (wasOpen) {
+    acc.classList.remove('open');
+    body.style.maxHeight = '0px';
+  } else {
+    acc.classList.add('open');
+    body.style.maxHeight = body.scrollHeight + 'px';
+    // Доскролл к открытой секции после завершения анимации
+    setTimeout(() => acc.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 330);
+  }
+}
+
+function buildExGroupRows(label, names, currentExNames) {
+  const available = names.filter(n => !currentExNames.includes(n));
+  if (!available.length) return '';
+  let html = `<div class="ex-group-title">${escapeHtml(label)}</div>`;
+  for (const n of available) {
+    const idx = exPickerNames.push(n) - 1;
+    const hint = exerciseMedia[n] ? '<span class="ex-option-hint">ⓘ</span>' : '';
+    html += `<div class="ex-option" oncontextmenu="return false"
+      ontouchstart="startExPreview(event, this, ${idx})" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)"
+      onmousedown="startExPreview(event, this, ${idx})" onmouseup="endExPreview()" onmouseleave="endExPreview()"
+      onclick="exOptionClick(${idx})"><span>${escapeHtml(n)}</span>${hint}</div>`;
+  }
+  return html;
+}
+
+function openAddExercise() {
+  const t = getCurrentTraining();
+  const currentExNames = t.exercises.map(e => e.name);
+  exPickerNames = [];
+  exPreviewOpen = false;
+  let recommendedRowsHTML = '';
+
+  const customExercises = getCustomExercisesForTitle(t.title);
+
+  // В режиме «Другое» показываются секции всех групп — известные упражнения целиком
+  const titleGroups = t.title === OTHER_CHIP ? [...MUSCLE_GROUPS] : t.title.split(' - ');
+  // Две и более групп — категории показываются свёрнутыми (аккордеон):
+  // тап по категории раскрывает её, остальные остаются свёрнутыми
+  const isMulti = titleGroups.length > 1;
+  // Все секции рендерятся аккордеоном. В одиночной группе первая непустая
+  // секция сразу раскрыта (класс open) — та же панель, просто развёрнутая
+  // Секции пикера: сначала группы из названия в каноническом порядке
+  // MUSCLE_GROUPS, затем Кардио — всегда в конце списка, после неё — «Свои».
+  // Кардио живёт в universalExercises, поэтому из цикла групп она исключена
+  // и добавляется один раз перед «Своими».
+  const sectionDefs = [];
+  const isOther = t.title === OTHER_CHIP;
+  for (const raw of MUSCLE_GROUPS) {
+    const g = raw.trim();
+    const inTitle = titleGroups.some(x => x.trim() === g);
+    if (!inTitle && !isOther) continue;
+    if (exercisesByGroup[g]) sectionDefs.push([g, exercisesByGroup[g]]);
+  }
+  for (const [g, exercises] of Object.entries(universalExercises)) {
+    sectionDefs.push([g, exercises]);
+  }
+  if (customExercises.length) sectionDefs.push(['Свои', customExercises]);
+  let firstAvailableLabel = '';
+  for (const [label, names] of sectionDefs) {
+    if (names.some(n => !currentExNames.includes(n))) { firstAvailableLabel = label; break; }
+  }
+  for (const [label, names] of sectionDefs) {
+    recommendedRowsHTML += buildExAccordion(label, names, currentExNames, !isMulti && label === firstAvailableLabel);
+  }
+
+  const allNames = allExerciseNames().filter(n => !currentExNames.includes(n));
+  openModal(`
+    <h2>Добавить упражнение</h2>
+    ${recommendedRowsHTML ? `
+      <div class="ex-group-title">Рекомендованные для «${escapeHtml(t.title)}»</div>
+      <div class="ex-picker">${recommendedRowsHTML}</div>
+      <p class="ex-picker-hint">Тап по категории — свернуть/развернуть · тап — добавить · долгий тап — как делать</p>
+    ` : ''}
+    <form onsubmit="handleAddExercise(event)">
+      <label>Введите вручную:</label>
+      <input name="name" required placeholder="Название упражнения" list="ex-sugg">
+      <datalist id="ex-sugg">${allNames.map(n => `<option>${escapeHtml(n)}</option>`).join('')}</datalist>
+      <div class="modal-actions">
+        <button type="button" onclick="closeModal()">Отмена</button>
+        <button type="submit" class="primary">Добавить вручную</button>
+      </div>
+    </form>
+  `);
+  // Авто-раскрытие: выставляем высоту тела открытой секции после вставки в DOM
+  requestAnimationFrame(() => {
+    const picker = document.querySelector('.ex-picker');
+    if (!picker) return;
+    picker.querySelectorAll('.ex-acc.open .ex-acc-body').forEach(body => {
+      body.style.maxHeight = body.scrollHeight + 'px';
+    });
+  });
+  // Автофокус на поле ввода только если список рекомендованных пуст,
+  // иначе клавиатура закроет собой список упражнений
+  if (!recommendedRowsHTML) setTimeout(() => $('input[name=name]')?.focus(), 100);
+  // Точечная предзагрузка уже работает при долгом тапе (startExPress):
+  // батч-качивать все ~100 гифок при открытии пикера не нужно —
+  // это десятки мегабайт сети и выбивание собственного кэша приложения
+}
