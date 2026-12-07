@@ -51,7 +51,7 @@ begin
     select 1
       from jsonb_array_elements(p_data->'trainings') as t(value)
      where jsonb_typeof(t.value) <> 'object'
-        or jsonb_typeof(t.value->'id') <> 'string'
+        or jsonb_typeof(t.value->'id') is distinct from 'string'
         or (t.value->>'id') !~ '^[A-Za-z0-9_-]{1,128}
   -- Создаём строку, если это первая синхронизация аккаунта.
   -- Последующий SELECT FOR UPDATE сериализует записи одного пользователя.
