@@ -159,8 +159,9 @@ let localRevision = 0;
 let authGeneration = 0;
 let syncPromise = null;
 let syncQueued = false;
-let cloudPushPromise = null;
-let cloudPushGeneration = -1;
+// Все записи в облако сериализованы даже при выходе и повторном входе
+// в аккаунт: старый запрос не сможет завершиться позже нового и затереть его.
+let cloudPushQueue = Promise.resolve();
 // Снимок последней сохранённой версии: persistLocal сверяет с ним
 // и ставит метку updatedAt только реально изменившимся тренировкам
 let localShadow = null;
@@ -472,17 +473,21 @@ async function migrateFromShared(expectedGeneration = authGeneration) {
 
 async function pushToCloud() {
   if (!sb || !currentUser) return false;
-  const generation = authGeneration;
-  if (cloudPushPromise && cloudPushGeneration === generation) return cloudPushPromise;
-
   const user = currentUser;
-  const revision = localRevision;
-  const snapshot = JSON.parse(JSON.stringify({
-    trainings: state.trainings,
-    tombstones: state.tombstones || [],
-    gymPass: getGymPass()
-  }));
-  const promise = (async () => {
+  const generation = authGeneration;
+
+  // Запросы записи выполняются строго по очереди. Если аккаунт сменился,
+  // задача проверит сессию перед записью и не применит чужой снимок.
+  const task = async () => {
+    if (generation !== authGeneration || !currentUser || currentUser.id !== user.id) return false;
+
+    const revision = localRevision;
+    const snapshot = JSON.parse(JSON.stringify({
+      trainings: state.trainings,
+      tombstones: state.tombstones || [],
+      gymPass: getGymPass()
+    }));
+
     try {
       const now = new Date().toISOString();
       const { error } = await sb.from('user_state').upsert({
@@ -498,6 +503,7 @@ async function pushToCloud() {
         updated_at: now
       });
       if (error) throw error;
+
       if (generation === authGeneration && currentUser && currentUser.id === user.id) {
         if (localRevision === revision) clearDirty();
         else markDirty();
@@ -506,28 +512,20 @@ async function pushToCloud() {
     } catch (e) {
       console.error('cloud push error', e);
       return false;
+    } finally {
+      if (generation === authGeneration && currentUser && currentUser.id === user.id &&
+          localRevision !== revision) {
+        markDirty();
+        clearTimeout(cloudSyncTimer);
+        cloudSyncTimer = setTimeout(pushToCloud, 0);
+      }
     }
-  })();
+  };
 
-  cloudPushPromise = promise;
-  cloudPushGeneration = generation;
-  try {
-    return await promise;
-  } finally {
-    if (cloudPushPromise === promise) {
-      cloudPushPromise = null;
-      cloudPushGeneration = -1;
-    }
-    // Правка появилась после отправленного снимка — отправим её отдельным push.
-    if (generation === authGeneration && currentUser && currentUser.id === user.id &&
-        localRevision !== revision) {
-      markDirty();
-      clearTimeout(cloudSyncTimer);
-      cloudSyncTimer = setTimeout(pushToCloud, 0);
-    }
-  }
+  const queued = cloudPushQueue.catch(() => false).then(task);
+  cloudPushQueue = queued;
+  return await queued;
 }
-
 async function signUp() {
   if (!sb) return alert('Библиотека Supabase не загрузилась');
   const email = $('#auth-email').value.trim();
