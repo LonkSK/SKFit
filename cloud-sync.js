@@ -28,6 +28,8 @@ let syncQueued = false;
 // Все записи в облако сериализованы даже при выходе и повторном входе
 // в аккаунт: старый запрос не сможет завершиться позже нового и затереть его.
 let cloudPushQueue = Promise.resolve();
+// Запрет преждевременной отправки JSON-замены до чтения облачных записей.
+let cloudReplacementReady = false;
 // Снимок последней сохранённой версии: persistLocal сверяет с ним
 // и ставит метку updatedAt только реально изменившимся тренировкам
 let localShadow = null;
@@ -70,6 +72,7 @@ function sanitizeTrainings(list) {
 function cacheKey() { return currentUser ? `skfit_v1_${currentUser.id}` : STORAGE_KEY; }
 function cloudReplacementKey() { return currentUser ? `skfit_replace_${currentUser.id}` : null; }
 function markCloudReplacement() {
+  cloudReplacementReady = false;
   const key = cloudReplacementKey();
   if (key) {
     try { localStorage.setItem(key, '1'); } catch (e) {
@@ -84,6 +87,7 @@ function isCloudReplacementPending() {
   try { return !!key && localStorage.getItem(key) === '1'; } catch (e) { return false; }
 }
 function clearCloudReplacement() {
+  cloudReplacementReady = false;
   const key = cloudReplacementKey();
   if (key) { try { localStorage.removeItem(key); } catch (e) {} }
 }
@@ -293,6 +297,7 @@ async function performSyncFromCloud(runGeneration) {
           trainings: state.trainings, tombstones: state.tombstones, version: 1
         }));
         persistLocal();
+        cloudReplacementReady = true;
       } else if (accountWasInactive) {
         // После долгого отсутствия облако — единственный источник истины.
         // Старый локальный кэш не объединяем: иначе удалённые тренировки
@@ -349,6 +354,9 @@ async function performSyncFromCloud(runGeneration) {
       // иначе пустой импорт мог бы неожиданно вернуть прежний общий дневник.
       if (!isCloudReplacementPending()) {
         await migrateFromShared(runGeneration);
+      } else {
+        // В облаке пока нет записи: импорт уже является полным снимком.
+        cloudReplacementReady = true;
       }
       if (runGeneration === authGeneration && currentUser && currentUser.id === user.id) {
         const pushed = await pushToCloud();
@@ -416,6 +424,9 @@ async function migrateFromShared(expectedGeneration = authGeneration) {
 
 async function pushToCloud() {
   if (!sb || !currentUser) return false;
+  // Не позволяем persist() отправить импорт до того, как sync прочитал
+  // облачный список и добавил tombstones для удаляемых облачных записей.
+  if (isCloudReplacementPending() && !cloudReplacementReady) return false;
   const user = currentUser;
   const generation = authGeneration;
 
@@ -507,6 +518,7 @@ async function signOut() {
   // записывать данные прежнего пользователя в гостевой кэш.
   authGeneration++;
   clearTimeout(cloudSyncTimer);
+  cloudReplacementReady = false;
   currentUser = null;
   state.trainings = [];
   state.tombstones = [];
