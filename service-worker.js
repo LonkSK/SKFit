@@ -24,6 +24,7 @@ const CORE_PRECACHE = [
   './statistics.js',
   './modal.js',
   './programs.js',
+  './cloud-sync.js',
   './views.js',
   './exercises.js',
   './manifest.json'
