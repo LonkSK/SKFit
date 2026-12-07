@@ -61,6 +61,13 @@ function escapeHtml(s) {
   return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
+// Идентификаторы записей попадают в HTML-атрибуты и inline-обработчики.
+// Разрешаем только формат, который генерирует приложение (и UUID-подобные ID):
+// это исключает внедрение HTML/JS через импорт или повреждённые облачные данные.
+function isSafeRecordId(value) {
+  return typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
+}
+
 // ============ ПЛАВНОЕ УДАЛЕНИЕ СТРОК ============
 // Строка уезжает влево за красную панель, затем схлопывается по высоте,
 // остальные строки плавно подтягиваются вверх. Работает для всех свайп-списков.
@@ -172,7 +179,7 @@ let localShadow = null;
 // старые версии кэша — иначе одна кривая запись роняет рендер навсегда
 function sanitizeTrainings(list) {
   return (Array.isArray(list) ? list : [])
-    .filter(t => t && typeof t.id === 'string' && typeof t.date === 'string')
+    .filter(t => t && isSafeRecordId(t.id) && typeof t.date === 'string')
     .map(t => ({
       id: t.id,
       createdAt: typeof t.createdAt === 'string' ? t.createdAt : null,
@@ -187,10 +194,10 @@ function sanitizeTrainings(list) {
       exercises: (Array.isArray(t.exercises) ? t.exercises : [])
         .filter(e => e && typeof e.name === 'string')
         .map(e => ({
-          id: typeof e.id === 'string' && e.id ? e.id : uid(),
+          id: isSafeRecordId(e.id) ? e.id : uid(),
           name: e.name,
           sets: (Array.isArray(e.sets) ? e.sets : []).map(s => ({
-            id: typeof s === 'object' && s && typeof s.id === 'string' && s.id ? s.id : uid(),
+            id: s && typeof s === 'object' && isSafeRecordId(s.id) ? s.id : uid(),
             weight: s && Number.isFinite(parseFloat(s.weight)) ? +s.weight : null,
             reps: s && Number.isInteger(parseInt(s.reps, 10)) ? parseInt(s.reps, 10) : null,
             distance: s && Number.isFinite(parseFloat(s.distance)) ? +s.distance : null,
@@ -3480,7 +3487,7 @@ function validateImportTrainings(list) {
 
   for (const t of list) {
     if (!t || typeof t !== 'object' || Array.isArray(t) ||
-        typeof t.id !== 'string' || !t.id.trim() || t.id.length > 128 ||
+        !isSafeRecordId(t.id) ||
         !validDate(t.date) ||
         (t.exercises != null && !Array.isArray(t.exercises))) {
       skipped++;
