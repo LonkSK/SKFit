@@ -19,6 +19,7 @@ const CORE_PRECACHE = [
   './exercise-editor.js',
   './navigation.js',
   './gestures.js',
+  './statistics.js',
   './exercises.js',
   './manifest.json'
 ];
