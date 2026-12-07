@@ -2727,11 +2727,15 @@ function playBeep() {
 const REST_SECONDS_DEFAULT = 90;
 
 function startTimer(seconds, anchorSetId) {
+  const duration = Number(seconds);
+  if (!Number.isFinite(duration) || duration <= 0 || duration > 24 * 60 * 60) return;
+  if (anchorSetId != null && !isSafeRecordId(anchorSetId)) return;
   getAudioCtx(); // пробуждаем звук из жеста пользователя — иначе на iOS тик не прозвучит
   if (state.timer.intervalId) clearInterval(state.timer.intervalId);
   const ex = getCurrentExercise();
-  state.timer = { deadline: Date.now() + seconds * 1000, total: seconds, intervalId: null,
-                  trainingId: state.currentTrainingId, exerciseId: ex ? ex.id : null,
+  state.timer = { deadline: Date.now() + duration * 1000, total: duration, intervalId: null,
+                  trainingId: isSafeRecordId(state.currentTrainingId) ? state.currentTrainingId : null,
+                  exerciseId: ex && isSafeRecordId(ex.id) ? ex.id : null,
                   anchorSetId: anchorSetId || null };
   saveTimerState();
   startTimerTicker();
@@ -2765,16 +2769,26 @@ function restoreTimer() {
     const raw = localStorage.getItem(TIMER_KEY);
     if (!raw) return;
     const t = JSON.parse(raw);
-    if (t.deadline && t.deadline > Date.now()) {
+    const validId = value => value == null || isSafeRecordId(value);
+    const valid = t && typeof t === 'object' && !Array.isArray(t) &&
+      Number.isFinite(t.deadline) && t.deadline > 0 &&
+      Number.isFinite(t.total) && t.total >= 0 &&
+      validId(t.trainingId) && validId(t.exerciseId) && validId(t.anchorSetId);
+
+    if (valid && t.deadline > Date.now()) {
       state.timer = { deadline: t.deadline, total: t.total, intervalId: null,
                       trainingId: t.trainingId || null, exerciseId: t.exerciseId || null,
                       anchorSetId: t.anchorSetId || null };
       startTimerTicker();
       renderTimer();
     } else {
+      // Повреждённая или завершившаяся запись не должна оставаться в хранилище
+      // и повторно ломать восстановление при каждом запуске.
       localStorage.removeItem(TIMER_KEY);
     }
-  } catch (e) {}
+  } catch (e) {
+    try { localStorage.removeItem(TIMER_KEY); } catch (_) {}
+  }
 }
 
 // Карточка отдыха живёт ТОЛЬКО на экране упражнения — между подходами
