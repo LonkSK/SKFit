@@ -1,0 +1,476 @@
+// Экраны и HTML-шаблоны SKFit.
+// Зависит от состояния и вспомогательных функций, объявленных в app.js;
+// поэтому модуль подключается до app.js, а обращения выполняются только при вызове.
+
+function renderTrainingList(sorted) {
+  const grouped = {};
+  const monthNames = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+
+  sorted.forEach(t => {
+    const d = new Date(t.date + 'T12:00:00');
+    const key = `${monthNames[d.getMonth()]} ${d.getFullYear()}`;
+    if (!grouped[key]) grouped[key] = [];
+    grouped[key].push(t);
+  });
+
+  let listHtml = '';
+  for (const [month, trainings] of Object.entries(grouped)) {
+    listHtml += `<div class="month-header">${month}</div>`;
+    listHtml += trainings.map(t => {
+      return `
+        <div class="swipe-container" data-training-id="${t.id}">
+          <button class="repeat-action" onclick="event.stopPropagation(); repeatTraining('${t.id}', this.closest('.swipe-container'))">Повторить</button>
+          <button class="delete-action" onclick="event.stopPropagation(); deleteTraining('${t.id}', this.closest('.swipe-container'))">Удалить</button>
+          <div class="swipe-content list-item" onclick="handleListItemClick(event, 'openTraining', '${t.id}')">
+            <div class="list-item-main">
+              <div class="list-item-title">${escapeHtml(t.title)}</div>
+              <div class="list-item-sub">${formatShortDate(t.date)}${t.bodyWeight ? ` · ${t.bodyWeight} кг` : ''} · ${t.exercises.length} упр.</div>
+            </div>
+            <div class="chevron">›</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+  return listHtml;
+}
+
+// ============ RENDER ============
+function viewAuth() {
+  return `
+    <style>
+      #auth-email:focus, #auth-password:focus { border-color:#2f81f7 !important; background:#1e1e20 !important; }
+      html, body { overscroll-behavior: none; }
+    </style>
+    <div style="position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px">
+      <div style="width:100%;max-width:340px">
+        <h1 style="text-align:center;margin-bottom:6px">SKFit</h1>
+        <p class="muted" style="text-align:center;margin-bottom:28px">Войдите, чтобы синхронизировать тренировки между устройствами</p>
+        <label style="display:block;font-size:13px;color:#9a9a9a;margin:0 0 6px 2px">Почта</label>
+        <input id="auth-email" type="email" inputmode="email" autocapitalize="none" autocomplete="username" placeholder="name@yandex.ru" style="display:block;width:100%;box-sizing:border-box;padding:12px 14px;font-size:16px;color:#f5f5f5;background:#1c1c1e;border:1px solid #333;border-radius:10px;outline:none;margin-bottom:14px">
+        <label style="display:block;font-size:13px;color:#9a9a9a;margin:0 0 6px 2px">Пароль</label>
+        <input id="auth-password" type="password" autocomplete="current-password" placeholder="••••••••" style="display:block;width:100%;box-sizing:border-box;padding:12px 14px;font-size:16px;color:#f5f5f5;background:#1c1c1e;border:1px solid #333;border-radius:10px;outline:none">
+        <button class="primary" style="width:100%;display:block;margin-top:20px;margin-bottom:0" onclick="signIn()">Войти</button>
+        <button class="secondary" style="width:100%;display:block;margin-top:6px;margin-bottom:0" onclick="signUp()">Создать аккаунт</button>
+      </div>
+    </div>
+  `;
+}
+
+function render() {
+  const app = $('#app');
+  if (!authReady) { app.innerHTML = '<p class="muted" style="padding:24px">Загрузка…</p>'; return; }
+  if (!currentUser) { document.body.style.overflow = 'hidden'; app.innerHTML = viewAuth(); return; }
+  document.body.style.overflow = '';
+  if (state.view === 'home') app.innerHTML = viewHome();
+  else if (state.view === 'all') app.innerHTML = viewAllTrainings();
+  else if (state.view === 'training') app.innerHTML = viewTraining();
+  else if (state.view === 'exercise') app.innerHTML = viewExercise();
+  else if (state.view === 'progress') app.innerHTML = viewProgress();
+  else if (state.view === 'programs') app.innerHTML = viewPrograms();
+  else if (state.view === 'programs_list') app.innerHTML = viewProgramsList();
+  else if (state.view === 'program_detail') { const html = viewProgramDetail(); if (html) app.innerHTML = html; }
+  else if (state.view === 'plan') app.innerHTML = viewPlan();
+  if (state.view === 'program_detail') syncProgCarousel(false);
+  renderModal();
+  renderTimer();
+}
+
+
+function viewPlan() {
+  const p = getCurrentProgram();
+  if (p.stub) { openProgramStub(); return ''; }
+  const active = planActiveSlot(p.title);
+  const doneTotal = planDoneCount(p.title);
+
+  // при первом входе сразу раскрыта неделя с активной тренировкой
+  if (state.planOpenWeek === undefined && active) state.planOpenWeek = active.week;
+
+  const weeksHtml = Array.from({ length: 12 }, (_, i) => i + 1).map(week => {
+    const open = state.planOpenWeek === week;
+    const slots = ['A', 'B'].map(slot => {
+      const info = planSlotInfo(p.title, week, slot);
+      const w = p.workouts[slot === 'A' ? 0 : 1];
+      const ph = Math.min(2, Math.floor((week - 1) / 4));
+      const isActive = active && active.week === week && active.slot === slot;
+      let cls = 'plan-slot', status = '';
+      if (info.done) {
+        cls += ' done';
+        status = '<span class="plan-slot-check">✓</span>';
+      } else if (isActive) {
+        cls += ' active';
+        status = '<span class="plan-slot-go">Начать ›</span>';
+      } else {
+        cls += ' locked';
+        status = '<span class="plan-slot-lock">🔒</span>';
+      }
+      const action = info.done && info.current
+        ? `openTraining('${info.current.id}')`
+        : isActive ? `startPlanSlot(${week}, '${slot}')` : '';
+      return `
+        <div class="${cls}"${action ? ` onclick="${action}"` : ''}>
+          <div class="plan-slot-main">
+            <div class="plan-slot-name">${escapeHtml(w.name)}</div>
+            <div class="plan-slot-scheme">${escapeHtml(w.rows.map(r => r.schemes[ph]).join(' · '))}${w.finisherExercise ? ' + кардио' : ''}</div>
+          </div>
+          ${status}
+        </div>`;
+    }).join('');
+    const weekDone = ['A', 'B'].filter(s => planSlotInfo(p.title, week, s).done).length;
+    return `
+      <div class="plan-week${open ? ' open' : ''}">
+        <div class="plan-week-head" onclick="togglePlanWeek(${week})">
+          <div class="plan-week-title">Неделя ${week}</div>
+          <div class="plan-week-meta">${weekDone === 2 ? 'Готово ✓' : `Пройдено ${weekDone} из 2`}</div>
+          <div class="plan-week-chevron">${open ? '▾' : '›'}</div>
+        </div>
+        ${open ? `<div class="plan-week-body">${slots}</div>` : ''}
+      </div>`;
+  }).join('');
+
+  return `
+    <header class="header">
+      <button class="icon-btn" onclick="goBack()">‹</button>
+      <h1>План: ${escapeHtml(p.title)}</h1>
+      <div style="width:40px"></div>
+    </header>
+    <main class="content">
+      ${isPlanInfoDismissed(p.title) ? '' : `
+      <div class="prog-hero plan-info">
+        <button class="plan-info-close" onclick="closePlanInfo()" aria-label="Закрыть подсказку">✕</button>
+        <div class="prog-badge">12 недель · пройдено ${doneTotal} из 24</div>
+        <p class="prog-about">Тренировки открываются по очереди: каждая следующая — после того, как пройдена предыдущая. Удерживайте название упражнения, чтобы посмотреть технику.</p>
+      </div>`}
+      ${weeksHtml}
+      ${doneTotal === 24 ? '<div class="plan-finished">Программа пройдена целиком — отличная работа!</div>' : ''}
+    </main>`;
+}
+
+function viewPrograms() {
+  const sections = PROGRAM_SECTIONS.map(s => `
+    <div class="program-section" onclick="openProgramsList('${s.id}')">
+      <div>
+        <div class="program-section-title">${s.title}</div>
+        <div class="program-section-sub">${(PROGRAMS[s.id] || []).map(p => escapeHtml(p.title)).join(' · ')}</div>
+      </div>
+      <div class="chevron">›</div>
+    </div>
+  `).join('');
+  return `
+    <header class="header">
+      <button class="icon-btn" onclick="goBack()">‹</button>
+      <h1>Готовые программы</h1>
+      <div style="width:40px"></div>
+    </header>
+    <main class="content">
+      <p class="muted">Выбери раздел — дальше будет список программ под твою цель</p>
+      <div class="program-sections">${sections}</div>
+    </main>
+  `;
+}
+
+function viewProgramsList() {
+  const g = state.programsGender || 'women';
+  const section = PROGRAM_SECTIONS.find(s => s.id === g);
+  const title = section ? section.title : 'Программы';
+  return `
+    <header class="header">
+      <button class="icon-btn" onclick="goBack()">‹</button>
+      <h1>${title}</h1>
+      <div style="width:40px"></div>
+    </header>
+    <main class="content">
+      ${(PROGRAMS[g] || []).map((p, i) => `
+        <div class="program-card ${p.stub ? 'is-stub' : ''}" onclick="openProgramDetail(${i})">
+          <div class="program-card-title">${escapeHtml(p.title)}</div>
+          <div class="program-card-sub">${p.stub ? 'Заглушка — план появится позже' : escapeHtml(p.badge)}</div>
+          ${p.stub ? '' : '<div class="program-card-hint">Открыть ›</div>'}
+        </div>
+      `).join('')}
+    </main>
+  `;
+}
+
+
+function viewProgramDetail() {
+  const p = getCurrentProgram();
+  if (p.stub) { openProgramStub(); return ''; }
+  const ph = state.programPhase || 0;
+
+  const structureHtml = p.structure.map(s => `
+    <div class="prog-struct-name">${escapeHtml(s.name)}</div>
+    <div class="prog-struct-dur">${escapeHtml(s.dur)}</div>
+    <div class="prog-struct-desc">${escapeHtml(s.desc)}</div>
+  `).join('');
+
+  const chipsHtml = PHASES.map((label, i) =>
+    `<button type="button" class="prog-chip${i === ph ? ' on' : ''}" onclick="setProgramPhase(${i})">${label}</button>`
+  ).join('');
+
+  // Карусель фаз: все фазы рендерятся страницами бок о бок в горизонтальную
+  // ленту со scroll-snap — свайп листает фазы с доводкой, чипы переключаются
+  // синхронно с движением. Кнопка запуска — общая, ниже ленты
+  const pagesHtml = PHASES.map((label, pi) => `
+    <div class="prog-phase-page">
+      ${p.workouts.map((w, wi) => `
+        <div class="prog-workout">
+          <div class="prog-workout-head">
+            <div class="prog-workout-name">${escapeHtml(w.name)}</div>
+            <div class="prog-workout-focus">${escapeHtml(w.focus)}</div>
+            <div class="prog-hint">Удерживайте упражнение, чтобы посмотреть технику</div>
+          </div>
+          <div class="prog-ex-list">
+            ${w.rows.map(r => `
+              <div class="prog-ex-row" oncontextmenu="return false"
+                ontouchstart="startProgExPreview(event, this, this.dataset.exname)" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)"
+                onmousedown="startProgExPreview(event, this, this.dataset.exname)" onmouseup="endExPreview()" onmouseleave="endExPreview()"
+                data-exname="${escapeHtml(r.name)}">
+                <div class="prog-ex-main">
+                  <div class="prog-ex-name">${escapeHtml(r.name)}</div>
+                  ${r.alt ? `<div class="prog-ex-alt">${escapeHtml(r.alt)}</div>` : ''}
+                </div>
+                <div class="prog-ex-scheme">${escapeHtml(r.schemes[pi])}</div>
+                <div class="prog-ex-rest">${escapeHtml(r.rest)}</div>
+              </div>
+            `).join('')}
+          </div>
+          <div class="prog-finisher">
+            <div class="prog-finisher-label">Кардио завершение · ${PHASES[pi]}</div>
+            <div class="prog-finisher-text">${escapeHtml(w.finishers[pi])}</div>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `).join('');
+
+  const principlesHtml = p.principles.map(pr => `
+    <div class="prog-principle">
+      <div class="prog-principle-lead">${escapeHtml(pr.lead)}</div>
+      <div class="prog-principle-text">${escapeHtml(pr.text)}</div>
+    </div>
+  `).join('');
+
+  return `
+    <header class="header">
+      <button class="icon-btn" onclick="goBack()">‹</button>
+      <h1>${escapeHtml(p.title)}</h1>
+      <div style="width:40px"></div>
+    </header>
+    <main class="content">
+      <div class="prog-hero">
+        <div class="prog-badge">${escapeHtml(p.badge)}</div>
+        <p class="prog-about">${escapeHtml(p.about)}</p>
+      </div>
+
+      <div class="prog-block">
+        <div class="prog-block-title">Как устроена тренировка</div>
+        <div class="prog-struct">${structureHtml}</div>
+      </div>
+
+      <div class="prog-phase-block">
+        <div class="prog-block-title">Схемы по фазам</div>
+        <div class="prog-phase-chips">${chipsHtml}</div>
+      </div>
+
+      <div class="prog-carousel" id="prog-carousel" onscroll="onProgCarouselScroll()">${pagesHtml}</div>
+
+      <button type="button" class="prog-start-btn" onclick="openPlanScreen()">Начать программу тренировок</button>
+
+      <div class="prog-block">
+        <div class="prog-block-title">Ключевые принципы</div>
+        ${principlesHtml}
+      </div>
+    </main>
+  `;
+}
+
+
+function renderActiveProgramsWidget() {
+  const info = getActiveProgramInfo();
+  if (!info) {
+    return `<div class="active-programs-card" onclick="openPrograms()">
+      <div class="apc-title">Мои активные программы</div>
+      <div class="apc-empty">Нет активных программ</div>
+    </div>`;
+  }
+  const done = planDoneCount(info.title);
+  let track = '';
+  for (let w = 1; w <= 12; w++) {
+    for (const slot of ['A', 'B']) {
+      track += `<span class="apc-seg${planSlotInfo(info.title, w, slot).done ? ' done' : ''}"></span>`;
+    }
+  }
+  return `<div class="active-programs-card" onclick="openPlanFromWidget()">
+    <div class="apc-title">Мои активные программы</div>
+    <div class="apc-name">${escapeHtml(info.title)}</div>
+    <div class="apc-track">${track}</div>
+    <div class="apc-empty">Пройдено ${done} из 24</div>
+  </div>`;
+}
+
+
+function viewHome() {
+  const weightDyn = getWeightDynamics();
+  const heatmap = getHeatmap();
+
+  // Правка 7: порядок в блоке — по дате создания записи, свежие сверху.
+  // Отредактированная старая тренировка не перепрыгивает в начало (метка
+  // createdAt проставляется один раз при создании); у записей без метки
+  // (импорт JSON, старые версии кэша) — откат к дате тренировки
+  const sorted = [...state.trainings].sort((a, b) => {
+    const ta = a.createdAt || (a.date ? a.date + 'T00:00:00' : '');
+    const tb = b.createdAt || (b.date ? b.date + 'T00:00:00' : '');
+    return new Date(tb) - new Date(ta);
+  });
+  const recentHtml = renderTrainingList(sorted.slice(0, 3));
+
+  return `
+    <header class="header">
+      <button class="icon-btn" onclick="openGymPass()" aria-label="Пропуск в спортзал" style="width:auto; padding:0 10px; font-size:15px; font-weight:600; color:var(--accent);">Пропуск</button>
+      <h1>SKFit</h1>
+      <div class="header-actions">
+        <button class="icon-btn" onclick="showProgress()" aria-label="Прогресс">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V13M10 20V6M16 20V10M2 20h20"/></svg>
+        </button>
+        <button class="icon-btn" onclick="openSettings()" aria-label="Настройки">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7h5M14 7h7M3 17h9M18 17h3"/><circle cx="10" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>
+        </button>
+      </div>
+    </header>
+    <main class="content">
+      
+      <!-- ДАШБОРД -->
+      <div class="stats-grid">
+        <div class="stat-card stat-card-count" onclick="openAllTrainings()">
+          <div class="stat-value">${state.trainings.length}</div>
+          <div class="stat-label">Тренировок</div>
+        </div>
+        <div class="stat-card programs-card" onclick="openPrograms()">
+          <div class="programs-title">Готовые программы тренировок</div>
+          <div class="programs-hint">Выбрать ›</div>
+        </div>
+
+        <!-- Динамика веса -->
+        <div class="stat-card stat-card-full weight-card">
+          <div class="stat-label weight-label">Динамика веса</div>
+          <div class="weight-history">${weightDyn.historyHtml}${weightDyn.diffHtml !== '—' ? `<span class="weight-diff">${weightDyn.diffHtml}</span>` : ''}</div>
+        </div>
+      </div>
+
+      ${renderActiveProgramsWidget()}
+
+      <!-- КАЛЕНДАРЬ -->
+      ${heatmap}
+
+      <!-- ПОСЛЕДНИЕ ТРЕНИРОВКИ -->
+      <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:8px;">
+         <h2 class="section-title" style="margin:0;">Последние тренировки</h2>
+         <span style="color:var(--accent); font-size:14px; cursor:pointer;" onclick="openAllTrainings()">Все ></span>
+      </div>
+      ${sorted.length === 0 ? '<p class="muted">Нет тренировок</p>' : recentHtml}
+
+    </main>
+    <button class="fab" onclick="openAddTraining()">+</button>
+  `;
+}
+
+function viewAllTrainings() {
+  const sorted = [...state.trainings].sort((a, b) => new Date(b.date) - new Date(a.date));
+  return `
+    <header class="header">
+      <button class="icon-btn" onclick="goBack()">‹</button>
+      <h1>Все тренировки</h1>
+      <div style="width:40px"></div>
+    </header>
+    <main class="content">
+      ${sorted.length === 0 ? '<p class="muted">Нет тренировок</p>' : renderTrainingList(sorted)}
+    </main>
+  `;
+}
+
+function viewTraining() {
+  const t = getCurrentTraining();
+  if (!t) { state.view = 'home'; return viewHome(); }
+  return `
+    <header class="header">
+      <button class="icon-btn" onclick="goBack()">‹</button>
+      <h1>${escapeHtml(t.title)}</h1>
+      <div style="width:40px"></div>
+    </header>
+    <main class="content">
+      <div class="info-card">
+        <div class="info-row">
+          <span>Дата</span>
+          <input type="date" value="${t.date}" onchange="updateTrainingDate('${t.id}', this.value)">
+        </div>
+        <div class="info-row">
+          <span>Вес тела</span>
+          <input type="number" step="0.1" inputmode="decimal" value="${t.bodyWeight || ''}" placeholder="кг" onchange="updateTrainingWeight('${t.id}', this.value)">
+        </div>
+        <div class="info-row">
+          <span>Название</span>
+          <input type="text" value="${escapeHtml(t.title)}" onchange="updateTrainingTitle('${t.id}', this.value)">
+        </div>
+      </div>
+      <h2 class="section-title">Упражнения</h2>
+      ${t.exercises.length === 0 ? '<p class="muted">Нет упражнений. Добавь первое!</p>' : t.exercises.map(e => `
+        <div class="swipe-container" data-exercise-id="${e.id}">
+          <button class="delete-action" onclick="event.stopPropagation(); deleteExercise('${e.id}', this.closest('.swipe-container'))">Удалить</button>
+          <div class="swipe-content list-item" data-exname="${escapeHtml(e.name)}" oncontextmenu="return false"
+            ontouchstart="startTrainingExPreview(event, this)" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)"
+            onmousedown="startTrainingExPreview(event, this)" onmouseup="endExPreview()" onmouseleave="endExPreview()"
+            onclick="handleListItemClick(event, 'openExercise', '${e.id}')">
+            <div class="list-item-main">
+              <div class="list-item-title">${escapeHtml(e.name)}</div>
+              <div class="list-item-sub">${e.sets.length ? summarySets(e.sets) : 'нет подходов'}</div>
+            </div>
+            <div class="chevron">›</div>
+          </div>
+        </div>
+      `).join('')}
+      <button class="secondary" onclick="openAddExercise()">+ Добавить упражнение</button>
+    </main>
+  `;
+}
+
+function viewExercise() {
+  const t = getCurrentTraining();
+  const e = getCurrentExercise();
+  if (!t || !e) { state.view = 'home'; return viewHome(); }
+  const prev = getPreviousSetsForExercise(e.name, t.id);
+  return `
+    <header class="header">
+      <button class="icon-btn" onclick="goBack()">‹</button>
+      <h1>${escapeHtml(e.name)}</h1>
+      <div style="width:40px"></div>
+    </header>
+    <main class="content">
+      ${prev && (prev.date !== t.date || prev.trainingId !== t.id) ? `
+        <div class="info-card">
+          <div class="info-row"><span>Прошлый раз · ${formatDate(prev.date)}</span></div>
+          <div class="info-row" style="font-size:13px;color:var(--fg-2)">${prev.sets.map(setText).join(' · ')}</div>
+        </div>
+      ` : ''}
+      <h2 class="section-title">Подходы</h2>
+      ${e.sets.length === 0 ? '<p class="muted">Нет подходов</p>' : e.sets.map((s, i) => `
+        <div class="swipe-container" data-set-id="${s.id}">
+          <button class="delete-action" onclick="event.stopPropagation(); deleteSet('${s.id}', this.closest('.swipe-container'))">Удалить</button>
+          <div class="swipe-content list-item" onclick="handleListItemClick(event, 'editSet', '${s.id}')">
+            <div class="set-index">${i + 1}</div>
+            <div class="list-item-main">
+              <div class="list-item-title">${setText(s)}</div>
+              ${s.notes ? `<div class="list-item-sub">${escapeHtml(s.notes)}</div>` : ''}
+            </div>
+          </div>
+        </div>${timerSlotAfterSet(s.id)}
+      `).join('')}${timerSlotAtBottom(e)}
+      <button class="secondary" onclick="openAddSet()">Добавить подход</button>
+      <!-- Правка 23: облачко «Как делать упражнение» — тап открывает то же превью техники, что и долгий тап в списках -->
+      <button class="ex-howto-btn" data-exname="${escapeHtml(e.name)}" onclick="showExPreview(this.dataset.exname, true)">Как делать упражнение</button>
+    </main>
+  `;
+}
+
+// Карточка отдыха встаёт сразу после сохранённого подхода (якорь таймера).
+// Якорь удалён или стоит последним — карточка в нижнем слоте,
+// перед «Добавить подход»
