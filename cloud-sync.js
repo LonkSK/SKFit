@@ -68,6 +68,25 @@ function sanitizeTrainings(list) {
 
 // Кэш в localStorage — свой на каждый аккаунт
 function cacheKey() { return currentUser ? `skfit_v1_${currentUser.id}` : STORAGE_KEY; }
+function cloudReplacementKey() { return currentUser ? `skfit_replace_${currentUser.id}` : null; }
+function markCloudReplacement() {
+  const key = cloudReplacementKey();
+  if (key) {
+    try { localStorage.setItem(key, '1'); } catch (e) {
+      console.error('could not mark cloud replacement', e);
+      alert('Не удалось сохранить отметку замены для облака. Подключи интернет и повтори импорт.');
+      throw e;
+    }
+  }
+}
+function isCloudReplacementPending() {
+  const key = cloudReplacementKey();
+  try { return !!key && localStorage.getItem(key) === '1'; } catch (e) { return false; }
+}
+function clearCloudReplacement() {
+  const key = cloudReplacementKey();
+  if (key) { try { localStorage.removeItem(key); } catch (e) {} }
+}
 
 // «Грязный» флаг: есть изменения, которые ещё не дошли до облака.
 // Живёт в localStorage — переживает перезапуск приложения и офлайн-сессии
@@ -246,7 +265,35 @@ async function performSyncFromCloud(runGeneration) {
       const accountWasInactive = Number.isFinite(lastSyncAt) &&
         Date.now() - lastSyncAt > ACCOUNT_INACTIVITY_TTL;
 
-      if (accountWasInactive) {
+      if (isCloudReplacementPending()) {
+        // Импорт JSON был явно подтверждён как замена: локальный список —
+        // целевой. Добавляем tombstones для облачных записей, отсутствующих
+        // в импорте, чтобы они не вернулись при синхронизации других устройств.
+        const importedIds = new Set(state.trainings.map(t => t.id));
+        const mergedTomb = new Map();
+        for (const raw of [...(state.tombstones || []), ...cloudTomb]) {
+          const id = typeof raw === 'string' ? raw : raw && raw.id;
+          if (!id || importedIds.has(id)) continue;
+          const parsedAt = raw && typeof raw === 'object' && raw.at
+            ? new Date(raw.at).getTime() : Date.now();
+          const at = Number.isFinite(parsedAt) ? new Date(parsedAt).toISOString() : new Date().toISOString();
+          const prev = mergedTomb.get(id);
+          if (!prev || new Date(at) > new Date(prev.at)) mergedTomb.set(id, { id, at });
+        }
+        for (const t of cloudTrainings) {
+          if (!importedIds.has(t.id) && !mergedTomb.has(t.id)) {
+            mergedTomb.set(t.id, { id: t.id, at: new Date().toISOString() });
+          }
+        }
+        state.tombstones = [...mergedTomb.values()];
+        normalizeTombstones();
+        normalizeTitles();
+        localRevision++;
+        localShadow = JSON.parse(JSON.stringify({
+          trainings: state.trainings, tombstones: state.tombstones, version: 1
+        }));
+        persistLocal();
+      } else if (accountWasInactive) {
         // После долгого отсутствия облако — единственный источник истины.
         // Старый локальный кэш не объединяем: иначе удалённые тренировки
         // могли бы вернуться из офлайн-копии.
@@ -286,9 +333,17 @@ async function performSyncFromCloud(runGeneration) {
       if (data.data.gymPass && !getGymPass()) saveGymPass(data.data.gymPass);
       // Даже при отсутствии изменений обновляем lastSyncAt. Push сам проверяет
       // ревизию и не снимет dirty, если пользователь изменил данные в полёте.
-      await pushToCloud();
+      const pushed = await pushToCloud();
+      if (pushed && isCloudReplacementPending() &&
+          runGeneration === authGeneration && currentUser && currentUser.id === user.id) {
+        clearCloudReplacement();
+      }
     } else if (state.trainings.length || (state.tombstones || []).length) {
-      await pushToCloud();
+      const pushed = await pushToCloud();
+      if (pushed && isCloudReplacementPending() &&
+          runGeneration === authGeneration && currentUser && currentUser.id === user.id) {
+        clearCloudReplacement();
+      }
     } else {
       await migrateFromShared(runGeneration);
       if (runGeneration === authGeneration && currentUser && currentUser.id === user.id) {
