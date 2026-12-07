@@ -1,0 +1,587 @@
+// Авторизация, локальное хранилище, миграция и облачная синхронизация Supabase.
+// Скрипт загружается до app.js; функции обращаются к state/render только при вызове.
+// sanitizePlanRef предоставляется модулем programs.js, загружаемым раньше.
+
+// ============ AUTH + STORAGE (Supabase) ============
+const SUPABASE_URL = 'https://lndhlbcqmyglckulqpik.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_D5O2wazuuM4F1OwjOpbKaA_Ne0G62K5';
+const MIGRATION_ID = 'default';
+const MIGRATION_MARKER = 'skfit_migrated_v1';
+
+let sb = null;
+try {
+  if (typeof supabase !== 'undefined') {
+    sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  }
+} catch (e) { console.error('supabase init error', e); }
+
+let currentUser = null;
+let authReady = false;
+let cloudSyncTimer = null;
+// Ревизия локальных данных: успешная отправка снимает dirty только для того
+// снимка, который действительно был отправлен в облако.
+let localRevision = 0;
+// Защита от устаревших ответов после смены аккаунта и параллельных sync.
+let authGeneration = 0;
+let syncPromise = null;
+let syncQueued = false;
+// Все записи в облако сериализованы даже при выходе и повторном входе
+// в аккаунт: старый запрос не сможет завершиться позже нового и затереть его.
+let cloudPushQueue = Promise.resolve();
+// Запрет преждевременной отправки JSON-замены до чтения облачных записей.
+let cloudReplacementReady = false;
+// Запись разрешается только после успешного чтения и объединения облачного состояния
+// для текущей авторизационной сессии.
+let cloudSyncReadyGeneration = null;
+// Снимок последней сохранённой версии: persistLocal сверяет с ним
+// и ставит метку updatedAt только реально изменившимся тренировкам
+let localShadow = null;
+
+// ============ САНИТАЙЗЕР ДАННЫХ ============
+// Приводит список тренировок к жёсткой схеме: отбрасывает битые записи,
+// чинит типы. Применяется к любому входу извне: импорт JSON, облако,
+// старые версии кэша — иначе одна кривая запись роняет рендер навсегда
+function sanitizeTrainings(list) {
+  return (Array.isArray(list) ? list : [])
+    .filter(t => t && isSafeRecordId(t.id) && typeof t.date === 'string')
+    .map(t => ({
+      id: t.id,
+      createdAt: typeof t.createdAt === 'string' ? t.createdAt : null,
+      // Сохраняем метку версии для разрешения конфликтов между кэшем и облаком.
+      updatedAt: typeof t.updatedAt === 'string' ? t.updatedAt : null,
+      // Правка 18: место в программе (неделя и слот A/B) — без проброса
+      // прогресс недель стирался бы при каждом перезапуске и синхронизации
+      planRef: sanitizePlanRef(t.planRef),
+      title: formatTitle(typeof t.title === 'string' ? t.title : ''),
+      date: /^\d{4}-\d{2}-\d{2}$/.test(t.date) ? t.date : localIsoDate(),
+      bodyWeight: Number.isFinite(parseFloat(t.bodyWeight)) ? +t.bodyWeight : null,
+      exercises: (Array.isArray(t.exercises) ? t.exercises : [])
+        .filter(e => e && typeof e.name === 'string')
+        .map(e => ({
+          id: isSafeRecordId(e.id) ? e.id : uid(),
+          name: e.name,
+          sets: (Array.isArray(e.sets) ? e.sets : []).map(s => ({
+            id: s && typeof s === 'object' && isSafeRecordId(s.id) ? s.id : uid(),
+            weight: s && Number.isFinite(parseFloat(s.weight)) ? +s.weight : null,
+            reps: s && Number.isInteger(parseInt(s.reps, 10)) ? parseInt(s.reps, 10) : null,
+            distance: s && Number.isFinite(parseFloat(s.distance)) ? +s.distance : null,
+            notes: s && typeof s.notes === 'string' && s.notes.trim() ? s.notes.trim() : null
+          }))
+        }))
+    }));
+}
+
+// Кэш в localStorage — свой на каждый аккаунт
+function cacheKey() { return currentUser ? `skfit_v1_${currentUser.id}` : STORAGE_KEY; }
+function cloudReplacementKey() { return currentUser ? `skfit_replace_${currentUser.id}` : null; }
+function markCloudReplacement() {
+  cloudReplacementReady = false;
+  const key = cloudReplacementKey();
+  if (!key) return true;
+  try {
+    localStorage.setItem(key, '1');
+    return true;
+  } catch (e) {
+    console.error('could not mark cloud replacement', e);
+    alert('Не удалось сохранить отметку замены для облака. Импорт отменён.');
+    return false;
+  }
+}
+function isCloudReplacementPending() {
+  const key = cloudReplacementKey();
+  try { return !!key && localStorage.getItem(key) === '1'; } catch (e) { return false; }
+}
+function clearCloudReplacement() {
+  cloudReplacementReady = false;
+  const key = cloudReplacementKey();
+  if (key) { try { localStorage.removeItem(key); } catch (e) {} }
+}
+
+// «Грязный» флаг: есть изменения, которые ещё не дошли до облака.
+// Живёт в localStorage — переживает перезапуск приложения и офлайн-сессии
+function dirtyKey() { return currentUser ? `skfit_dirty_${currentUser.id}` : STORAGE_KEY + '_dirty'; }
+function markDirty() { try { localStorage.setItem(dirtyKey(), '1'); } catch (e) {} }
+function clearDirty() { try { localStorage.removeItem(dirtyKey()); } catch (e) {} }
+function isDirty() { try { return localStorage.getItem(dirtyKey()) === '1'; } catch (e) { return false; } }
+
+function normalizeTitles() {
+  let changed = false;
+  state.trainings.forEach(t => {
+    const formatted = formatTitle(t.title);
+    if (formatted !== t.title) { t.title = formatted; changed = true; }
+  });
+  if (changed) persistLocal();
+}
+
+async function initAuth() {
+  // Гостевые тренировки хранятся под STORAGE_KEY. Их нужно восстановить,
+  // если Supabase недоступен, сессии нет или проверка сессии завершилась ошибкой.
+  if (!sb) {
+    loadLocal();
+    authReady = true;
+    render();
+    return;
+  }
+  try {
+    const { data } = await sb.auth.getSession();
+    if (data && data.session && data.session.user) {
+      currentUser = data.session.user;
+      authGeneration++;
+      cloudSyncReadyGeneration = null;
+      localRevision++;
+      loadLocal();
+      render();
+      syncFromCloud();
+    } else {
+      loadLocal();
+    }
+  } catch (e) {
+    console.error('auth check error', e);
+    // Ошибка проверки авторизации не должна скрывать локальные данные гостя.
+    loadLocal();
+  }
+  authReady = true;
+  render();
+}
+
+function loadLocal() {
+  // При смене аккаунта нельзя оставлять в памяти записи или tombstones
+  // предыдущего пользователя, даже если у нового ещё нет локального кэша.
+  state.trainings = [];
+  state.tombstones = [];
+  localShadow = null;
+  try {
+    const raw = localStorage.getItem(cacheKey());
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      state.trainings = sanitizeTrainings(parsed.trainings);
+      state.tombstones = Array.isArray(parsed.tombstones) ? parsed.tombstones : [];
+      normalizeTombstones();
+      pruneTombstones();
+      normalizeTitles();
+    }
+  } catch (e) { console.error('load error', e); }
+  // Снимок = то, что сейчас на диске: следующий persist отметит только реальные правки
+  if (!localShadow) {
+    localShadow = JSON.parse(JSON.stringify({ trainings: state.trainings, tombstones: state.tombstones || [], version: 1 }));
+  }
+}
+
+// Локальный кэш: работает мгновенно и офлайн
+function persistLocal() {
+  try {
+    // Помечаем изменившиеся с прошлой записи тренировки: метка нужна,
+    // чтобы при слиянии облака и кэша выбрать свежую версию
+    if (localShadow) {
+      const prev = new Map(localShadow.trainings.map(t => [t.id, JSON.stringify(t)]));
+      for (const t of state.trainings) {
+        if (prev.get(t.id) === JSON.stringify(t)) continue;
+        t.updatedAt = new Date().toISOString();
+      }
+    }
+    const blob = { trainings: state.trainings, tombstones: state.tombstones || [], version: 1 };
+    const str = JSON.stringify(blob);
+    localStorage.setItem(cacheKey(), str);
+    localShadow = JSON.parse(str);
+  } catch (e) {
+    console.error('save error', e);
+    // Квота localStorage исчерпана: данные живут только в памяти.
+    // Молча терять их нельзя — предупреждаем и сразу пробуем выгрузить в облако
+    if (!persistLocal._warned) {
+      persistLocal._warned = true;
+      alert('Не удалось сохранить данные локально (нет места в хранилище). Включите интернет — данные уйдут в облако.');
+    }
+    try { pushToCloud(); } catch (_) {}
+  }
+}
+
+// persist вызывается из всех мест изменения данных
+function persist() {
+  localRevision++;
+  persistLocal();
+  markDirty(); // снимается только после отправки актуальной ревизии
+  clearTimeout(cloudSyncTimer);
+  cloudSyncTimer = setTimeout(pushToCloud, 1500);
+}
+
+// Слияние двух массивов тренировок по id: без конфликтов — просто объединение,
+// при конфликте (id есть в обоих) побеждает версия с более поздним updatedAt
+function newerTraining(a, b) {
+  const ta = a.updatedAt || '', tb = b.updatedAt || '';
+  if (ta === tb) return a; // меток нет или равны — считаем локальную свежей
+  return ta > tb ? a : b;
+}
+function mergeTrainings(local, cloud, tomb) {
+  const byId = new Map();
+  for (const t of (cloud || [])) if (!tomb.has(t.id)) byId.set(t.id, t);
+  for (const t of (local || [])) {
+    if (tomb.has(t.id)) continue;
+    const c = byId.get(t.id);
+    if (!c) byId.set(t.id, t);
+    else byId.set(t.id, newerTraining(t, c));
+  }
+  return [...byId.values()];
+}
+
+// Tombstones — постоянная история удалений аккаунта. Без ID устройств
+// нельзя безопасно подтвердить получение удаления каждой установкой,
+// поэтому не удаляем их по TTL, пока аккаунт активен.
+const ACCOUNT_INACTIVITY_TTL = 180 * 24 * 3600 * 1000;
+
+function normalizeTombstones() {
+  const seen = new Map();
+  for (const raw of (state.tombstones || [])) {
+    const id = typeof raw === 'string' ? raw : raw && raw.id;
+    if (typeof id !== 'string' || !id) continue;
+    const parsedAt = raw && typeof raw === 'object' && raw.at
+      ? new Date(raw.at).getTime() : Date.now();
+    const at = Number.isFinite(parsedAt) ? parsedAt : Date.now();
+    if (!seen.has(id) || seen.get(id) < at) seen.set(id, at);
+  }
+  state.tombstones = [...seen].map(([id, at]) => ({ id, at: new Date(at).toISOString() }));
+}
+function tombIds() { return new Set((state.tombstones || []).map(t => t.id)); }
+function addTombstone(id) {
+  if (!state.tombstones.some(t => t.id === id)) state.tombstones.push({ id, at: new Date().toISOString() });
+}
+// Сохранено как совместимый вызов для старых участков приложения.
+// Автоматическая очистка tombstones отключена: она могла воскресить удалённые записи.
+function pruneTombstones() {
+  normalizeTombstones();
+}
+
+function tombstoneMissing(newList) {
+  if (!state.tombstones) state.tombstones = [];
+  const keep = new Set((newList || []).map(t => t.id));
+  for (const t of state.trainings) if (!keep.has(t.id)) addTombstone(t.id);
+  normalizeTombstones();
+}
+
+async function performSyncFromCloud(runGeneration) {
+  const user = currentUser;
+  if (!sb || !user) return;
+  // Пока читаем облако, отложенные таймеры persist() не должны отправить
+  // потенциально устаревший локальный снимок.
+  cloudSyncReadyGeneration = null;
+  try {
+    const { data, error } = await sb.from('user_state')
+      .select('data, updated_at').eq('user_id', user.id).maybeSingle();
+    if (error) throw error;
+    // Ответ старого запроса нельзя применять к другому аккаунту.
+    if (runGeneration !== authGeneration || !currentUser || currentUser.id !== user.id) return;
+
+    if (data && data.data && Array.isArray(data.data.trainings)) {
+      const cloudTrainings = sanitizeTrainings(data.data.trainings);
+      const cloudTomb = Array.isArray(data.data.tombstones) ? data.data.tombstones : [];
+      const lastSyncRaw = data.data.lastSyncAt || data.updated_at;
+      const lastSyncAt = lastSyncRaw ? new Date(lastSyncRaw).getTime() : Date.now();
+      const accountWasInactive = Number.isFinite(lastSyncAt) &&
+        Date.now() - lastSyncAt > ACCOUNT_INACTIVITY_TTL;
+
+      if (isCloudReplacementPending()) {
+        // Импорт JSON был явно подтверждён как замена: локальный список —
+        // целевой. Добавляем tombstones для облачных записей, отсутствующих
+        // в импорте, чтобы они не вернулись при синхронизации других устройств.
+        const importedIds = new Set(state.trainings.map(t => t.id));
+        const mergedTomb = new Map();
+        for (const raw of [...(state.tombstones || []), ...cloudTomb]) {
+          const id = typeof raw === 'string' ? raw : raw && raw.id;
+          if (!id || importedIds.has(id)) continue;
+          const parsedAt = raw && typeof raw === 'object' && raw.at
+            ? new Date(raw.at).getTime() : Date.now();
+          const at = Number.isFinite(parsedAt) ? new Date(parsedAt).toISOString() : new Date().toISOString();
+          const prev = mergedTomb.get(id);
+          if (!prev || new Date(at) > new Date(prev.at)) mergedTomb.set(id, { id, at });
+        }
+        for (const t of cloudTrainings) {
+          if (!importedIds.has(t.id) && !mergedTomb.has(t.id)) {
+            mergedTomb.set(t.id, { id: t.id, at: new Date().toISOString() });
+          }
+        }
+        state.tombstones = [...mergedTomb.values()];
+        normalizeTombstones();
+        normalizeTitles();
+        localRevision++;
+        localShadow = JSON.parse(JSON.stringify({
+          trainings: state.trainings, tombstones: state.tombstones, version: 1
+        }));
+        persistLocal();
+        cloudReplacementReady = true;
+      } else if (accountWasInactive) {
+        // После долгого отсутствия облако — единственный источник истины.
+        // Старый локальный кэш не объединяем: иначе удалённые тренировки
+        // могли бы вернуться из офлайн-копии.
+        state.trainings = cloudTrainings;
+        state.tombstones = cloudTomb;
+        normalizeTombstones();
+        localRevision++;
+        localShadow = JSON.parse(JSON.stringify({
+          trainings: state.trainings, tombstones: state.tombstones, version: 1
+        }));
+        persistLocal();
+      } else {
+        // Слияние tombstones: сохраняем все удаления из облака и локального кэша.
+        const mergedTomb = new Map((state.tombstones || []).map(t => [t.id, t]));
+        for (const raw of cloudTomb) {
+          const id = typeof raw === 'string' ? raw : raw && raw.id;
+          if (!id) continue;
+          const parsedAt = raw && typeof raw === 'object' && raw.at
+            ? new Date(raw.at).getTime() : Date.now();
+          const at = Number.isFinite(parsedAt) ? new Date(parsedAt).toISOString() : new Date().toISOString();
+          const prevT = mergedTomb.get(id);
+          if (!prevT || new Date(at) > new Date(prevT.at)) mergedTomb.set(id, { id, at });
+        }
+        state.tombstones = [...mergedTomb.values()];
+        normalizeTombstones();
+
+        // Если пользователь менял данные во время fetch, в state уже находится
+        // актуальная локальная версия — объединяем именно её, а не старый снимок.
+        state.trainings = mergeTrainings(state.trainings, cloudTrainings, tombIds());
+        normalizeTitles();
+        localShadow = JSON.parse(JSON.stringify({
+          trainings: state.trainings, tombstones: state.tombstones, version: 1
+        }));
+        persistLocal();
+      }
+
+      if (data.data.gymPass && !getGymPass()) saveGymPass(data.data.gymPass);
+      // Облачное состояние успешно прочитано и объединено с локальным.
+      // Теперь запись безопасна для последовательного сценария использования.
+      cloudSyncReadyGeneration = runGeneration;
+      // Даже при отсутствии изменений обновляем lastSyncAt. Push сам проверяет
+      // ревизию и не снимет dirty, если пользователь изменил данные в полёте.
+      const pushed = await pushToCloud();
+      if (pushed && isCloudReplacementPending() &&
+          runGeneration === authGeneration && currentUser && currentUser.id === user.id) {
+        clearCloudReplacement();
+      }
+    } else if (state.trainings.length || (state.tombstones || []).length) {
+      // Успешный fetch подтвердил, что облачной записи пока нет.
+      cloudSyncReadyGeneration = runGeneration;
+      const pushed = await pushToCloud();
+      if (pushed && isCloudReplacementPending() &&
+          runGeneration === authGeneration && currentUser && currentUser.id === user.id) {
+        clearCloudReplacement();
+      }
+    } else {
+      // Явная замена из JSON должна иметь приоритет над старой общей миграцией:
+      // иначе пустой импорт мог бы неожиданно вернуть прежний общий дневник.
+      if (!isCloudReplacementPending()) {
+        await migrateFromShared(runGeneration);
+      } else {
+        // В облаке пока нет записи: импорт уже является полным снимком.
+        cloudReplacementReady = true;
+      }
+      if (runGeneration === authGeneration && currentUser && currentUser.id === user.id) {
+        // Миграция завершена либо облако подтвердило отсутствие записи.
+        cloudSyncReadyGeneration = runGeneration;
+        const pushed = await pushToCloud();
+        if (pushed && isCloudReplacementPending()) clearCloudReplacement();
+      }
+    }
+    if (runGeneration !== authGeneration || !currentUser || currentUser.id !== user.id) return;
+    render();
+  } catch (e) {
+    console.error('cloud sync error', e);
+    // Ошибка сети не очищает dirty: повторим синхронизацию при online/visibility.
+  }
+}
+
+function syncFromCloud() {
+  if (!sb || !currentUser) return Promise.resolve(false);
+  if (syncPromise) {
+    syncQueued = true;
+    return syncPromise;
+  }
+  syncPromise = (async () => {
+    do {
+      syncQueued = false;
+      const runGeneration = authGeneration;
+      await performSyncFromCloud(runGeneration);
+    } while (syncQueued && currentUser);
+  })().finally(() => {
+    syncPromise = null;
+    // Если другой аккаунт вошёл в момент завершения старого запроса,
+    // не теряем поставленный им запрос на синхронизацию.
+    if (syncQueued && currentUser) {
+      syncQueued = false;
+      syncFromCloud();
+    }
+  });
+  return syncPromise;
+}
+
+// Одноразовая миграция: переносим общие данные из старой таблицы app_state в аккаунт
+async function migrateFromShared(expectedGeneration = authGeneration) {
+  if (!sb || !currentUser) return;
+  const user = currentUser;
+  if (localStorage.getItem(MIGRATION_MARKER)) return;
+  try {
+    const { data, error } = await sb.from('app_state')
+      .select('data').eq('id', MIGRATION_ID).maybeSingle();
+    if (expectedGeneration !== authGeneration || !currentUser || currentUser.id !== user.id) return;
+    // Сетевой сбой — метку НЕ ставим: миграцию попробуем в следующий раз.
+    // Осознанный ответ пользователя или пустой ответ — больше не спрашиваем
+    if (error) { console.error('migration fetch error', error); return; }
+    if (!data || !data.data || !Array.isArray(data.data.trainings) || !data.data.trainings.length) {
+      localStorage.setItem(MIGRATION_MARKER, '1');
+      return;
+    }
+    const ok = await showConfirm(`Найдены общие данные (${data.data.trainings.length} тренировок). Перенести их в этот аккаунт?`);
+    if (!ok || expectedGeneration !== authGeneration || !currentUser || currentUser.id !== user.id) return;
+    localStorage.setItem(MIGRATION_MARKER, '1');
+    state.trainings = sanitizeTrainings(data.data.trainings);
+    normalizeTitles();
+    persistLocal();
+    await pushToCloud();
+    render();
+  } catch (e) { console.error('migration error', e); }
+}
+
+async function pushToCloud() {
+  if (!sb || !currentUser) return false;
+  // Не отправляем локальный снимок до успешного чтения облака в этой сессии.
+  // При ошибке fetch данные остаются локально и будут отправлены после следующей
+  // успешной синхронизации, а не затрут неизвестное облачное состояние.
+  if (cloudSyncReadyGeneration !== authGeneration) return false;
+  // Не позволяем persist() отправить импорт до того, как sync прочитал
+  // облачный список и добавил tombstones для удаляемых облачных записей.
+  if (isCloudReplacementPending() && !cloudReplacementReady) return false;
+  const user = currentUser;
+  const generation = authGeneration;
+
+  // Запросы записи выполняются строго по очереди. Если аккаунт сменился,
+  // задача проверит сессию перед записью и не применит чужой снимок.
+  const task = async () => {
+    if (generation !== authGeneration || !currentUser || currentUser.id !== user.id) return false;
+    // Повторная проверка внутри очереди: пока задача ожидала предыдущую запись,
+    // мог начаться новый pull и снять разрешение на отправку.
+    if (cloudSyncReadyGeneration !== generation) return false;
+
+    const revision = localRevision;
+    const snapshot = JSON.parse(JSON.stringify({
+      trainings: state.trainings,
+      tombstones: state.tombstones || [],
+      gymPass: getGymPass()
+    }));
+
+    try {
+      const now = new Date().toISOString();
+      const restoreIds = isCloudReplacementPending()
+        ? snapshot.trainings.map(t => t.id)
+        : [];
+      const { data: canonicalData, error } = await sb.rpc('skfit_sync_user_state', {
+        p_email: user.email || null,
+        p_data: {
+          trainings: snapshot.trainings,
+          tombstones: snapshot.tombstones,
+          gymPass: snapshot.gymPass,
+          lastSyncAt: now,
+          version: 1
+        },
+        p_restore_ids: restoreIds
+      });
+      if (error) throw error;
+
+      if (generation === authGeneration && currentUser && currentUser.id === user.id &&
+          canonicalData && typeof canonicalData === 'object') {
+        // Сервер мог получить tombstone с другого устройства уже после
+        // формирования локального снимка. Немедленно применяем его локально.
+        const before = JSON.stringify({
+          trainings: state.trainings,
+          tombstones: state.tombstones || []
+        });
+        const serverTombstones = Array.isArray(canonicalData.tombstones)
+          ? canonicalData.tombstones : [];
+        const knownIds = tombIds();
+        for (const raw of serverTombstones) {
+          const id = typeof raw === 'string' ? raw : raw && raw.id;
+          if (id && !knownIds.has(id)) state.tombstones.push(raw);
+        }
+        normalizeTombstones();
+        const deletedIds = tombIds();
+        state.trainings = state.trainings.filter(t => !deletedIds.has(t.id));
+        const after = JSON.stringify({
+          trainings: state.trainings,
+          tombstones: state.tombstones || []
+        });
+        if (before !== after) {
+          localRevision++;
+          persistLocal();
+          markDirty();
+        }
+
+        if (localRevision === revision) clearDirty();
+        else markDirty();
+      }
+      return true;
+    } catch (e) {
+      console.error('cloud push error', e);
+      return false;
+    } finally {
+      if (generation === authGeneration && currentUser && currentUser.id === user.id &&
+          localRevision !== revision) {
+        markDirty();
+        clearTimeout(cloudSyncTimer);
+        cloudSyncTimer = setTimeout(pushToCloud, 0);
+      }
+    }
+  };
+
+  const queued = cloudPushQueue.catch(() => false).then(task);
+  cloudPushQueue = queued;
+  return await queued;
+}
+async function signUp() {
+  if (!sb) return alert('Библиотека Supabase не загрузилась');
+  const email = $('#auth-email').value.trim();
+  const password = $('#auth-password').value;
+  if (!email || !password) return alert('Заполните почту и пароль');
+  if (password.length < 6) return alert('Пароль — минимум 6 символов');
+  const { error } = await sb.auth.signUp({ email, password });
+  if (error) return alert('Ошибка регистрации: ' + error.message);
+  // если подтверждение почты выключено, сессия уже создана — входим сразу
+  await signIn();
+}
+
+async function signIn() {
+  if (!sb) return alert('Библиотека Supabase не загрузилась');
+  const email = $('#auth-email').value.trim();
+  const password = $('#auth-password').value;
+  if (!email || !password) return alert('Заполните почту и пароль');
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) return alert('Ошибка входа: ' + error.message);
+  const { data } = await sb.auth.getSession();
+  currentUser = data.session.user;
+  authGeneration++;
+  cloudSyncReadyGeneration = null;
+  localRevision++;
+  state.trainings = [];
+  navHistory.length = 0;
+  state.view = 'home';
+  loadLocal();
+  render();
+  syncFromCloud();
+}
+
+async function signOut() {
+  if (!sb) return;
+  // Инвалидируем запросы и отделяем данные аккаунта до await:
+  // пока Supabase завершает выход, новые локальные действия уже не должны
+  // записывать данные прежнего пользователя в гостевой кэш.
+  authGeneration++;
+  clearTimeout(cloudSyncTimer);
+  cloudReplacementReady = false;
+  cloudSyncReadyGeneration = null;
+  currentUser = null;
+  state.trainings = [];
+  state.tombstones = [];
+  localShadow = null;
+  state.currentTrainingId = null;
+  state.currentExerciseId = null;
+  navHistory.length = 0;
+  state.view = 'home';
+  closeModal();
+  render();
+  try { await sb.auth.signOut(); } catch (e) { console.error('signout error', e); }
+}
