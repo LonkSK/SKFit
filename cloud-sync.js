@@ -74,12 +74,14 @@ function cloudReplacementKey() { return currentUser ? `skfit_replace_${currentUs
 function markCloudReplacement() {
   cloudReplacementReady = false;
   const key = cloudReplacementKey();
-  if (key) {
-    try { localStorage.setItem(key, '1'); } catch (e) {
-      console.error('could not mark cloud replacement', e);
-      alert('Не удалось сохранить отметку замены для облака. Подключи интернет и повтори импорт.');
-      throw e;
-    }
+  if (!key) return true;
+  try {
+    localStorage.setItem(key, '1');
+    return true;
+  } catch (e) {
+    console.error('could not mark cloud replacement', e);
+    alert('Не удалось сохранить отметку замены для облака. Импорт отменён.');
+    return false;
   }
 }
 function isCloudReplacementPending() {
