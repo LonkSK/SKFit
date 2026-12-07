@@ -663,17 +663,26 @@ function getLatestPR() {
 
 // Сборка содержимого одного месяца (шапка, дни недели, сетка) —
 // нужна и для текущей панели, и для соседних, которые ждут за краями
-function calPanelHtml(year, month) {
+function buildCalendarTrainingIndex() {
+  const index = new Map();
+  for (const t of state.trainings) {
+    const [year, month, day] = t.date.split('-').map(Number);
+    if (!Number.isInteger(year) || !Number.isInteger(month) ||
+        !Number.isInteger(day) || month < 1 || month > 12 || day < 1 || day > 31) continue;
+    const key = `${year}-${month - 1}`;
+    if (!index.has(key)) index.set(key, {});
+    index.get(key)[day] = t.id;
+  }
+  return index;
+}
+
+function calPanelHtml(year, month, trainingIndex) {
   const monthNames = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
   const now = new Date();
   const isCurrentMonth = now.getFullYear() === year && now.getMonth() === month;
   const todayDay = now.getDate();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const activeDates = {}; // day -> trainingId
-  state.trainings.forEach(t => {
-    const [y, m, dd] = t.date.split('-');
-    if (parseInt(y, 10) === year && parseInt(m, 10) === month + 1) activeDates[parseInt(dd, 10)] = t.id;
-  });
+  const activeDates = trainingIndex.get(`${year}-${month}`) || {}; // day -> trainingId
   let html = '<div class="heatmap-grid">';
   const firstDay = new Date(year, month, 1).getDay();
   const offset = firstDay === 0 ? 6 : firstDay - 1;
@@ -685,11 +694,7 @@ function calPanelHtml(year, month) {
     const d = new Date(year, month + delta, 1);
     const y2 = d.getFullYear(), m2 = d.getMonth();
     const days = new Date(y2, m2 + 1, 0).getDate();
-    const active = {};
-    state.trainings.forEach(t => {
-      const [yy, mm, dd] = t.date.split('-');
-      if (parseInt(yy, 10) === y2 && parseInt(mm, 10) === m2 + 1) active[parseInt(dd, 10)] = t.id;
-    });
+    const active = trainingIndex.get(`${y2}-${m2}`) || {};
     const isNow = now.getFullYear() === y2 && now.getMonth() === m2;
     return { days, active, isNow };
   };
@@ -744,12 +749,13 @@ function getHeatmap() {
   const d = state.calendarDate;
   const y = d.getFullYear(), m = d.getMonth();
   const p = new Date(y, m - 1, 1), n = new Date(y, m + 1, 1); // соседи — переход через год считается сам
+  const trainingIndex = buildCalendarTrainingIndex();
   return `
     <div class="heatmap-card" id="calendar-card">
       <div id="cal-viewport">
-        <div class="cal-panel cal-prev cal-side">${calPanelHtml(p.getFullYear(), p.getMonth())}</div>
-        <div class="cal-panel cal-current">${calPanelHtml(y, m)}</div>
-        <div class="cal-panel cal-next cal-side">${calPanelHtml(n.getFullYear(), n.getMonth())}</div>
+        <div class="cal-panel cal-prev cal-side">${calPanelHtml(p.getFullYear(), p.getMonth(), trainingIndex)}</div>
+        <div class="cal-panel cal-current">${calPanelHtml(y, m, trainingIndex)}</div>
+        <div class="cal-panel cal-next cal-side">${calPanelHtml(n.getFullYear(), n.getMonth(), trainingIndex)}</div>
       </div>
     </div>`;
 }
