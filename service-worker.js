@@ -13,6 +13,7 @@ const CORE_PRECACHE = [
   './index.html',
   './styles.css',
   './app.js',
+  './timer.js',
   './exercises.js',
   './manifest.json'
 ];
