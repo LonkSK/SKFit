@@ -68,29 +68,43 @@ self.addEventListener('fetch', (event) => {
   if (!sameOrigin && !isCdn) return;
 
   event.respondWith((async () => {
-    try {
-      // 1. пробуем сеть — она всегда в приоритете; cache: 'reload'
-      // обходит 10-минутный HTTP-кэш GitHub Pages, правки подхватываются сразу.
-      // CDN-скрипты запрашиваем в режиме cors: скриптовые запросы идут no-cors,
-      // у opaque-ответа ok === false, и на лету они никогда не кэшировались
-      const fresh = await fetch(req, {
-        cache: sameOrigin ? 'reload' : 'default',
-        ...(isCdn ? { mode: 'cors' } : {})
-      });
-      if (fresh && (fresh.ok || fresh.type === 'opaque')) {
-        const cache = await caches.open(CACHE);
-        cache.put(req, fresh.clone());
-      }
-      return fresh;
-    } catch (err) {
-      // 2. сеть недоступна — отдаём сохранённую копию
+    const cachedFallback = async () => {
       const cached = await caches.match(req);
       if (cached) return cached;
-      // 3. для навигации — хотя бы index.html из кэша
+      // Для навигации — хотя бы index.html из кэша.
       if (req.mode === 'navigate') {
         const index = await caches.match('index.html');
         if (index) return index;
       }
+      return null;
+    };
+
+    try {
+      // Сеть в приоритете; cache: 'reload' обходит HTTP-кэш GitHub Pages.
+      // CDN-скрипты запрашиваем в режиме cors, чтобы можно было кэшировать ответ.
+      const fresh = await fetch(req, {
+        cache: sameOrigin ? 'reload' : 'default',
+        ...(isCdn ? { mode: 'cors' } : {})
+      });
+
+      // Не заменяем рабочую копию ошибочным ответом сервера (404/5xx):
+      // если есть предыдущая версия ресурса, продолжаем отдавать её.
+      if (!fresh || (!fresh.ok && fresh.type !== 'opaque')) {
+        return (await cachedFallback()) || fresh;
+      }
+
+      // Сохраняем успешный ответ до завершения обработчика fetch.
+      try {
+        const cache = await caches.open(CACHE);
+        await cache.put(req, fresh.clone());
+      } catch (cacheError) {
+        console.warn('cache update skipped:', req.url, cacheError);
+      }
+      return fresh;
+    } catch (err) {
+      // При сетевом сбое используем последнюю сохранённую копию.
+      const cached = await cachedFallback();
+      if (cached) return cached;
       throw err;
     }
   })());
