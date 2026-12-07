@@ -101,6 +101,7 @@ function importData(input) {
       showConfirm(message, { danger: true }).then(ok => {
         if (!ok) return;
         // Изменяем состояние только после полной проверки и подтверждения.
+        markCloudReplacement();
         tombstoneMissing(imported);
         state.trainings = imported;
         persist();
