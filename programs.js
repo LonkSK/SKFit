@@ -110,8 +110,30 @@ function planSlotInfo(programTitle, week, slot) {
   const list = planTrainingsFor(programTitle)
     .filter(t => t.planRef.week === week && t.planRef.slot === slot)
     .sort((a, b) => new Date(b.date) - new Date(a.date));
-  const done = list.some(t => t.exercises.some(e => e.sets.some(s => s.weight != null || s.reps != null)));
+  const done = list.some(t => t.finishedAt || t.exercises.some(e => e.sets.some(s => s.weight != null || s.reps != null)));
   return { list, current: list[0] || null, done };
+}
+
+// Завершение тренировки вручную: сохраняем отметку, чтобы слот программы
+// считался пройденным даже если пользователь завершил его раньше.
+function finishTraining() {
+  const training = getCurrentTraining();
+  if (!training) return;
+  if (!training.finishedAt) {
+    training.finishedAt = new Date().toISOString();
+    persist();
+  }
+  haptic(20);
+  const isProgramWorkout = !!(training.planRef && training.planRef.program);
+  openModal(`
+    <h2>Поздравляем! Тренировка завершена.</h2>
+    <div class="modal-actions">
+      ${isProgramWorkout
+        ? '<button type="button" class="primary" onclick="closeModal(); openPlanScreen()">К другим тренировкам программы</button>'
+        : ''}
+      <button type="button" class="${isProgramWorkout ? 'secondary' : 'primary'}" onclick="closeModal(); goHome()">На главный экран</button>
+    </div>
+  `);
 }
 
 // Первый незавершённый слот по цепочке: неделя 1 → A, B; неделя 2 → A, B…
