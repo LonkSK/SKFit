@@ -111,7 +111,7 @@ function viewPlan() {
           status = '<span class="plan-slot-check">✓</span>';
         } else if (isActive) {
           cls += ' active';
-          status = '<span class="plan-slot-go">Начать ›</span>';
+          status = '<span class="plan-slot-go">Начать</span>';
         } else {
           cls += ' locked';
           status = '<span class="plan-slot-lock">🔒</span>';
@@ -119,21 +119,34 @@ function viewPlan() {
         const action = info.done && info.current
           ? `openTraining('${info.current.id}')`
           : isActive ? `startPlanSlot(${week}, '${slot}')` : '';
+        const activeCard = isActive && !info.done;
+        const openTag = activeCard
+          ? `<div class="${cls}" role="button" tabindex="0" onclick="${action}" onkeydown="if(event.key === 'Enter' || event.key === ' '){event.preventDefault(); ${action}}">`
+          : action
+            ? `<button type="button" class="${cls}" onclick="${action}">`
+            : `<div class="${cls}">`;
+        const closeTag = activeCard ? '</div>' : action ? '</button>' : '</div>';
         return `
-          ${action ? `<button type="button" class="${cls}" onclick="${action}">` : `<div class="${cls}"`}>
-          <div class="plan-slot-main">
-            <div class="plan-slot-name">${escapeHtml(w.name)}</div>
-            <div class="plan-slot-scheme">${escapeHtml(w.rows.map(r => r.schemes[ph]).join(' · '))}${w.finisherExercise ? ' + кардио' : ''}</div>
-          </div>
-          ${status}
-          ${action ? '</button>' : '</div>'}`;
+          ${openTag}
+            <div class="plan-slot-main">
+              <div class="plan-slot-name">Тренировка ${slot === 'A' ? 'А' : 'Б'}</div>
+              <div class="plan-slot-scheme">${escapeHtml(w.muscles || w.focus || 'Группы мышц указаны в описании программы')}</div>
+            </div>
+            ${status}
+          ${closeTag}`;
       }).join('');
       const weekDone = ['A', 'B'].filter(slot => planSlotInfo(p.title, week, slot).done).length;
       return `
         <div class="plan-week${open ? ' open' : ''}">
           <button type="button" class="plan-week-head" onclick="togglePlanWeek(${week})" aria-expanded="${open}" aria-controls="plan-week-body-${week}">
-            <div class="plan-week-title">Неделя ${week}</div>
-            <div class="plan-week-meta">${weekDone === 2 ? 'Готово ✓' : `Пройдено ${weekDone} из 2`}</div>
+            <div class="plan-week-heading">
+              <div class="plan-week-title-row">
+                <div class="plan-week-title">Неделя ${week}</div>
+                <div class="plan-week-guidance">${escapeHtml((p.weekGuidance && p.weekGuidance[week - 1] && p.weekGuidance[week - 1].focus) || 'Плановая нагрузка')}</div>
+              </div>
+              <div class="plan-week-tip">${escapeHtml((p.weekGuidance && p.weekGuidance[week - 1] && p.weekGuidance[week - 1].tip) || 'Следуй плану и сохраняй правильную технику.')}</div>
+              <div class="plan-week-meta">${weekDone === 2 ? 'Готово ✓' : `Пройдено ${weekDone} из 2`}</div>
+            </div>
             <div class="plan-week-chevron">${open ? '▾' : '›'}</div>
           </button>
           <div class="plan-week-body" id="plan-week-body-${week}"${open ? '' : ' hidden'}>${slots}</div>
@@ -305,6 +318,7 @@ function viewProgramDetail() {
       <div class="prog-hero">
         <div class="prog-badge">${escapeHtml(p.badge)}</div>
         <p class="prog-about">${escapeHtml(p.about)}</p>
+        ${p.musclePriority ? `<div class="prog-muscle-priority"><strong>Приоритет групп мышц:</strong> ${escapeHtml(p.musclePriority)}</div>` : ''}
       </div>
 
       <div class="prog-block">
@@ -437,7 +451,7 @@ function viewTraining() {
   const t = getCurrentTraining();
   if (!t) { state.view = 'home'; return viewHome(); }
   return `
-    <header class="header">
+    <header class="header training-header">
       <button class="icon-btn" onclick="goBack()">‹</button>
       <h1>${escapeHtml(t.title)}</h1>
       <div style="width:40px"></div>

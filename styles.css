@@ -60,6 +60,15 @@ html, body {
   font-size: 20px; font-weight: 600; margin: 0; flex: 1;
   text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+.header.training-header h1 {
+  min-width: 0;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  padding: 0 8px;
+}
 .header-actions { display: flex; gap: 4px; }
 
 /* Заголовок плана остается по центру независимо от кнопки справа */
@@ -505,7 +514,7 @@ html, body {
   cursor: pointer;
 }
 .list-item-main { flex: 1; min-width: 0; }
-.list-item-title { font-weight: 600; margin-bottom: 2px; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 8px;}
+.list-item-title { font-weight: 600; margin-bottom: 2px; min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.35;}
 .list-item-sub { font-size: 13px; color: var(--fg-2); }
 .chevron { color: var(--fg-2); font-size: 22px; }
 
@@ -1045,46 +1054,61 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 .plan-phase-body .plan-week:last-child { margin-bottom: 0; }
 
 .plan-week {
-  background: var(--bg-2);
+  background: var(--bg-3);
+  border: 1px solid var(--border);
   border-radius: 12px;
   margin-bottom: var(--space-2);
   overflow: hidden;
 }
 .plan-week-head {
   appearance: none; -webkit-appearance: none; border: 0; width: 100%; background: transparent; color: inherit; font: inherit; text-align: left;
-  display: flex; align-items: center; gap: 10px;
+  display: grid; grid-template-columns: minmax(0, 1fr) 12px; align-items: center; gap: 10px;
   padding: 14px 16px;
   cursor: pointer;
   transition: background .15s ease;
 }
-.plan-week-head:active { background: var(--bg-3); }
-.plan-week-title { font-size: 16px; font-weight: 700; flex: 1; }
-.plan-week-meta { font-size: 13px; color: var(--fg-2); white-space: nowrap; }
+.plan-week-head:active { background: rgba(255,255,255,0.04); }
+.plan-week.open .plan-week-head { background: rgba(255,255,255,0.025); }
+.plan-week-heading { display: flex; flex-direction: column; align-items: stretch; gap: 7px; min-width: 0; width: 100%; }
+.plan-week-title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; }
+.plan-week-title { font-size: 16px; font-weight: 700; }
+.plan-week-guidance { font-size: 16px; line-height: 1.3; color: var(--accent); font-weight: 400; text-align: right; }
+.plan-week-tip { width: 100%; font-size: 14px; line-height: 1.45; color: var(--fg-2); white-space: normal; text-align: left; }
+.plan-week-meta { width: 100%; font-size: 15px; line-height: 1.35; color: var(--fg-2); white-space: nowrap; text-align: center; }
 .plan-week-chevron { color: var(--fg-2); font-size: 16px; }
 .plan-week-body { padding: 0 10px 10px; }
 .plan-slot {
-  appearance: none; -webkit-appearance: none; border: 0; width: 100%; color: inherit; font: inherit; text-align: left;
+  appearance: none; -webkit-appearance: none; width: 100%; color: inherit; font: inherit; text-align: left;
   display: flex; align-items: center; gap: 10px;
   min-height: 44px;
   padding: 12px;
+  border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--bg-3);
   margin-bottom: 8px;
-  transition: transform .08s ease;
+  transition: transform .08s ease, background .15s ease, border-color .15s ease;
 }
 .plan-slot-main { flex: 1; min-width: 0; }
 .plan-slot-name { font-weight: 600; font-size: 15px; }
 .plan-slot-scheme { font-size: 13px; color: var(--fg-2); margin-top: 2px; }
-.plan-slot-check { color: #32d74b; font-weight: 700; font-size: 18px; }
 .plan-slot-go { color: var(--accent); font-weight: 600; font-size: 13px; white-space: nowrap; }
+.plan-slot-check { color: #32d74b; font-weight: 700; font-size: 18px; }
 .plan-slot-lock { font-size: 13px; }
 .plan-slot.done { cursor: pointer; }
 .plan-slot.done:active { transform: scale(0.98); }
 .plan-slot.done .plan-slot-name { color: var(--fg-2); }
 .plan-slot.active {
-  background: rgba(10,132,255,0.16);
-  border: 1px solid rgba(10,132,255,0.4);
+  background: linear-gradient(135deg, rgba(10,132,255,0.40), rgba(10,132,255,0.12));
+  border-color: rgba(10,132,255,0.5);
 }
+.plan-slot.active::before,
+.plan-slot.active::after { content: none !important; display: none !important; }
+/* На случай, если карточка отображается как summary в ранее загруженной разметке:
+   убираем встроенный маркер раскрытия браузера слева от названия. */
+.plan-slot { list-style: none; }
+.plan-slot::marker { content: '' !important; }
+.plan-slot::-webkit-details-marker { display: none !important; }
+summary.plan-slot { display: block; }
 .plan-slot.locked { opacity: .45; }
 .plan-slot.locked:active { transform: none; }
 .plan-finished {
