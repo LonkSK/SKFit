@@ -187,6 +187,15 @@ function closePlanInfo() {
   render();
 }
 
+function openPlanInfo() {
+  haptic(12);
+  try {
+    const p = getCurrentProgram();
+    if (p) localStorage.removeItem(planInfoKey(p.title));
+  } catch (e) {}
+  render();
+}
+
 function setProgramPhase(i) {
   haptic(8);
   state.programPhase = i;
