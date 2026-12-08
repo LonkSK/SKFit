@@ -197,7 +197,9 @@ function getPreviousSetsForExercise(name, excludeTrainingId) {
       item.name === name && (item.sets || []).some(hasResult)
     );
     if (!ex) continue;
-    const sets = ex.sets.filter(hasResult);
+    const sets = ex.sets
+      .map((set, index) => ({ ...set, setNumber: index + 1 }))
+      .filter(hasResult);
     if (sets.length) return { date: t.date, sets, trainingId: t.id };
   }
   return null;

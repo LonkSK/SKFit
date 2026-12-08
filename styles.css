@@ -1344,3 +1344,37 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   resize: vertical;
   line-height: 1.4;
 }
+
+
+/* Заметка из предыдущего подхода: раскрывается отдельно от редактируемой заметки. */
+.set-prev-note-block { margin: 0 0 12px; }
+.set-prev-note-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid rgba(10,132,255,.38);
+  border-radius: 11px;
+  background: linear-gradient(135deg, rgba(10,132,255,.2), rgba(10,132,255,.06));
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.set-prev-note-text {
+  margin-top: 7px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-2);
+  color: var(--fg-2);
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.set-prev-note-text[hidden] { display: none; }

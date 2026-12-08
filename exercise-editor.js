@@ -234,6 +234,11 @@ function openAddSet(existing) {
   const t = getCurrentTraining();
   if (!e || !t) { closeModal(); return; } // контекст потерян (синхронизация, выход на главную) — окно не открываем
   const prev = getPreviousSetsForExercise(e.name, t.id);
+  const currentSetNumber = existing
+    ? Math.max(1, e.sets.findIndex(set => set.id === existing.id) + 1)
+    : e.sets.length + 1;
+  const previousSet = prev && prev.sets.find(set => set.setNumber === currentSetNumber);
+  const previousNote = previousSet && typeof previousSet.notes === 'string' ? previousSet.notes.trim() : '';
   const s = existing || {};
   const isRunning = e.name === 'Бег';
   const firstPrev = prev && prev.sets.length ? prev.sets[0] : null;
@@ -248,7 +253,7 @@ function openAddSet(existing) {
       <div class="set-previous-results">
         <div class="set-previous-title">Предыдущая тренировка · ${formatShortDate(prev.date)}</div>
         <div class="set-previous-list">
-          ${prev.sets.map((set, index) => `<div class="set-previous-row"><span>Подход ${index + 1}</span><strong>${escapeHtml(setText(set))}</strong></div>`).join('')}
+          ${prev.sets.map((set, index) => `<div class="set-previous-row"><span>Подход ${set.setNumber || index + 1}</span><strong>${escapeHtml(setText(set))}</strong></div>`).join('')}
         </div>
       </div>
     ` : ''}
@@ -272,6 +277,15 @@ function openAddSet(existing) {
           ${[6,8,10,12,15].map(value => `<button type="button" onclick="chooseSetReps(this,${value})">${value}</button>`).join('')}
         </div>
       `}
+      ${previousNote ? `
+        <div class="set-prev-note-block">
+          <button type="button" class="set-prev-note-toggle" aria-expanded="false" onclick="togglePreviousSetNote(this)">
+            <span>Заметка</span>
+            <span class="set-prev-note-chevron">⌄</span>
+          </button>
+          <div class="set-prev-note-text" hidden>${escapeHtml(previousNote)}</div>
+        </div>
+      ` : ''}
       <div class="set-note-block">
         <button type="button" class="set-note-toggle${s.notes ? ' has-note' : ''}" aria-expanded="${s.notes ? 'true' : 'false'}" onclick="toggleSetNote(this)">
           <span class="set-note-icon">☁</span>
@@ -304,6 +318,16 @@ function chooseSetReps(btn, value) {
   input.value = value;
   input.dispatchEvent(new Event('input', { bubbles: true }));
   haptic(8);
+}
+
+function togglePreviousSetNote(btn) {
+  const note = btn.nextElementSibling;
+  if (!note) return;
+  const expanded = btn.getAttribute('aria-expanded') === 'true';
+  btn.setAttribute('aria-expanded', String(!expanded));
+  note.hidden = expanded;
+  const chevron = btn.querySelector('.set-prev-note-chevron');
+  if (chevron) chevron.textContent = expanded ? '⌄' : '⌃';
 }
 
 function toggleSetNote(btn) {
