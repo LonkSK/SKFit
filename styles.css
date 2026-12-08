@@ -1086,8 +1086,8 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 
 
 /* Доступность: видимый фокус клавиатуры и комфортные зоны нажатия. */
-:where(button, a, input, select, textarea, [tabindex]):focus-visible {
-  outline: 2px solid var(--accent);
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--accent) !important;
   outline-offset: 3px;
 }
 .text-action {
