@@ -1272,9 +1272,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 .set-previous-title {
   color: var(--fg-2);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
-  margin-bottom: 7px;
+  margin-bottom: 9px;
 }
 .set-previous-list { display: flex; flex-direction: column; gap: 5px; }
 .set-previous-row {
@@ -1409,7 +1409,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .set-previous-row { display:grid; grid-template-columns:max-content minmax(0,1fr) max-content; align-items:center; gap:8px; }
 .set-previous-row > span:first-child { white-space:nowrap; }
 .set-prev-note-placeholder { display:block; width:1px; min-height:1px; }
-.set-prev-note-mini { justify-self:start; min-height:25px; padding:3px 10px; border:1px solid rgba(10,132,255,.35); border-radius:999px; background:rgba(10,132,255,.12); color:var(--accent); font:inherit; font-size:11px; font-weight:600; line-height:1.2; white-space:nowrap; cursor:pointer; }
+.set-prev-note-mini { justify-self:start; min-height:32px; padding:5px 12px; border:1px solid rgba(10,132,255,.35); border-radius:999px; background:rgba(10,132,255,.12); color:var(--accent); font:inherit; font-size:clamp(13px, 3.5vw, 15px); font-weight:600; line-height:1.2; white-space:nowrap; cursor:pointer; }
 .set-prev-note-mini[aria-expanded="true"] { background:rgba(10,132,255,.24); }
 .set-previous-row strong { justify-self:end; white-space:nowrap; text-align:right; }
 .set-previous-item .set-prev-note-text { margin:0 0 3px; padding:8px 10px; border-radius:8px; background:var(--bg-3); color:var(--fg-2); font-size:12px; line-height:1.4; white-space:pre-wrap; overflow-wrap:anywhere; }
@@ -1424,7 +1424,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   grid-template-columns: max-content max-content max-content;
   justify-content: start;
   align-items: center;
-  column-gap: 8px;
+  column-gap: 10px;
   row-gap: 8px;
 }
 .set-previous-item,
@@ -1443,12 +1443,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .set-previous-row strong {
   align-self: center;
 }
-.set-previous-row > span:first-child { white-space: nowrap; }
+ .set-previous-row > span:first-child { white-space: nowrap; font-size:clamp(15px, 4vw, 18px); }
 .set-prev-note-placeholder { display: block; width: 1px; min-height: 1px; }
 .set-previous-row strong {
   justify-self: start;
   white-space: nowrap;
   text-align: left;
+  font-size:clamp(15px, 4vw, 18px);
 }
 .set-previous-item .set-prev-note-text {
   grid-column: 2 / -1;
