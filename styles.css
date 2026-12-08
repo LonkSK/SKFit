@@ -243,7 +243,8 @@ html, body {
 }
 .prog-chip {
   flex: 1;
-  padding: 9px 4px;
+  padding: 12px 4px;
+  min-height: 44px;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--bg-3);
@@ -363,7 +364,7 @@ html, body {
   grid-template-columns: repeat(7, 1fr);
   gap: 4px;
   margin-top: 10px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
   color: var(--fg-2);
@@ -378,6 +379,7 @@ html, body {
 .heatmap-cell {
   appearance: none; -webkit-appearance: none; border: 0; padding: 0; width: 100%; min-width: 0; font-family: inherit;
   aspect-ratio: 1;
+  min-height: 36px;
   border-radius: 4px;
   background: var(--bg-3);
   display: flex;
@@ -628,7 +630,7 @@ html, body {
 .modal-actions button { flex: 1; padding: 14px; border-radius: 10px; border: none; font-size: 16px; font-weight: 600; font-family: inherit; background: var(--bg-3); color: var(--fg); cursor: pointer; }
 .modal-actions button.primary { background: var(--accent); color: #fff; margin: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-.chip { background: var(--bg-3); color: var(--accent); border: 1px solid var(--border); padding: 8px 12px; border-radius: 20px; font-size: 14px; font-weight: 500; cursor: pointer; font-family: inherit; transition: background 0.15s, transform 0.08s; }
+ .chip { background: var(--bg-3); color: var(--accent); border: 1px solid var(--border); padding: 12px 12px; min-height: 44px; border-radius: 20px; font-size: 14px; font-weight: 500; cursor: pointer; font-family: inherit; transition: background 0.15s, transform 0.08s; }
 .chip:active { background: var(--accent); color: #fff; transform: scale(0.96); filter: none; }
 
 /* Поля ввода можно выделять и копировать */
@@ -837,7 +839,7 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 /* «Другое» — третий ряд во всю ширину сетки */
 .muscle-chip.chip-wide { grid-column: 1 / -1; }
 .muscle-chip {
-  padding: 13px 4px; border-radius: 14px;
+  padding: 13px 4px; min-height: 44px; border-radius: 14px;
   border: 1px solid var(--border); background: var(--bg-3); color: var(--fg);
   font-size: 15px; font-family: inherit; cursor: pointer;
   text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -932,7 +934,7 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
   position: absolute; top: 4px; right: 4px;
   background: none; border: none; color: var(--fg-2);
   font-size: 18px; line-height: 1;
-  min-width: 32px; min-height: 32px; padding: 7px;
+  min-width: 44px; min-height: 44px; padding: 11px;
   cursor: pointer;
 }
 
@@ -957,6 +959,7 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 .plan-slot {
   appearance: none; -webkit-appearance: none; border: 0; width: 100%; color: inherit; font: inherit; text-align: left;
   display: flex; align-items: center; gap: 10px;
+  min-height: 44px;
   padding: 12px;
   border-radius: 10px;
   background: var(--bg-3);
@@ -1043,7 +1046,8 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 .rest-timer-window.done .rest-timer-btn { width: auto; margin-top: 0; }
 .rest-timer .rest-timer-btn,
 .rest-timer-window .rest-timer-btn {
-  padding: 9px 14px;
+  padding: 12px 14px;
+  min-height: 44px;
   border-radius: 999px; /* овальное облачко */
   border: 1px solid var(--border);
   background: var(--bg-3);
@@ -1073,7 +1077,8 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
   display: block;
   width: fit-content;
   margin: 12px auto 0;
-  padding: 8px 18px;
+  padding: 12px 18px;
+  min-height: 44px;
   background: var(--bg-3);
   color: var(--accent);
   border: none;
