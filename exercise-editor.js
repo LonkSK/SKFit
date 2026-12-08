@@ -296,13 +296,13 @@ function handleSet(ev, editId) {
     // Правка 22: заполнен последний подход последнего упражнения тренировки
     // из плана — тренировка окончена. Отдых не запускаем: экран сразу
     // открывает план программы со списком тренировок
-    if (wasEmpty && filled && isWorkoutFinished(t, e)) { persist(); closeModal(); goToProgramPlan(t); return; }
+    if (wasEmpty && filled && isWorkoutFinished(t, e)) { closeModal(); stopTimer(); finishTraining(); return; }
     if (wasEmpty && filled) startTimer(REST_SECONDS_DEFAULT, s.id);
   } else {
     const ns = { id: uid(), ...data };
     e.sets.push(ns);
     // Правка 22: см. комментарий в ветке выше
-    if (isWorkoutFinished(t, e)) { persist(); closeModal(); goToProgramPlan(t); return; }
+    if (isWorkoutFinished(t, e)) { closeModal(); stopTimer(); finishTraining(); return; }
     startTimer(REST_SECONDS_DEFAULT, ns.id);
   }
   persist(); closeModal(); render();

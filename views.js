@@ -474,7 +474,7 @@ function viewTraining() {
         </div>
       `).join('')}
       ${t.planRef ? '' : '<button class="secondary" onclick="openAddExercise()">Добавить упражнение</button>'}
-      <button type="button" class="secondary finish-training-btn" onclick="finishTraining()">Завершить тренировку</button>
+      ${t.planRef ? '' : '<button type="button" class="secondary finish-training-btn" onclick="finishTraining()">Завершить тренировку</button>'}
     </main>
   `;
 }
