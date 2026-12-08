@@ -57,6 +57,19 @@ html, body {
 }
 .header-actions { display: flex; gap: 4px; }
 
+/* Заголовок плана остается по центру независимо от кнопки справа */
+.header.plan-header { position: sticky; }
+.header.plan-header h1 {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: calc(100% - 132px);
+  flex: none;
+  pointer-events: none;
+}
+
+
 .icon-btn {
   background: none; border: none; color: var(--accent);
   font-size: 22px; padding: 8px; cursor: pointer;
