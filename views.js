@@ -155,7 +155,7 @@ function viewPlan() {
   }).join('');
 
   return `
-    <header class="header">
+    <header class="header plan-header">
       <button class="icon-btn" onclick="goBack()">‹</button>
       <h1>План: ${escapeHtml(p.title)}</h1>
       ${isPlanInfoDismissed(p.title)
