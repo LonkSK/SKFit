@@ -12,7 +12,7 @@ function openSettings() {
     <button type="button" class="set-row" onclick="toggleHaptic()">
       <span>Виброотклик</span>
       <span id="haptic-switch" class="ios-switch ${isHapticOn() ? 'on' : ''}"></span>
-    </div>
+    </button>
     <button class="secondary" onclick="openImportFromText()">Импорт из текста (дневник)</button>
     <button class="secondary" onclick="exportData()">Экспорт в JSON</button>
     <button class="secondary" onclick="document.getElementById('imp-file').click()">Импорт из JSON</button>
