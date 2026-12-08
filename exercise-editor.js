@@ -48,7 +48,7 @@ function buildExAccordion(label, names, currentExNames, isOpen = false) {
   }
   return `
     <div class="ex-acc${isOpen ? ' open' : ''}">
-      <div class="ex-acc-header" onclick="toggleExAccordion(this)">
+      <button type="button" class="ex-acc-header" onclick="toggleExAccordion(this)" aria-expanded="${isOpen}">
         <span class="ex-acc-name">${escapeHtml(label)}</span>
         <span class="ex-acc-count">${available.length}</span>
         <span class="ex-acc-chevron">›</span>
