@@ -1261,3 +1261,133 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   white-space: nowrap;
   font-size: 12px;
 }
+
+
+/* Заполнение подхода: компактные быстрые действия и история */
+.set-previous-results {
+  background: var(--bg-2);
+  border-radius: 12px;
+  padding: 11px 13px;
+  margin: 0 0 14px;
+}
+.set-previous-title {
+  color: var(--fg-2);
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 7px;
+}
+.set-previous-list { display: flex; flex-direction: column; gap: 5px; }
+.set-previous-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+.set-previous-row span { color: var(--fg-2); }
+.set-previous-row strong { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.set-weight-quick, .set-reps-quick {
+  display: grid;
+  gap: 6px;
+  margin: 9px 0 14px;
+}
+.set-weight-quick { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.set-reps-quick { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 8px; }
+.set-weight-quick button, .set-reps-quick button {
+  min-width: 0;
+  min-height: 38px;
+  padding: 7px 2px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg-3);
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.set-weight-quick button:active, .set-reps-quick button:active {
+  background: var(--accent);
+  color: #fff;
+}
+.set-note-block { margin-top: 13px; }
+.set-note-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid rgba(10,132,255,.28);
+  border-radius: 11px;
+  background: linear-gradient(135deg, rgba(10,132,255,.12), rgba(10,132,255,.035));
+  color: var(--fg-2);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background .18s ease, border-color .18s ease;
+}
+.set-note-toggle.has-note {
+  border-color: rgba(10,132,255,.65);
+  background: linear-gradient(135deg, rgba(10,132,255,.38), rgba(10,132,255,.14));
+  color: var(--fg);
+}
+.set-note-icon { font-size: 17px; line-height: 1; }
+.set-note-toggle > span:nth-child(2) { flex: 1; }
+.set-note-chevron { font-size: 15px; }
+.set-note-editor { margin-top: 8px; }
+.set-note-editor[hidden] { display: none; }
+.modal-sheet form .set-note-editor textarea {
+  min-height: 66px;
+  resize: vertical;
+  line-height: 1.4;
+}
+
+
+/* Заметка из предыдущего подхода: раскрывается отдельно от редактируемой заметки. */
+.set-prev-note-block { margin: 0 0 12px; }
+.set-prev-note-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid rgba(10,132,255,.38);
+  border-radius: 11px;
+  background: linear-gradient(135deg, rgba(10,132,255,.2), rgba(10,132,255,.06));
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.set-prev-note-text {
+  margin-top: 7px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-2);
+  color: var(--fg-2);
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.set-prev-note-text[hidden] { display: none; }
+
+
+/* Compact previous-note button beside the matching set. */
+.set-previous-item { display:flex; flex-direction:column; gap:5px; }
+.set-previous-row { display:grid; grid-template-columns:max-content minmax(0,1fr) max-content; align-items:center; gap:8px; }
+.set-previous-row > span:first-child { white-space:nowrap; }
+.set-prev-note-placeholder { display:block; width:1px; min-height:1px; }
+.set-prev-note-mini { justify-self:start; min-height:25px; padding:3px 10px; border:1px solid rgba(10,132,255,.35); border-radius:999px; background:rgba(10,132,255,.12); color:var(--accent); font:inherit; font-size:11px; font-weight:600; line-height:1.2; white-space:nowrap; cursor:pointer; }
+.set-prev-note-mini[aria-expanded="true"] { background:rgba(10,132,255,.24); }
+.set-previous-row strong { justify-self:end; white-space:nowrap; text-align:right; }
+.set-previous-item .set-prev-note-text { margin:0 0 3px; padding:8px 10px; border-radius:8px; background:var(--bg-3); color:var(--fg-2); font-size:12px; line-height:1.4; white-space:pre-wrap; overflow-wrap:anywhere; }
+.set-previous-item .set-prev-note-text[hidden] { display:none; }
+@media (max-width:380px) { .set-previous-row { gap:6px; } .set-prev-note-mini { padding:3px 8px; font-size:10px; } }
