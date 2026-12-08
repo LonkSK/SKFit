@@ -181,20 +181,33 @@ function allExerciseNames() {
   return [...s].sort();
 }
 function getPreviousSetsForExercise(name, excludeTrainingId) {
+  const hasResult = s => s && (s.weight != null || s.reps != null || s.distance != null);
   const list = [...state.trainings]
-    .filter(t => t.id !== excludeTrainingId && t.exercises.some(e => e.name === name))
-    .sort((a, b) => new Date(b.date) - new Date(a.date));
+    .filter(t => t.id !== excludeTrainingId)
+    .sort((a, b) => {
+      const byDate = new Date(b.date) - new Date(a.date);
+      if (byDate) return byDate;
+      return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+    });
+
   for (const t of list) {
-    const ex = t.exercises.find(e => e.name === name);
-    if (ex && ex.sets.length) return { date: t.date, sets: ex.sets, trainingId: t.id };
+    // В тренировке может быть несколько одноимённых упражнений.
+    // Берём тот экземпляр, где действительно есть заполненные подходы.
+    const ex = (t.exercises || []).find(item =>
+      item.name === name && (item.sets || []).some(hasResult)
+    );
+    if (!ex) continue;
+    const sets = ex.sets.filter(hasResult);
+    if (sets.length) return { date: t.date, sets, trainingId: t.id };
   }
   return null;
 }
 
 function setText(s) {
-  if (s.distance) return `${s.distance} м`;
-  if (s.weight && s.reps) return `${s.weight} кг × ${s.reps}`;
-  if (s.reps) return `${s.reps} раз`;
+  if (s.distance != null) return `${s.distance} м`;
+  if (s.weight != null && s.reps != null) return `${s.weight} кг × ${s.reps}`;
+  if (s.weight != null) return `${s.weight} кг`;
+  if (s.reps != null) return `${s.reps} раз`;
   return '—';
 }
 function summarySets(sets) {
