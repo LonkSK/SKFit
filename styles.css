@@ -64,7 +64,7 @@ html, body {
   font-family: inherit;
   display: flex; align-items: center; justify-content: center;
 }
-.icon-btn.small { font-size: 16px; min-width: 32px; min-height: 32px; padding: 4px; }
+.icon-btn.small { font-size: 16px; min-width: 44px; min-height: 44px; padding: 8px; }
 .icon-btn.danger { color: var(--danger); }
 
 .content { padding: 16px; padding-bottom: 120px; }
@@ -77,6 +77,7 @@ html, body {
   margin-bottom: 16px;
 }
 .stat-card {
+  appearance: none; -webkit-appearance: none; border: 0; width: 100%; color: inherit; font: inherit; text-align: inherit;
   background: var(--bg-2);
   padding: 16px;
   border-radius: 12px;
@@ -118,6 +119,7 @@ html, body {
    программы, под ним линия из отрезков — по одному на каждую тренировку
    программы. Пройденные отрезки закрашены. Тап открывает план. */
 .active-programs-card {
+  appearance: none; -webkit-appearance: none; border: 0; width: 100%; color: inherit; font: inherit;
   background: var(--bg-2);
   border-radius: 12px;
   padding: 16px;
@@ -139,6 +141,7 @@ html, body {
    повторный тап сворачивает */
 .program-sections { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
 .program-section {
+  appearance: none; -webkit-appearance: none; border: 0; width: 100%; color: inherit; font: inherit; text-align: left;
   background: var(--bg-2);
   border-radius: 12px;
   overflow: hidden;
@@ -162,6 +165,7 @@ html, body {
 
 /* Карточка программы в списке */
 .program-card {
+  appearance: none; -webkit-appearance: none; border: 0; width: 100%; color: inherit; font: inherit; text-align: left;
   background: var(--bg-2);
   border-radius: 12px;
   padding: 16px;
@@ -345,6 +349,7 @@ html, body {
 }
 .calendar-title { font-size: 18px; font-weight: 700; }
 .calendar-today-btn {
+  min-height: 44px; min-width: 44px;
   background: none;
   border: 1.5px solid var(--accent);
   color: var(--accent);
@@ -371,6 +376,7 @@ html, body {
   margin-top: 8px;
 }
 .heatmap-cell {
+  appearance: none; -webkit-appearance: none; border: 0; padding: 0; width: 100%; min-width: 0; font-family: inherit;
   aspect-ratio: 1;
   border-radius: 4px;
   background: var(--bg-3);
@@ -937,6 +943,7 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
   overflow: hidden;
 }
 .plan-week-head {
+  appearance: none; -webkit-appearance: none; border: 0; width: 100%; background: transparent; color: inherit; font: inherit; text-align: left;
   display: flex; align-items: center; gap: 10px;
   padding: 14px 16px;
   cursor: pointer;
@@ -948,6 +955,7 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 .plan-week-chevron { color: var(--fg-2); font-size: 16px; }
 .plan-week-body { padding: 0 10px 10px; }
 .plan-slot {
+  appearance: none; -webkit-appearance: none; border: 0; width: 100%; color: inherit; font: inherit; text-align: left;
   display: flex; align-items: center; gap: 10px;
   padding: 12px;
   border-radius: 10px;
@@ -1074,4 +1082,21 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
+}
+
+
+/* Доступность: видимый фокус клавиатуры и комфортные зоны нажатия. */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.text-action {
+  appearance: none; -webkit-appearance: none;
+  border: 0; background: transparent; color: var(--accent);
+  font: inherit; font-size: 14px; cursor: pointer;
+  min-height: 44px; padding: 8px 4px;
+}
+.swipe-content {
+  appearance: none; -webkit-appearance: none;
+  border: 0; width: 100%; color: inherit; font: inherit; text-align: left;
 }
