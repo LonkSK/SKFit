@@ -364,15 +364,19 @@ function toggleExAccordion(header) {
     picker.querySelectorAll('.ex-acc.open').forEach(other => {
       if (other === acc) return;
       other.classList.remove('open');
+      const otherHeader = other.querySelector('.ex-acc-header');
+      if (otherHeader) otherHeader.setAttribute('aria-expanded', 'false');
       const ob = other.querySelector('.ex-acc-body');
       if (ob) ob.style.maxHeight = '0px';
     });
   }
   if (wasOpen) {
     acc.classList.remove('open');
+    header.setAttribute('aria-expanded', 'false');
     body.style.maxHeight = '0px';
   } else {
     acc.classList.add('open');
+    header.setAttribute('aria-expanded', 'true');
     body.style.maxHeight = body.scrollHeight + 'px';
     // Доскролл к открытой секции после завершения анимации
     setTimeout(() => acc.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 330);
@@ -386,10 +390,10 @@ function buildExGroupRows(label, names, currentExNames) {
   for (const n of available) {
     const idx = exPickerNames.push(n) - 1;
     const hint = exerciseMedia[n] ? '<span class="ex-option-hint">ⓘ</span>' : '';
-    html += `<div class="ex-option" oncontextmenu="return false"
+    html += `<button type="button" class="ex-option" oncontextmenu="return false"
       ontouchstart="startExPreview(event, this, ${idx})" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)"
       onmousedown="startExPreview(event, this, ${idx})" onmouseup="endExPreview()" onmouseleave="endExPreview()"
-      onclick="exOptionClick(${idx})"><span>${escapeHtml(n)}</span>${hint}</div>`;
+      onclick="exOptionClick(${idx})"><span>${escapeHtml(n)}</span>${hint}</button>`;
   }
   return html;
 }
