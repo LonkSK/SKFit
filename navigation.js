@@ -12,6 +12,7 @@ function navSnapshot() {
     programIndex: state.programIndex,
     programsGender: state.programsGender,
     planOpenWeek: state.planOpenWeek,
+    planOpenPhase: state.planOpenPhase,
     programPhase: state.programPhase,
     scrollY: window.scrollY
   };
@@ -33,6 +34,7 @@ function goBack() {
   state.programIndex = snap.programIndex;
   state.programsGender = snap.programsGender;
   state.planOpenWeek = snap.planOpenWeek;
+  state.planOpenPhase = snap.planOpenPhase;
   state.programPhase = snap.programPhase;
   render();
   requestAnimationFrame(() => window.scrollTo(0, snap.scrollY || 0));
