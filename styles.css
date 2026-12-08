@@ -939,15 +939,19 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
   position: absolute; top: 4px; right: 4px;
   display: flex; align-items: center; justify-content: center;
   background: none; border: none; color: var(--fg-2);
-  font-size: 22px; line-height: 1;
+  font-size: 18px; font-weight: 300; line-height: 1;
+  opacity: .65;
   min-width: 44px; min-height: 44px; padding: 10px;
   cursor: pointer;
+  transition: opacity .18s ease, color .18s ease;
 }
+.plan-info-close:active { opacity: 1; }
 .plan-info-collapsed {
-  display: inline-flex; align-items: center; justify-content: center;
-  min-height: 36px; margin: 0 0 12px; padding: 7px 12px;
-  border: 1px solid var(--border, #333); border-radius: 18px;
-  background: var(--bg-2); color: var(--fg-2);
+  display: flex; align-items: center; justify-content: center;
+  width: fit-content; min-height: 36px; margin: 0 auto 12px; padding: 7px 12px;
+  border: 1px solid rgba(10,132,255,0.35); border-radius: 18px;
+  background: linear-gradient(135deg, rgba(10,132,255,0.25), rgba(10,132,255,0.05));
+  color: var(--fg-2);
   font: inherit; font-size: 13px; font-weight: 600;
   cursor: pointer;
 }
