@@ -123,9 +123,9 @@ function viewPlan() {
           <div class="plan-week-title">Неделя ${week}</div>
           <div class="plan-week-meta">${weekDone === 2 ? 'Готово ✓' : `Пройдено ${weekDone} из 2`}</div>
           <div class="plan-week-chevron">${open ? '▾' : '›'}</div>
-        </div>
+        </button>
         ${open ? `<div class="plan-week-body" id="plan-week-body-${week}">${slots}</div>` : ''}
-      </button>`;
+      </div>`;
   }).join('');
 
   return `
@@ -344,7 +344,7 @@ function viewHome() {
         <button type="button" class="stat-card stat-card-count" onclick="openAllTrainings()">
           <div class="stat-value">${state.trainings.length}</div>
           <div class="stat-label">Тренировок</div>
-        </div>
+        </button>
         <button type="button" class="stat-card programs-card" onclick="openPrograms()">
           <div class="programs-title">Готовые программы тренировок</div>
           <div class="programs-hint">Выбрать ›</div>
