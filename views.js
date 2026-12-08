@@ -416,7 +416,7 @@ function viewTraining() {
       ${t.exercises.length === 0 ? '<p class="muted">Нет упражнений. Добавь первое!</p>' : t.exercises.map(e => `
         <div class="swipe-container" data-exercise-id="${e.id}">
           <button class="delete-action" onclick="event.stopPropagation(); deleteExercise('${e.id}', this.closest('.swipe-container'))">Удалить</button>
-          <div class="swipe-content list-item" data-exname="${escapeHtml(e.name)}" oncontextmenu="return false"
+          <button type="button" class="swipe-content list-item" data-exname="${escapeHtml(e.name)}" aria-label="Открыть упражнение: ${escapeHtml(e.name)}" oncontextmenu="return false"
             ontouchstart="startTrainingExPreview(event, this)" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)"
             onmousedown="startTrainingExPreview(event, this)" onmouseup="endExPreview()" onmouseleave="endExPreview()"
             onclick="handleListItemClick(event, 'openExercise', '${e.id}')">
@@ -425,7 +425,7 @@ function viewTraining() {
               <div class="list-item-sub">${e.sets.length ? summarySets(e.sets) : 'нет подходов'}</div>
             </div>
             <div class="chevron">›</div>
-          </div>
+          </button>
         </div>
       `).join('')}
       <button class="secondary" onclick="openAddExercise()">+ Добавить упражнение</button>
