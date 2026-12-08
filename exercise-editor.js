@@ -210,6 +210,8 @@ function handleAddExercise(ev) {
   quickAddExercise(name);
 }
 function deleteExercise(id, el) {
+  const t = getCurrentTraining();
+  if (t && t.planRef) return;
   closeSwipeRow(el);
   showConfirm('Удалить упражнение?', { danger: true }).then(ok => {
     if (!ok) return;
@@ -307,6 +309,8 @@ function handleSet(ev, editId) {
 }
 function editSet(id) { const e = getCurrentExercise(); if (!e) return; const s = e.sets.find(x => x.id === id); if (s) openAddSet(s); }
 function deleteSet(id, el) {
+  const t = getCurrentTraining();
+  if (t && t.planRef) return;
   closeSwipeRow(el);
   showConfirm('Удалить подход?', { danger: true }).then(ok => {
     if (!ok) return;
