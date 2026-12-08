@@ -1452,13 +1452,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   font-size:clamp(15px, 4vw, 18px);
 }
 .set-previous-item .set-prev-note-text {
-  grid-column: 2 / -1;
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   margin: 0 0 3px;
   padding: 8px 10px;
   border-radius: 8px;
   background: var(--bg-3);
   color: var(--fg-2);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.4;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
