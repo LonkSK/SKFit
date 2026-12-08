@@ -151,8 +151,11 @@ function renderTimer() {
 // «+30 сек»: продлевает дедлайн и сохраняет состояние — переживает перезапуск
 function extendRest(seconds) {
   if (!state.timer.deadline) return;
-  state.timer.deadline += seconds * 1000;
-  state.timer.total = Math.max(state.timer.total || 0, Math.round((state.timer.deadline - Date.now()) / 1000));
+  const now = Date.now();
+  // Если отдых уже закончился, новые 30 секунд отсчитываются от текущего
+  // момента, а не от просроченного дедлайна.
+  state.timer.deadline = Math.max(state.timer.deadline, now) + seconds * 1000;
+  state.timer.total = Math.max(state.timer.total || 0, Math.round((state.timer.deadline - now) / 1000));
   saveTimerState();
   haptic(10);
   // После нуля тикер остановлен — запускаем отсчёт заново:
