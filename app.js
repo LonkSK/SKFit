@@ -247,17 +247,3 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('online', () => { if (currentUser) syncFromCloud(); });
 
 render();
-
-// ============ ОБЁРТКИ ПЕРЕХОДОВ (правка 3) ============
-// Каждый переход на экран запоминает снимок текущего — для свайпа назад.
-// Обёртка не ломает сигнатуры: аргументы проходят насквозь
-(function () {
-  const navFns = ['openAllTrainings', 'openPrograms', 'openProgramsList', 'openProgramDetail',
-                  'openPlanScreen', 'openTraining', 'openExercise', 'showProgress',
-                  'startProgramWorkout', 'handleAddTraining', 'repeatTraining', 'nextSetFromTimer'];
-  for (const fn of navFns) {
-    const orig = window[fn];
-    if (typeof orig !== 'function') { console.warn('nav wrap: нет функции', fn); continue; }
-    window[fn] = function (...args) { pushNav(); return orig.apply(this, args); };
-  }
-})();

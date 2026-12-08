@@ -201,7 +201,8 @@ function quickAddExercise(name) {
   if (!t) return; // тренировка закрылась, пока открывался пикер — не падаем
   const newExercise = { id: uid(), name: name, sets: [] };
   t.exercises.push(newExercise);
-  persist(); closeExPreview(); closeModal(); 
+  persist(); closeExPreview(); closeModal();
+  rememberNavReturn('exercise', navSnapshot());
   state.currentExerciseId = newExercise.id; state.view = 'exercise'; render();
   setTimeout(() => openAddSet(), 300);
 }

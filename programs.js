@@ -160,6 +160,24 @@ function planDoneCount(programTitle) {
 
 function openPlanScreen() {
   haptic(12);
+  const currentView = state.view;
+  if (currentView === 'program_detail' || currentView === 'home') {
+    rememberNavReturn('plan', navSnapshot());
+  } else if (currentView === 'training') {
+    const training = getCurrentTraining();
+    const parent = navSnapshot();
+    parent.view = training && training.planRef ? 'program_detail' : 'home';
+    parent.currentTrainingId = null;
+    parent.currentExerciseId = null;
+    parent.scrollY = 0;
+    rememberNavReturn('plan', parent);
+  } else {
+    const parent = navSnapshot();
+    parent.view = 'home';
+    parent.currentTrainingId = null;
+    parent.currentExerciseId = null;
+    rememberNavReturn('plan', parent);
+  }
   state.planOpenWeek = undefined; // viewPlan определит актуальную неделю
   state.planOpenPhase = undefined;
   state.view = 'plan';
@@ -360,6 +378,7 @@ function onProgCarouselScroll() {
 
 function openProgramDetail(i) {
   haptic(12);
+  rememberNavReturn('program_detail', navSnapshot());
   state.programIndex = i;
   state.programPhase = 0;
   const p = getCurrentProgram();
@@ -405,6 +424,7 @@ function startProgramWorkout(wIdx, phIdx, planWeek, planSlot) {
     const existing = planSlotInfo(p.title, planWeek, planSlot).current;
     if (existing) {
       closeModal();
+      rememberNavReturn('training', navSnapshot());
       state.currentTrainingId = existing.id;
       state.view = 'training';
       render();
@@ -434,6 +454,7 @@ function startProgramWorkout(wIdx, phIdx, planWeek, planSlot) {
   state.trainings.push(training);
   persist();
   closeModal();
+  rememberNavReturn('training', navSnapshot());
   state.currentTrainingId = training.id;
   state.view = 'training';
   render();
