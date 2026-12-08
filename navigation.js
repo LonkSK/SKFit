@@ -1,9 +1,8 @@
 // ============ NAV ============
-// ============ ИСТОРИЯ ПЕРЕХОДОВ (правка 3) ============
-// Каждый переход запоминает снимок экрана, с которого ушли. Свайп с края
-// снимает верхнюю запись и возвращает ровно на предыдущий экран — с той же
-// раскрытой неделей плана, выбранным разделом программ и позицией прокрутки.
-let navHistory = [];
+// Возврат строится по логическим родительским экранам, а не по каждому
+// техническому вызову функции. Для каждого сценария сохраняем точку входа.
+const navReturnTargets = Object.create(null);
+
 function navSnapshot() {
   return {
     view: state.view,
@@ -11,40 +10,96 @@ function navSnapshot() {
     currentExerciseId: state.currentExerciseId,
     programIndex: state.programIndex,
     programsGender: state.programsGender,
+    programsOpenGender: state.programsOpenGender,
     planOpenWeek: state.planOpenWeek,
+    planOpenPhase: state.planOpenPhase,
     programPhase: state.programPhase,
+    progressExercise: state.progressExercise,
     scrollY: window.scrollY
   };
 }
-function pushNav() {
-  try {
-    navHistory.push(navSnapshot());
-    if (navHistory.length > 60) navHistory.shift();
-  } catch (e) {}
+
+function rememberNavReturn(key, snapshot = navSnapshot()) {
+  navReturnTargets[key] = { ...snapshot };
 }
-// Кнопки «‹» и свайп с края ходят по одному стеку: поп-снимок — ровно тот
-// экран, с которого был переход. Стек пуст — возврат на главную
-function goBack() {
-  const snap = navHistory.pop();
-  if (!snap) { goHome(); return; }
-  state.view = snap.view;
-  state.currentTrainingId = snap.currentTrainingId;
-  state.currentExerciseId = snap.currentExerciseId;
-  state.programIndex = snap.programIndex;
-  state.programsGender = snap.programsGender;
-  state.planOpenWeek = snap.planOpenWeek;
-  state.programPhase = snap.programPhase;
+
+function restoreNavSnapshot(snapshot) {
+  if (!snapshot) return false;
+  state.view = snapshot.view;
+  state.currentTrainingId = snapshot.currentTrainingId ?? null;
+  state.currentExerciseId = snapshot.currentExerciseId ?? null;
+  state.programIndex = snapshot.programIndex ?? null;
+  state.programsGender = snapshot.programsGender;
+  state.programsOpenGender = snapshot.programsOpenGender;
+  state.planOpenWeek = snapshot.planOpenWeek;
+  state.planOpenPhase = snapshot.planOpenPhase;
+  state.programPhase = snapshot.programPhase;
+  state.progressExercise = snapshot.progressExercise;
   render();
-  requestAnimationFrame(() => window.scrollTo(0, snap.scrollY || 0));
+  requestAnimationFrame(() => window.scrollTo(0, snapshot.scrollY || 0));
+  return true;
+}
+
+function goBack() {
+  const view = state.view;
+  if (view === 'exercise') {
+    if (restoreNavSnapshot(navReturnTargets.exercise)) return;
+    state.view = 'training';
+    state.currentExerciseId = null;
+    render();
+    return;
+  }
+  if (view === 'training') {
+    const training = getCurrentTraining();
+    if (training && training.planRef) {
+      if (restoreNavSnapshot(navReturnTargets.plan)) return;
+      state.view = 'plan';
+      state.currentExerciseId = null;
+      render();
+      return;
+    }
+    if (restoreNavSnapshot(navReturnTargets.training)) return;
+    goHome();
+    return;
+  }
+  if (view === 'plan') {
+    if (restoreNavSnapshot(navReturnTargets.plan)) return;
+    goHome();
+    return;
+  }
+  if (view === 'program_detail') {
+    if (restoreNavSnapshot(navReturnTargets.program_detail)) return;
+    state.view = 'programs';
+    render();
+    return;
+  }
+  if (view === 'programs_list') {
+    state.view = 'programs';
+    state.programIndex = null;
+    render();
+    return;
+  }
+  if (view !== 'home') goHome();
 }
 
 function goHome() {
-  state.view = 'home'; state.currentTrainingId = null; state.currentExerciseId = null; render();
+  state.view = 'home'; state.currentTrainingId = null; state.currentExerciseId = null;
+  for (const key of Object.keys(navReturnTargets)) delete navReturnTargets[key];
+  render();
 }
 function openAllTrainings() {
   state.view = 'all'; render();
 }
 function openPrograms() { state.view = 'programs'; render(); }
+function toggleProgramsSection(gender) {
+  haptic(8);
+  state.programsOpenGender = state.programsOpenGender === gender ? null : gender;
+  render();
+}
+function openProgramFromSection(gender, index) {
+  state.programsGender = gender;
+  openProgramDetail(index);
+}
 function openProgramsList(gender) {
   haptic(12);
   state.programsGender = gender;
@@ -53,9 +108,11 @@ function openProgramsList(gender) {
 }
 function backToPrograms() { state.view = 'programs'; render(); }
 function openTraining(id) {
-  state.currentTrainingId = id; state.view = 'training'; render();
+  rememberNavReturn('training', navSnapshot());
+  state.currentTrainingId = id; state.currentExerciseId = null; state.view = 'training'; render();
 }
 function openExercise(id) {
+  rememberNavReturn('exercise', navSnapshot());
   state.currentExerciseId = id; state.view = 'exercise'; render();
 }
 function backToTraining() {

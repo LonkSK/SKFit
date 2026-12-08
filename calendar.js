@@ -8,7 +8,8 @@ function buildCalendarTrainingIndex() {
         !Number.isInteger(day) || month < 1 || month > 12 || day < 1 || day > 31) continue;
     const key = `${year}-${month - 1}`;
     if (!index.has(key)) index.set(key, {});
-    index.get(key)[day] = t.id;
+    if (!index.get(key)[day]) index.get(key)[day] = [];
+    index.get(key)[day].push(t.id);
   }
   return index;
 }
@@ -37,22 +38,28 @@ function calPanelHtml(year, month, trainingIndex) {
   };
   const prevM = monthInfo(-1), nextM = monthInfo(1);
   const dimCell = (day, info, delta) => {
-    const tid = info.active[day];
+    const ids = info.active[day] || [];
     let cls = 'heatmap-cell dim';
-    if (tid) cls += ' active';
+    if (ids.length) cls += ` active intensity-${Math.min(ids.length, 3)}`;
     if (info.isNow && day === todayDay) cls += ' today';
-    const onClick = tid ? ` onclick="calOpenAdjacent(${delta}, '${tid}')"` : '';
-    return `<div class="${cls}"${onClick}>${day}</div>`;
+    const date = `${new Date(year, month + delta, 1).getFullYear()}-${String(new Date(year, month + delta, 1).getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const marker = ids.length ? `<span class="calendar-training-bar intensity-${Math.min(ids.length, 3)}" aria-hidden="true"></span>` : '';
+    return ids.length
+      ? `<button type="button" class="${cls}" onclick="calOpenAdjacent(${delta}, '${date}')" aria-label="${day} число, тренировок: ${ids.length}"><span class="calendar-day-number">${day}</span>${marker}</button>`
+      : `<div class="${cls}" aria-hidden="true"><span class="calendar-day-number">${day}</span></div>`;
   };
   for (let i = 0; i < offset; i++) html += dimCell(prevM.days - offset + 1 + i, prevM, -1);
   for (let day = 1; day <= daysInMonth; day++) {
-    const isActive = activeDates[day];
+    const dayTrainings = activeDates[day] || [];
     const isToday = isCurrentMonth && day === todayDay;
     let cls = 'heatmap-cell';
-    if (isActive) cls += ' active';
+    if (dayTrainings.length) cls += ` active intensity-${Math.min(dayTrainings.length, 3)}`;
     if (isToday) cls += ' today';
-    const onClick = isActive ? ` onclick="openWorkoutPreview('${isActive}')"` : '';
-    html += `<div class="${cls}"${onClick}>${day}</div>`;
+    const date = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const marker = dayTrainings.length ? `<span class="calendar-training-bar intensity-${Math.min(dayTrainings.length, 3)}" aria-hidden="true"></span>` : '';
+    html += dayTrainings.length
+      ? `<button type="button" class="${cls}" onclick="openCalendarWorkouts('${date}')" aria-label="${day} число, тренировок: ${dayTrainings.length}"><span class="calendar-day-number">${day}</span>${marker}</button>`
+      : `<div class="${cls}"${isToday ? ' aria-label="Сегодня"' : ' aria-hidden="true"'}><span class="calendar-day-number">${day}</span></div>`;
   }
   // Добивка до полных 42 ячеек (6 недель): все месяцы рендерятся
   // одной высоты, поэтому виджет не прыгает при перелистывании
@@ -73,13 +80,34 @@ function calPanelHtml(year, month, trainingIndex) {
 // Тап по приглушённому дню соседнего месяца: сдвигаем месяц, перестраиваем
 // карточку календаря (без сброса прокрутки) и открываем превью тренировки.
 // Страховка от случайного тапа после драга живёт внутри openWorkoutPreview
-function calOpenAdjacent(delta, workoutId) {
+function calOpenAdjacent(delta, date) {
   const d = new Date(state.calendarDate);
   d.setMonth(d.getMonth() + delta);
   state.calendarDate = d;
   const card = document.getElementById('calendar-card');
   if (card) card.outerHTML = getHeatmap();
-  openWorkoutPreview(workoutId);
+  openCalendarWorkouts(date);
+}
+
+// Открывает тренировку сразу, если она одна, или предлагает выбрать нужную.
+function openCalendarWorkouts(date) {
+  const trainings = state.trainings
+    .filter(t => t.date === date)
+    .sort((a, b) => new Date(a.createdAt || a.date) - new Date(b.createdAt || b.date));
+  if (!trainings.length) return;
+  if (trainings.length === 1) {
+    openWorkoutPreview(trainings[0].id);
+    return;
+  }
+  const items = trainings.map(t => {
+    const title = escapeHtml(t.title || 'Тренировка');
+    const details = `${t.exercises.length} упр.${t.bodyWeight ? ` · ${escapeHtml(String(t.bodyWeight))} кг` : ''}`;
+    return `<button class="calendar-workout-choice" onclick="closeModal(); openWorkoutPreview('${t.id}')">
+      <span class="calendar-workout-choice-main"><strong>${title}</strong><small>${details}</small></span>
+      <span class="chevron">›</span>
+    </button>`;
+  }).join('');
+  openModal(`<h2>Тренировки · ${formatDate(date)}</h2><div class="calendar-workout-choices">${items}</div>`);
 }
 
 function getHeatmap() {

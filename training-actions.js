@@ -84,6 +84,7 @@ function handleAddTraining(ev) {
   state.trainings.push(newTraining);
   persist(); closeModal();
 
+  rememberNavReturn('training', navSnapshot());
   state.currentTrainingId = newTraining.id;
   state.view = 'training'; render();
   setTimeout(() => openAddExercise(), 300);
@@ -123,6 +124,7 @@ function repeatTraining(id, el) {
   };
   state.trainings.push(copy);
   persist();
+    rememberNavReturn('training', navSnapshot());
     state.currentTrainingId = copy.id;
     state.view = 'training';
     render();

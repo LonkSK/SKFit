@@ -7,7 +7,7 @@ function openWorkoutPreview(id) {
   const exercisesList = t.exercises.map(e => `<li>${escapeHtml(e.name)} (${e.sets.length} подх.)</li>`).join('');
 
   const content = `
-    <div onclick="closeModal(); openTraining('${t.id}');" style="cursor:pointer;">
+    <button type="button" class="workout-preview-open" onclick="closeModal(); openTraining('${t.id}');">
       <h2>${escapeHtml(t.title)}</h2>
       <p class="muted">${formatDate(t.date)} ${t.bodyWeight ? `· Вес: ${t.bodyWeight} кг` : ''}</p>
       <div class="info-card" style="margin-top:16px;">
@@ -18,7 +18,7 @@ function openWorkoutPreview(id) {
         </div>
       </div>
       <p style="text-align:center; color:var(--accent); margin-top:24px; font-weight:600;">Нажмите, чтобы открыть полностью ›</p>
-    </div>
+    </button>
   `;
   openModal(content);
 }

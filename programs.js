@@ -110,8 +110,32 @@ function planSlotInfo(programTitle, week, slot) {
   const list = planTrainingsFor(programTitle)
     .filter(t => t.planRef.week === week && t.planRef.slot === slot)
     .sort((a, b) => new Date(b.date) - new Date(a.date));
-  const done = list.some(t => t.exercises.some(e => e.sets.some(s => s.weight != null || s.reps != null)));
+  const done = list.some(t => t.finishedAt || t.exercises.some(e => e.sets.some(s => s.weight != null || s.reps != null)));
   return { list, current: list[0] || null, done };
+}
+
+// Завершение тренировки вручную: сохраняем отметку, чтобы слот программы
+// считался пройденным даже если пользователь завершил его раньше.
+function finishTraining() {
+  const training = getCurrentTraining();
+  if (!training) return;
+  if (!training.finishedAt) {
+    training.finishedAt = new Date().toISOString();
+    persist();
+  }
+  haptic(20);
+  const isProgramWorkout = !!(training.planRef && training.planRef.program);
+  openModal(`
+    <div class="workout-complete-dialog">
+      <h2><span>Поздравляем!</span><span>Тренировка завершена.</span></h2>
+      <div class="modal-actions">
+      ${isProgramWorkout
+        ? '<button type="button" class="primary" onclick="closeModal(); openPlanScreen()">К другим тренировкам программы</button>'
+        : ''}
+      <button type="button" class="${isProgramWorkout ? 'secondary' : 'primary'}" onclick="closeModal(); goHome()">На главный экран</button>
+      </div>
+    </div>
+  `);
 }
 
 // Первый незавершённый слот по цепочке: неделя 1 → A, B; неделя 2 → A, B…
@@ -136,8 +160,43 @@ function planDoneCount(programTitle) {
 
 function openPlanScreen() {
   haptic(12);
-  state.planOpenWeek = undefined; // undefined — при входе раскроется неделя с активной тренировкой
+  const currentView = state.view;
+  if (currentView === 'program_detail' || currentView === 'home') {
+    rememberNavReturn('plan', navSnapshot());
+  } else if (currentView === 'training') {
+    const training = getCurrentTraining();
+    const parent = navSnapshot();
+    parent.view = training && training.planRef ? 'program_detail' : 'home';
+    parent.currentTrainingId = null;
+    parent.currentExerciseId = null;
+    parent.scrollY = 0;
+    rememberNavReturn('plan', parent);
+  } else {
+    const parent = navSnapshot();
+    parent.view = 'home';
+    parent.currentTrainingId = null;
+    parent.currentExerciseId = null;
+    rememberNavReturn('plan', parent);
+  }
+  state.planOpenWeek = undefined; // viewPlan определит актуальную неделю
+  state.planOpenPhase = undefined;
   state.view = 'plan';
+  render();
+  requestAnimationFrame(() => window.scrollTo(0, 0));
+}
+
+function togglePlanPhase(phase) {
+  haptic(12);
+  if (state.planOpenPhase === phase) {
+    state.planOpenPhase = null;
+  } else {
+    state.planOpenPhase = phase;
+    const firstWeek = phase * 4 + 1;
+    const lastWeek = firstWeek + 3;
+    if (state.planOpenWeek < firstWeek || state.planOpenWeek > lastWeek) {
+      state.planOpenWeek = firstWeek;
+    }
+  }
   render();
 }
 
@@ -170,10 +229,125 @@ function closePlanInfo() {
   render();
 }
 
+function openPlanInfo() {
+  haptic(12);
+  try {
+    const p = getCurrentProgram();
+    if (p) localStorage.removeItem(planInfoKey(p.title));
+  } catch (e) {}
+  render();
+}
+
+// Во время прямой анимации между несоседними фазами блокируем
+// повторные переключения и обновление индекса от scroll-событий.
+let progPhaseAnimating = false;
+
+let progPhaseProgrammaticScroll = false;
+let progPhaseProgrammaticTimer = null;
+
 function setProgramPhase(i) {
   haptic(8);
+  const carousel = document.getElementById('prog-carousel');
+  const currentIndex = progPhaseProgrammaticScroll
+    ? (state.programPhase || 0)
+    : (carousel && carousel.clientWidth
+      ? Math.round(carousel.scrollLeft / carousel.clientWidth)
+      : (state.programPhase || 0));
+  if (i === currentIndex || progPhaseAnimating) return;
   state.programPhase = i;
-  syncProgCarousel(true);
+  // Подсветка переключается сразу по нажатию, не дожидаясь смены страницы.
+  document.querySelectorAll('.prog-chip').forEach((chip, index) =>
+    chip.classList.toggle('on', index === i)
+  );
+
+  if (Math.abs(i - currentIndex) === 1) {
+    // Во время программной прокрутки не даём промежуточным scroll-событиям
+    // переключать подсветку туда-обратно. Активируем цель один раз.
+    progPhaseProgrammaticScroll = true;
+    if (progPhaseProgrammaticTimer) clearTimeout(progPhaseProgrammaticTimer);
+    syncProgCarousel(true);
+    progPhaseProgrammaticTimer = setTimeout(() => {
+      progPhaseProgrammaticScroll = false;
+      progPhaseProgrammaticTimer = null;
+    }, 600);
+    return;
+  }
+
+  // Дальний переход: как в календаре, текущая страница уезжает,
+  // а целевая въезжает с противоположной стороны. Промежуточные
+  // страницы временно скрыты и не пролетают перед глазами.
+  animateProgramPhase(currentIndex, i);
+}
+
+function animateProgramPhase(fromIndex, toIndex) {
+  const carousel = document.getElementById('prog-carousel');
+  if (!carousel) {
+    state.programPhase = toIndex;
+    syncProgCarousel(false);
+    return;
+  }
+
+  const pages = Array.from(carousel.querySelectorAll('.prog-phase-page'));
+  const current = pages[fromIndex];
+  const target = pages[toIndex];
+  if (!current || !target || !carousel.clientWidth) {
+    syncProgCarousel(false);
+    return;
+  }
+
+  progPhaseAnimating = true;
+  const direction = toIndex > fromIndex ? 1 : -1;
+  const width = carousel.clientWidth;
+  const height = current.offsetHeight;
+
+  carousel.style.position = 'relative';
+  carousel.style.overflow = 'hidden';
+  carousel.style.height = height + 'px';
+  carousel.style.scrollSnapType = 'none';
+
+  pages.forEach((page, index) => {
+    const visible = index === fromIndex || index === toIndex;
+    page.style.display = visible ? 'block' : 'none';
+    if (!visible) return;
+    page.style.position = 'absolute';
+    page.style.top = '0';
+    page.style.left = '0';
+    page.style.width = '100%';
+    page.style.minWidth = '0';
+    page.style.transform = index === fromIndex
+      ? 'translateX(0)'
+      : 'translateX(' + (direction * width) + 'px)';
+  });
+
+  // Зафиксировать начальные позиции до запуска CSS-перехода.
+  void target.offsetWidth;
+  const transition = 'transform .3s cubic-bezier(0.32, 0.72, 0, 1)';
+  current.style.transition = transition;
+  target.style.transition = transition;
+
+  requestAnimationFrame(() => {
+    current.style.transform = 'translateX(' + (-direction * width) + 'px)';
+    target.style.transform = 'translateX(0)';
+  });
+
+  setTimeout(() => {
+    pages.forEach(page => {
+      page.style.display = '';
+      page.style.position = '';
+      page.style.top = '';
+      page.style.left = '';
+      page.style.width = '';
+      page.style.minWidth = '';
+      page.style.transform = '';
+      page.style.transition = '';
+    });
+    carousel.style.position = '';
+    carousel.style.overflow = '';
+    carousel.style.height = '';
+    carousel.style.scrollSnapType = '';
+    carousel.scrollLeft = width * toIndex;
+    progPhaseAnimating = false;
+  }, 320);
 }
 
 // Синхронизация карусели фаз: мгновенно при открытии экрана, плавно по тапу
@@ -189,6 +363,9 @@ function syncProgCarousel(smooth) {
 // Свайп по ленте: активной становится фаза, чья страница прошла половину
 // ширины вьюпорта — подсветка чипа перепрыгивает на середине движения
 function onProgCarouselScroll() {
+  // При нажатии на чип scroll-события лишь отражают ход анимации.
+  // Они не должны многократно менять активную фазу.
+  if (progPhaseProgrammaticScroll || progPhaseAnimating) return;
   const c = document.getElementById('prog-carousel');
   if (!c || !c.clientWidth) return;
   const i = Math.round(c.scrollLeft / c.clientWidth);
@@ -201,6 +378,7 @@ function onProgCarouselScroll() {
 
 function openProgramDetail(i) {
   haptic(12);
+  rememberNavReturn('program_detail', navSnapshot());
   state.programIndex = i;
   state.programPhase = 0;
   const p = getCurrentProgram();
@@ -238,6 +416,22 @@ function startProgramWorkout(wIdx, phIdx, planWeek, planSlot) {
   // Фаза передаётся кнопкой (0 — Недели 1–4)
   const ph = Number.isInteger(phIdx) ? phIdx : (state.programPhase || 0);
   haptic(20);
+
+  // Если слот уже создавался, возвращаемся в эту тренировку вместо дубликата.
+  // Особенно важно для пустой/ещё не заполненной тренировки: она ещё не считается
+  // пройденной, поэтому слот остаётся активным и доступным для повторного нажатия.
+  if (planWeek && (planSlot === 'A' || planSlot === 'B')) {
+    const existing = planSlotInfo(p.title, planWeek, planSlot).current;
+    if (existing) {
+      closeModal();
+      rememberNavReturn('training', navSnapshot());
+      state.currentTrainingId = existing.id;
+      state.view = 'training';
+      render();
+      return;
+    }
+  }
+
   const training = {
     id: uid(),
     createdAt: new Date().toISOString(),
@@ -260,6 +454,7 @@ function startProgramWorkout(wIdx, phIdx, planWeek, planSlot) {
   state.trainings.push(training);
   persist();
   closeModal();
+  rememberNavReturn('training', navSnapshot());
   state.currentTrainingId = training.id;
   state.view = 'training';
   render();

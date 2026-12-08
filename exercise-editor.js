@@ -37,23 +37,26 @@ let exPressX = 0, exPressY = 0;
 function buildExAccordion(label, names, currentExNames, isOpen = false) {
   const available = names.filter(n => !currentExNames.includes(n));
   if (!available.length) return '';
+  // ID панели не связан с индексами упражнений: он уникален для каждой
+  // непустой секции и используется парой aria-controls / id.
+  const bodyId = 'ex-acc-body-' + exPickerNames.length;
   let rows = '';
   for (const n of available) {
     const idx = exPickerNames.push(n) - 1;
     const hint = exerciseMedia[n] ? '<span class="ex-option-hint">ⓘ</span>' : '';
-    rows += `<div class="ex-option" oncontextmenu="return false"
+    rows += `<button type="button" class="ex-option" oncontextmenu="return false"
       ontouchstart="startExPreview(event, this, ${idx})" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)"
       onmousedown="startExPreview(event, this, ${idx})" onmouseup="endExPreview()" onmouseleave="endExPreview()"
-      onclick="exOptionClick(${idx})"><span>${escapeHtml(n)}</span>${hint}</div>`;
+      onclick="exOptionClick(${idx})"><span>${escapeHtml(n)}</span>${hint}</button>`;
   }
   return `
     <div class="ex-acc${isOpen ? ' open' : ''}">
-      <div class="ex-acc-header" onclick="toggleExAccordion(this)">
+      <button type="button" class="ex-acc-header" onclick="toggleExAccordion(this)" aria-expanded="${isOpen}" aria-controls="${bodyId}">
         <span class="ex-acc-name">${escapeHtml(label)}</span>
         <span class="ex-acc-count">${available.length}</span>
         <span class="ex-acc-chevron">›</span>
-      </div>
-      <div class="ex-acc-body">${rows}</div>
+      </button>
+      <div class="ex-acc-body" id="${bodyId}" aria-hidden="${!isOpen}" ${isOpen ? '' : 'inert'}>${rows}</div>
     </div>`;
 }
 
@@ -198,7 +201,8 @@ function quickAddExercise(name) {
   if (!t) return; // тренировка закрылась, пока открывался пикер — не падаем
   const newExercise = { id: uid(), name: name, sets: [] };
   t.exercises.push(newExercise);
-  persist(); closeExPreview(); closeModal(); 
+  persist(); closeExPreview(); closeModal();
+  rememberNavReturn('exercise', navSnapshot());
   state.currentExerciseId = newExercise.id; state.view = 'exercise'; render();
   setTimeout(() => openAddSet(), 300);
 }
@@ -207,6 +211,8 @@ function handleAddExercise(ev) {
   quickAddExercise(name);
 }
 function deleteExercise(id, el) {
+  const t = getCurrentTraining();
+  if (t && t.planRef) return;
   closeSwipeRow(el);
   showConfirm('Удалить упражнение?', { danger: true }).then(ok => {
     if (!ok) return;
@@ -291,19 +297,21 @@ function handleSet(ev, editId) {
     // Правка 22: заполнен последний подход последнего упражнения тренировки
     // из плана — тренировка окончена. Отдых не запускаем: экран сразу
     // открывает план программы со списком тренировок
-    if (wasEmpty && filled && isWorkoutFinished(t, e)) { persist(); closeModal(); goToProgramPlan(t); return; }
+    if (wasEmpty && filled && isWorkoutFinished(t, e)) { closeModal(); stopTimer(); finishTraining(); return; }
     if (wasEmpty && filled) startTimer(REST_SECONDS_DEFAULT, s.id);
   } else {
     const ns = { id: uid(), ...data };
     e.sets.push(ns);
     // Правка 22: см. комментарий в ветке выше
-    if (isWorkoutFinished(t, e)) { persist(); closeModal(); goToProgramPlan(t); return; }
+    if (isWorkoutFinished(t, e)) { closeModal(); stopTimer(); finishTraining(); return; }
     startTimer(REST_SECONDS_DEFAULT, ns.id);
   }
   persist(); closeModal(); render();
 }
 function editSet(id) { const e = getCurrentExercise(); if (!e) return; const s = e.sets.find(x => x.id === id); if (s) openAddSet(s); }
 function deleteSet(id, el) {
+  const t = getCurrentTraining();
+  if (t && t.planRef) return;
   closeSwipeRow(el);
   showConfirm('Удалить подход?', { danger: true }).then(ok => {
     if (!ok) return;
@@ -364,15 +372,27 @@ function toggleExAccordion(header) {
     picker.querySelectorAll('.ex-acc.open').forEach(other => {
       if (other === acc) return;
       other.classList.remove('open');
+      const otherHeader = other.querySelector('.ex-acc-header');
+      if (otherHeader) otherHeader.setAttribute('aria-expanded', 'false');
       const ob = other.querySelector('.ex-acc-body');
-      if (ob) ob.style.maxHeight = '0px';
+      if (ob) {
+        ob.style.maxHeight = '0px';
+        ob.inert = true;
+        ob.setAttribute('aria-hidden', 'true');
+      }
     });
   }
   if (wasOpen) {
     acc.classList.remove('open');
+    header.setAttribute('aria-expanded', 'false');
+    body.inert = true;
+    body.setAttribute('aria-hidden', 'true');
     body.style.maxHeight = '0px';
   } else {
     acc.classList.add('open');
+    header.setAttribute('aria-expanded', 'true');
+    body.inert = false;
+    body.setAttribute('aria-hidden', 'false');
     body.style.maxHeight = body.scrollHeight + 'px';
     // Доскролл к открытой секции после завершения анимации
     setTimeout(() => acc.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 330);
@@ -386,10 +406,10 @@ function buildExGroupRows(label, names, currentExNames) {
   for (const n of available) {
     const idx = exPickerNames.push(n) - 1;
     const hint = exerciseMedia[n] ? '<span class="ex-option-hint">ⓘ</span>' : '';
-    html += `<div class="ex-option" oncontextmenu="return false"
+    html += `<button type="button" class="ex-option" oncontextmenu="return false"
       ontouchstart="startExPreview(event, this, ${idx})" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)"
       onmousedown="startExPreview(event, this, ${idx})" onmouseup="endExPreview()" onmouseleave="endExPreview()"
-      onclick="exOptionClick(${idx})"><span>${escapeHtml(n)}</span>${hint}</div>`;
+      onclick="exOptionClick(${idx})"><span>${escapeHtml(n)}</span>${hint}</button>`;
   }
   return html;
 }

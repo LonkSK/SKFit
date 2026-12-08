@@ -21,13 +21,13 @@ function renderTrainingList(sorted) {
         <div class="swipe-container" data-training-id="${t.id}">
           <button class="repeat-action" onclick="event.stopPropagation(); repeatTraining('${t.id}', this.closest('.swipe-container'))">Повторить</button>
           <button class="delete-action" onclick="event.stopPropagation(); deleteTraining('${t.id}', this.closest('.swipe-container'))">Удалить</button>
-          <div class="swipe-content list-item" onclick="handleListItemClick(event, 'openTraining', '${t.id}')">
+          <button type="button" class="swipe-content list-item" onclick="handleListItemClick(event, 'openTraining', '${t.id}')" aria-label="Открыть тренировку: ${escapeHtml(t.title)}">
             <div class="list-item-main">
               <div class="list-item-title">${escapeHtml(t.title)}</div>
               <div class="list-item-sub">${formatShortDate(t.date)}${t.bodyWeight ? ` · ${t.bodyWeight} кг` : ''} · ${t.exercises.length} упр.</div>
             </div>
             <div class="chevron">›</div>
-          </div>
+          </button>
         </div>
       `;
     }).join('');
@@ -83,79 +83,121 @@ function viewPlan() {
   const active = planActiveSlot(p.title);
   const doneTotal = planDoneCount(p.title);
 
-  // при первом входе сразу раскрыта неделя с активной тренировкой
-  if (state.planOpenWeek === undefined && active) state.planOpenWeek = active.week;
+  // При первом входе открываем фазу и неделю с ближайшей незавершённой тренировкой.
+  if (state.planOpenWeek === undefined) {
+    const currentWeek = active ? active.week : 12;
+    state.planOpenWeek = currentWeek;
+    state.planOpenPhase = Math.min(2, Math.floor((currentWeek - 1) / 4));
+  }
+  if (state.planOpenPhase === undefined) {
+    const currentWeek = active ? active.week : (state.planOpenWeek || 12);
+    state.planOpenPhase = Math.min(2, Math.floor((currentWeek - 1) / 4));
+  }
 
-  const weeksHtml = Array.from({ length: 12 }, (_, i) => i + 1).map(week => {
-    const open = state.planOpenWeek === week;
-    const slots = ['A', 'B'].map(slot => {
-      const info = planSlotInfo(p.title, week, slot);
-      const w = p.workouts[slot === 'A' ? 0 : 1];
-      const ph = Math.min(2, Math.floor((week - 1) / 4));
-      const isActive = active && active.week === week && active.slot === slot;
-      let cls = 'plan-slot', status = '';
-      if (info.done) {
-        cls += ' done';
-        status = '<span class="plan-slot-check">✓</span>';
-      } else if (isActive) {
-        cls += ' active';
-        status = '<span class="plan-slot-go">Начать ›</span>';
-      } else {
-        cls += ' locked';
-        status = '<span class="plan-slot-lock">🔒</span>';
-      }
-      const action = info.done && info.current
-        ? `openTraining('${info.current.id}')`
-        : isActive ? `startPlanSlot(${week}, '${slot}')` : '';
-      return `
-        <div class="${cls}"${action ? ` onclick="${action}"` : ''}>
+  const phasesHtml = PHASES.map((phaseTitle, phaseIndex) => {
+    const phaseOpen = state.planOpenPhase === phaseIndex;
+    const firstWeek = phaseIndex * 4 + 1;
+    const lastWeek = firstWeek + 3;
+    const weeksHtml = Array.from({ length: 4 }, (_, i) => firstWeek + i).map(week => {
+      const open = state.planOpenWeek === week;
+      const slots = ['A', 'B'].map(slot => {
+        const info = planSlotInfo(p.title, week, slot);
+        const w = p.workouts[slot === 'A' ? 0 : 1];
+        const ph = phaseIndex;
+        const isActive = active && active.week === week && active.slot === slot;
+        let cls = 'plan-slot', status = '';
+        if (info.done) {
+          cls += ' done';
+          status = '<span class="plan-slot-check">✓</span>';
+        } else if (isActive) {
+          cls += ' active';
+          status = '<span class="plan-slot-go">Начать ›</span>';
+        } else {
+          cls += ' locked';
+          status = '<span class="plan-slot-lock">🔒</span>';
+        }
+        const action = info.done && info.current
+          ? `openTraining('${info.current.id}')`
+          : isActive ? `startPlanSlot(${week}, '${slot}')` : '';
+        return `
+          ${action ? `<button type="button" class="${cls}" onclick="${action}">` : `<div class="${cls}"`}>
           <div class="plan-slot-main">
             <div class="plan-slot-name">${escapeHtml(w.name)}</div>
             <div class="plan-slot-scheme">${escapeHtml(w.rows.map(r => r.schemes[ph]).join(' · '))}${w.finisherExercise ? ' + кардио' : ''}</div>
           </div>
           ${status}
+          ${action ? '</button>' : '</div>'}`;
+      }).join('');
+      const weekDone = ['A', 'B'].filter(slot => planSlotInfo(p.title, week, slot).done).length;
+      return `
+        <div class="plan-week${open ? ' open' : ''}">
+          <button type="button" class="plan-week-head" onclick="togglePlanWeek(${week})" aria-expanded="${open}" aria-controls="plan-week-body-${week}">
+            <div class="plan-week-title">Неделя ${week}</div>
+            <div class="plan-week-meta">${weekDone === 2 ? 'Готово ✓' : `Пройдено ${weekDone} из 2`}</div>
+            <div class="plan-week-chevron">${open ? '▾' : '›'}</div>
+          </button>
+          <div class="plan-week-body" id="plan-week-body-${week}"${open ? '' : ' hidden'}>${slots}</div>
         </div>`;
     }).join('');
-    const weekDone = ['A', 'B'].filter(s => planSlotInfo(p.title, week, s).done).length;
+    const phaseDone = Array.from({ length: 4 }, (_, i) => firstWeek + i)
+      .reduce((sum, week) => sum + ['A', 'B'].filter(slot => planSlotInfo(p.title, week, slot).done).length, 0);
     return `
-      <div class="plan-week${open ? ' open' : ''}">
-        <div class="plan-week-head" onclick="togglePlanWeek(${week})">
-          <div class="plan-week-title">Неделя ${week}</div>
-          <div class="plan-week-meta">${weekDone === 2 ? 'Готово ✓' : `Пройдено ${weekDone} из 2`}</div>
-          <div class="plan-week-chevron">${open ? '▾' : '›'}</div>
+      <section class="plan-phase${phaseOpen ? ' open' : ''}">
+        <button type="button" class="plan-phase-head" onclick="togglePlanPhase(${phaseIndex})" aria-expanded="${phaseOpen}" aria-controls="plan-phase-body-${phaseIndex}">
+          <span class="plan-phase-title">Фаза ${phaseIndex + 1} (Недели ${firstWeek}-${lastWeek})</span>
+          <span class="plan-phase-meta">${phaseDone} из 8</span>
+          <span class="plan-phase-chevron">${phaseOpen ? '▾' : '›'}</span>
+        </button>
+        <div class="plan-phase-body" id="plan-phase-body-${phaseIndex}"${phaseOpen ? '' : ' hidden'}>
+          ${weeksHtml}
         </div>
-        ${open ? `<div class="plan-week-body">${slots}</div>` : ''}
-      </div>`;
+      </section>`;
   }).join('');
 
   return `
-    <header class="header">
+    <header class="header plan-header">
       <button class="icon-btn" onclick="goBack()">‹</button>
       <h1>План: ${escapeHtml(p.title)}</h1>
-      <div style="width:40px"></div>
+      ${isPlanInfoDismissed(p.title)
+        ? `<button type="button" class="plan-info-collapsed plan-info-header-toggle" onclick="openPlanInfo()" aria-label="Развернуть информацию о программе">ⓘ Инфо</button>`
+        : '<div style="width:40px"></div>'}
     </header>
     <main class="content">
-      ${isPlanInfoDismissed(p.title) ? '' : `
+      ${!isPlanInfoDismissed(p.title)
+        ? `
       <div class="prog-hero plan-info">
-        <button class="plan-info-close" onclick="closePlanInfo()" aria-label="Закрыть подсказку">✕</button>
+        <button type="button" class="plan-info-close" onclick="closePlanInfo()" aria-label="Свернуть подсказку">⌄</button>
         <div class="prog-badge">12 недель · пройдено ${doneTotal} из 24</div>
         <p class="prog-about">Тренировки открываются по очереди: каждая следующая — после того, как пройдена предыдущая. Удерживайте название упражнения, чтобы посмотреть технику.</p>
-      </div>`}
-      ${weeksHtml}
+      </div>` : ''}
+      <div class="plan-phases">${phasesHtml}</div>
       ${doneTotal === 24 ? '<div class="plan-finished">Программа пройдена целиком — отличная работа!</div>' : ''}
     </main>`;
 }
 
 function viewPrograms() {
-  const sections = PROGRAM_SECTIONS.map(s => `
-    <div class="program-section" onclick="openProgramsList('${s.id}')">
-      <div>
-        <div class="program-section-title">${s.title}</div>
-        <div class="program-section-sub">${(PROGRAMS[s.id] || []).map(p => escapeHtml(p.title)).join(' · ')}</div>
-      </div>
-      <div class="chevron">›</div>
-    </div>
-  `).join('');
+  const openGender = state.programsOpenGender || null;
+  const sections = PROGRAM_SECTIONS.map(s => {
+    const open = openGender === s.id;
+    const programs = (PROGRAMS[s.id] || []).map((p, i) => `
+      <button type="button" class="program-card ${p.stub ? 'is-stub' : ''}" onclick="openProgramFromSection('${s.id}', ${i})">
+        <div class="program-card-title">${escapeHtml(p.title)}</div>
+        <div class="program-card-sub">${p.stub ? 'Заглушка — план появится позже' : escapeHtml(p.badge)}</div>
+        ${p.stub ? '' : '<div class="program-card-hint">Открыть ›</div>'}
+      </button>
+    `).join('');
+    return `
+      <section class="program-section${open ? ' open' : ''}">
+        <button type="button" class="program-section-head" onclick="toggleProgramsSection('${s.id}')" aria-expanded="${open}" aria-controls="program-section-body-${s.id}">
+          <span class="program-section-title">${s.title}</span>
+          <span class="prog-acc-chevron">${open ? '▾' : '›'}</span>
+        </button>
+        <div class="program-section-body" id="program-section-body-${s.id}"${open ? '' : ' hidden'}>
+          ${programs}
+        </div>
+      </section>
+    `;
+  }).join('');
   return `
     <header class="header">
       <button class="icon-btn" onclick="goBack()">‹</button>
@@ -163,7 +205,7 @@ function viewPrograms() {
       <div style="width:40px"></div>
     </header>
     <main class="content">
-      <p class="muted">Выбери раздел — дальше будет список программ под твою цель</p>
+      <p class="muted">Выбери категорию, чтобы увидеть список программ</p>
       <div class="program-sections">${sections}</div>
     </main>
   `;
@@ -181,11 +223,11 @@ function viewProgramsList() {
     </header>
     <main class="content">
       ${(PROGRAMS[g] || []).map((p, i) => `
-        <div class="program-card ${p.stub ? 'is-stub' : ''}" onclick="openProgramDetail(${i})">
+        <button type="button" class="program-card ${p.stub ? 'is-stub' : ''}" onclick="openProgramDetail(${i})">
           <div class="program-card-title">${escapeHtml(p.title)}</div>
           <div class="program-card-sub">${p.stub ? 'Заглушка — план появится позже' : escapeHtml(p.badge)}</div>
           ${p.stub ? '' : '<div class="program-card-hint">Открыть ›</div>'}
-        </div>
+        </button>
       `).join('')}
     </main>
   `;
@@ -196,6 +238,7 @@ function viewProgramDetail() {
   const p = getCurrentProgram();
   if (p.stub) { openProgramStub(); return ''; }
   const ph = state.programPhase || 0;
+  const hasStarted = planTrainingsFor(p.title).length > 0;
 
   const structureHtml = p.structure.map(s => `
     <div class="prog-struct-name">${escapeHtml(s.name)}</div>
@@ -234,7 +277,9 @@ function viewProgramDetail() {
               </div>
             `).join('')}
           </div>
-          <div class="prog-finisher">
+          <div class="prog-finisher" data-exname="${escapeHtml(w.finisherExercise || '')}" oncontextmenu="return false"
+            ontouchstart="startProgExPreview(event, this, this.dataset.exname)" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)"
+            onmousedown="startProgExPreview(event, this, this.dataset.exname)" onmouseup="endExPreview()" onmouseleave="endExPreview()">
             <div class="prog-finisher-label">Кардио завершение · ${PHASES[pi]}</div>
             <div class="prog-finisher-text">${escapeHtml(w.finishers[pi])}</div>
           </div>
@@ -274,7 +319,7 @@ function viewProgramDetail() {
 
       <div class="prog-carousel" id="prog-carousel" onscroll="onProgCarouselScroll()">${pagesHtml}</div>
 
-      <button type="button" class="prog-start-btn" onclick="openPlanScreen()">Начать программу тренировок</button>
+      <button type="button" class="prog-start-btn" onclick="openPlanScreen()">${hasStarted ? 'Продолжить программу тренировок' : 'Начать программу тренировок'}</button>
 
       <div class="prog-block">
         <div class="prog-block-title">Ключевые принципы</div>
@@ -288,10 +333,10 @@ function viewProgramDetail() {
 function renderActiveProgramsWidget() {
   const info = getActiveProgramInfo();
   if (!info) {
-    return `<div class="active-programs-card" onclick="openPrograms()">
+    return `<button type="button" class="active-programs-card" onclick="openPrograms()">
       <div class="apc-title">Мои активные программы</div>
       <div class="apc-empty">Нет активных программ</div>
-    </div>`;
+    </button>`;
   }
   const done = planDoneCount(info.title);
   let track = '';
@@ -300,12 +345,12 @@ function renderActiveProgramsWidget() {
       track += `<span class="apc-seg${planSlotInfo(info.title, w, slot).done ? ' done' : ''}"></span>`;
     }
   }
-  return `<div class="active-programs-card" onclick="openPlanFromWidget()">
+  return `<button type="button" class="active-programs-card" onclick="openPlanFromWidget()">
     <div class="apc-title">Мои активные программы</div>
     <div class="apc-name">${escapeHtml(info.title)}</div>
     <div class="apc-track">${track}</div>
     <div class="apc-empty">Пройдено ${done} из 24</div>
-  </div>`;
+  </button>`;
 }
 
 
@@ -341,14 +386,14 @@ function viewHome() {
       
       <!-- ДАШБОРД -->
       <div class="stats-grid">
-        <div class="stat-card stat-card-count" onclick="openAllTrainings()">
+        <button type="button" class="stat-card stat-card-count" onclick="openAllTrainings()">
           <div class="stat-value">${state.trainings.length}</div>
           <div class="stat-label">Тренировок</div>
-        </div>
-        <div class="stat-card programs-card" onclick="openPrograms()">
+        </button>
+        <button type="button" class="stat-card programs-card" onclick="openPrograms()">
           <div class="programs-title">Готовые программы тренировок</div>
           <div class="programs-hint">Выбрать ›</div>
-        </div>
+        </button>
 
         <!-- Динамика веса -->
         <div class="stat-card stat-card-full weight-card">
@@ -365,7 +410,7 @@ function viewHome() {
       <!-- ПОСЛЕДНИЕ ТРЕНИРОВКИ -->
       <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:8px;">
          <h2 class="section-title" style="margin:0;">Последние тренировки</h2>
-         <span style="color:var(--accent); font-size:14px; cursor:pointer;" onclick="openAllTrainings()">Все ></span>
+         <button type="button" class="text-action" onclick="openAllTrainings()">Все ></button>
       </div>
       ${sorted.length === 0 ? '<p class="muted">Нет тренировок</p>' : recentHtml}
 
@@ -414,9 +459,9 @@ function viewTraining() {
       </div>
       <h2 class="section-title">Упражнения</h2>
       ${t.exercises.length === 0 ? '<p class="muted">Нет упражнений. Добавь первое!</p>' : t.exercises.map(e => `
-        <div class="swipe-container" data-exercise-id="${e.id}">
-          <button class="delete-action" onclick="event.stopPropagation(); deleteExercise('${e.id}', this.closest('.swipe-container'))">Удалить</button>
-          <div class="swipe-content list-item" data-exname="${escapeHtml(e.name)}" oncontextmenu="return false"
+        <div class="${t.planRef ? 'program-static-row' : 'swipe-container'}" data-exercise-id="${e.id}">
+          ${t.planRef ? '' : `<button class="delete-action" onclick="event.stopPropagation(); deleteExercise('${e.id}', this.closest('.swipe-container'))">Удалить</button>`}
+          <button type="button" class="swipe-content list-item" data-exname="${escapeHtml(e.name)}" aria-label="Открыть упражнение: ${escapeHtml(e.name)}" oncontextmenu="return false"
             ontouchstart="startTrainingExPreview(event, this)" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)"
             onmousedown="startTrainingExPreview(event, this)" onmouseup="endExPreview()" onmouseleave="endExPreview()"
             onclick="handleListItemClick(event, 'openExercise', '${e.id}')">
@@ -425,10 +470,11 @@ function viewTraining() {
               <div class="list-item-sub">${e.sets.length ? summarySets(e.sets) : 'нет подходов'}</div>
             </div>
             <div class="chevron">›</div>
-          </div>
+          </button>
         </div>
       `).join('')}
-      <button class="secondary" onclick="openAddExercise()">+ Добавить упражнение</button>
+      ${t.planRef ? '' : '<button class="secondary" onclick="openAddExercise()">Добавить упражнение</button>'}
+      ${t.planRef ? '' : '<button type="button" class="secondary finish-training-btn" onclick="finishTraining()">Завершить тренировку</button>'}
     </main>
   `;
 }
@@ -453,18 +499,18 @@ function viewExercise() {
       ` : ''}
       <h2 class="section-title">Подходы</h2>
       ${e.sets.length === 0 ? '<p class="muted">Нет подходов</p>' : e.sets.map((s, i) => `
-        <div class="swipe-container" data-set-id="${s.id}">
-          <button class="delete-action" onclick="event.stopPropagation(); deleteSet('${s.id}', this.closest('.swipe-container'))">Удалить</button>
-          <div class="swipe-content list-item" onclick="handleListItemClick(event, 'editSet', '${s.id}')">
+        <div class="${t.planRef ? 'program-static-row' : 'swipe-container'}" data-set-id="${s.id}">
+          ${t.planRef ? '' : `<button class="delete-action" onclick="event.stopPropagation(); deleteSet('${s.id}', this.closest('.swipe-container'))">Удалить</button>`}
+          <button type="button" class="swipe-content list-item" onclick="handleListItemClick(event, 'editSet', '${s.id}')" aria-label="Редактировать подход ${i + 1}">
             <div class="set-index">${i + 1}</div>
             <div class="list-item-main">
               <div class="list-item-title">${setText(s)}</div>
               ${s.notes ? `<div class="list-item-sub">${escapeHtml(s.notes)}</div>` : ''}
             </div>
-          </div>
+          </button>
         </div>${timerSlotAfterSet(s.id)}
       `).join('')}${timerSlotAtBottom(e)}
-      <button class="secondary" onclick="openAddSet()">Добавить подход</button>
+      ${t.planRef ? '' : '<button class="secondary" onclick="openAddSet()">Добавить подход</button>'}
       <!-- Правка 23: облачко «Как делать упражнение» — тап открывает то же превью техники, что и долгий тап в списках -->
       <button class="ex-howto-btn" data-exname="${escapeHtml(e.name)}" onclick="showExPreview(this.dataset.exname, true)">Как делать упражнение</button>
     </main>
