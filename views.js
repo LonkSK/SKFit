@@ -21,13 +21,13 @@ function renderTrainingList(sorted) {
         <div class="swipe-container" data-training-id="${t.id}">
           <button class="repeat-action" onclick="event.stopPropagation(); repeatTraining('${t.id}', this.closest('.swipe-container'))">Повторить</button>
           <button class="delete-action" onclick="event.stopPropagation(); deleteTraining('${t.id}', this.closest('.swipe-container'))">Удалить</button>
-          <div class="swipe-content list-item" onclick="handleListItemClick(event, 'openTraining', '${t.id}')">
+          <button type="button" class="swipe-content list-item" onclick="handleListItemClick(event, 'openTraining', '${t.id}')" aria-label="Открыть тренировку: ${escapeHtml(t.title)}">
             <div class="list-item-main">
               <div class="list-item-title">${escapeHtml(t.title)}</div>
               <div class="list-item-sub">${formatShortDate(t.date)}${t.bodyWeight ? ` · ${t.bodyWeight} кг` : ''} · ${t.exercises.length} упр.</div>
             </div>
             <div class="chevron">›</div>
-          </div>
+          </button>
         </div>
       `;
     }).join('');
@@ -108,13 +108,13 @@ function viewPlan() {
         ? `openTraining('${info.current.id}')`
         : isActive ? `startPlanSlot(${week}, '${slot}')` : '';
       return `
-        <div class="${cls}"${action ? ` onclick="${action}"` : ''}>
+        ${action ? `<button type="button" class="${cls}" onclick="${action}">` : `<div class="${cls}"`}>
           <div class="plan-slot-main">
             <div class="plan-slot-name">${escapeHtml(w.name)}</div>
             <div class="plan-slot-scheme">${escapeHtml(w.rows.map(r => r.schemes[ph]).join(' · '))}${w.finisherExercise ? ' + кардио' : ''}</div>
           </div>
           ${status}
-        </div>`;
+        ${action ? '</button>' : '</div>'}`;
     }).join('');
     const weekDone = ['A', 'B'].filter(s => planSlotInfo(p.title, week, s).done).length;
     return `
@@ -455,13 +455,13 @@ function viewExercise() {
       ${e.sets.length === 0 ? '<p class="muted">Нет подходов</p>' : e.sets.map((s, i) => `
         <div class="swipe-container" data-set-id="${s.id}">
           <button class="delete-action" onclick="event.stopPropagation(); deleteSet('${s.id}', this.closest('.swipe-container'))">Удалить</button>
-          <div class="swipe-content list-item" onclick="handleListItemClick(event, 'editSet', '${s.id}')">
+          <button type="button" class="swipe-content list-item" onclick="handleListItemClick(event, 'editSet', '${s.id}')" aria-label="Редактировать подход ${i + 1}">
             <div class="set-index">${i + 1}</div>
             <div class="list-item-main">
               <div class="list-item-title">${setText(s)}</div>
               ${s.notes ? `<div class="list-item-sub">${escapeHtml(s.notes)}</div>` : ''}
             </div>
-          </div>
+          </button>
         </div>${timerSlotAfterSet(s.id)}
       `).join('')}${timerSlotAtBottom(e)}
       <button class="secondary" onclick="openAddSet()">Добавить подход</button>
