@@ -200,18 +200,33 @@ function openPlanInfo() {
 // повторные переключения и обновление индекса от scroll-событий.
 let progPhaseAnimating = false;
 
+let progPhaseProgrammaticScroll = false;
+let progPhaseProgrammaticTimer = null;
+
 function setProgramPhase(i) {
   haptic(8);
   const carousel = document.getElementById('prog-carousel');
-  const currentIndex = carousel && carousel.clientWidth
-    ? Math.round(carousel.scrollLeft / carousel.clientWidth)
-    : (state.programPhase || 0);
+  const currentIndex = progPhaseProgrammaticScroll
+    ? (state.programPhase || 0)
+    : (carousel && carousel.clientWidth
+      ? Math.round(carousel.scrollLeft / carousel.clientWidth)
+      : (state.programPhase || 0));
   if (i === currentIndex || progPhaseAnimating) return;
   state.programPhase = i;
 
   if (Math.abs(i - currentIndex) === 1) {
-    // Соседние фазы листаются штатной плавной прокруткой.
+    // Во время программной прокрутки не даём промежуточным scroll-событиям
+    // переключать подсветку туда-обратно. Активируем цель один раз.
+    progPhaseProgrammaticScroll = true;
+    if (progPhaseProgrammaticTimer) clearTimeout(progPhaseProgrammaticTimer);
     syncProgCarousel(true);
+    progPhaseProgrammaticTimer = setTimeout(() => {
+      progPhaseProgrammaticScroll = false;
+      progPhaseProgrammaticTimer = null;
+      document.querySelectorAll('.prog-chip').forEach((chip, index) =>
+        chip.classList.toggle('on', index === state.programPhase)
+      );
+    }, 600);
     return;
   }
 
@@ -308,6 +323,9 @@ function syncProgCarousel(smooth) {
 // Свайп по ленте: активной становится фаза, чья страница прошла половину
 // ширины вьюпорта — подсветка чипа перепрыгивает на середине движения
 function onProgCarouselScroll() {
+  // При нажатии на чип scroll-события лишь отражают ход анимации.
+  // Они не должны многократно менять активную фазу.
+  if (progPhaseProgrammaticScroll || progPhaseAnimating) return;
   const c = document.getElementById('prog-carousel');
   if (!c || !c.clientWidth) return;
   const i = Math.round(c.scrollLeft / c.clientWidth);
