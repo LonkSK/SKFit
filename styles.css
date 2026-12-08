@@ -375,13 +375,25 @@ html, body {
   border-radius: 4px;
   background: var(--bg-3);
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 4px;
   font-size: 14px;
   font-weight: 500;
   color: var(--fg-2);
 }
 .calendar-day-number { font-size: 17px; font-weight: 600; line-height: 1; }
+.calendar-training-bar {
+  display: block;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width .15s ease;
+}
+.calendar-training-bar.intensity-1 { width: 10px; }
+.calendar-training-bar.intensity-2 { width: 18px; }
+.calendar-training-bar.intensity-3 { width: 26px; }
 .calendar-workout-choices { display: grid; gap: 8px; }
 .calendar-workout-choice {
   display: flex;
@@ -408,9 +420,7 @@ html, body {
   cursor: pointer;
   box-shadow: none;
 }
-.heatmap-cell.active.intensity-1 { background: rgba(10,132,255,0.18); }
-.heatmap-cell.active.intensity-2 { background: rgba(10,132,255,0.34); }
-.heatmap-cell.active.intensity-3 { background: rgba(10,132,255,0.56); }
+
 .heatmap-cell.active:active {
   opacity: 0.7;
   transform: scale(0.95);
