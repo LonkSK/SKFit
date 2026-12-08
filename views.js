@@ -247,7 +247,9 @@ function viewProgramDetail() {
               </div>
             `).join('')}
           </div>
-          <div class="prog-finisher">
+          <div class="prog-finisher" data-exname="${escapeHtml(w.finisherExercise || '')}" oncontextmenu="return false"
+            ontouchstart="startProgExPreview(event, this, this.dataset.exname)" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)"
+            onmousedown="startProgExPreview(event, this, this.dataset.exname)" onmouseup="endExPreview()" onmouseleave="endExPreview()">
             <div class="prog-finisher-label">Кардио завершение · ${PHASES[pi]}</div>
             <div class="prog-finisher-text">${escapeHtml(w.finishers[pi])}</div>
           </div>
