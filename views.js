@@ -161,9 +161,11 @@ function viewPlan() {
       <div style="width:40px"></div>
     </header>
     <main class="content">
-      ${isPlanInfoDismissed(p.title) ? '' : `
+      ${isPlanInfoDismissed(p.title)
+        ? `<button type="button" class="plan-info-collapsed" onclick="openPlanInfo()" aria-label="Развернуть информацию о программе">ⓘ Инфо</button>`
+        : `
       <div class="prog-hero plan-info">
-        <button class="plan-info-close" onclick="closePlanInfo()" aria-label="Закрыть подсказку">✕</button>
+        <button type="button" class="plan-info-close" onclick="closePlanInfo()" aria-label="Свернуть подсказку">⌄</button>
         <div class="prog-badge">12 недель · пройдено ${doneTotal} из 24</div>
         <p class="prog-about">Тренировки открываются по очереди: каждая следующая — после того, как пройдена предыдущая. Удерживайте название упражнения, чтобы посмотреть технику.</p>
       </div>`}
