@@ -381,6 +381,53 @@ html, body {
   font-weight: 500;
   color: var(--fg-2);
 }
+.heatmap-cell {
+  position: relative;
+  flex-direction: column;
+  gap: 2px;
+}
+.calendar-day-number { line-height: 1; }
+.calendar-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 5px;
+  max-width: 100%;
+}
+.calendar-dot {
+  display: block;
+  width: 4px;
+  height: 4px;
+  flex: 0 0 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.calendar-dot-more {
+  font-size: 8px;
+  line-height: 1;
+  font-weight: 700;
+}
+.calendar-workout-choices { display: grid; gap: 8px; }
+.calendar-workout-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-3);
+  color: var(--fg);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.calendar-workout-choice-main { display: grid; gap: 4px; min-width: 0; }
+.calendar-workout-choice-main strong { overflow-wrap: anywhere; }
+.calendar-workout-choice-main small { color: var(--fg-2); font-size: 12px; }
 .heatmap-cell.active {
   background: var(--accent);
   color: #fff;
