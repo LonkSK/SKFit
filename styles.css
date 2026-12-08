@@ -60,6 +60,15 @@ html, body {
   font-size: 20px; font-weight: 600; margin: 0; flex: 1;
   text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+.header.training-header h1 {
+  min-width: 0;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  padding: 0 8px;
+}
 .header-actions { display: flex; gap: 4px; }
 
 /* Заголовок плана остается по центру независимо от кнопки справа */
@@ -506,7 +515,6 @@ html, body {
 }
 .list-item-main { flex: 1; min-width: 0; }
 .list-item-title { font-weight: 600; margin-bottom: 2px; min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.35;}
-.training-list-title { text-align: center; }
 .list-item-sub { font-size: 13px; color: var(--fg-2); }
 .chevron { color: var(--fg-2); font-size: 22px; }
 

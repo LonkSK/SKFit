@@ -23,7 +23,7 @@ function renderTrainingList(sorted) {
           <button class="delete-action" onclick="event.stopPropagation(); deleteTraining('${t.id}', this.closest('.swipe-container'))">Удалить</button>
           <button type="button" class="swipe-content list-item" onclick="handleListItemClick(event, 'openTraining', '${t.id}')" aria-label="Открыть тренировку: ${escapeHtml(t.title)}">
             <div class="list-item-main">
-              <div class="list-item-title training-list-title">${escapeHtml(t.title)}</div>
+              <div class="list-item-title">${escapeHtml(t.title)}</div>
               <div class="list-item-sub">${formatShortDate(t.date)}${t.bodyWeight ? ` · ${t.bodyWeight} кг` : ''} · ${t.exercises.length} упр.</div>
             </div>
             <div class="chevron">›</div>
@@ -444,7 +444,7 @@ function viewTraining() {
   const t = getCurrentTraining();
   if (!t) { state.view = 'home'; return viewHome(); }
   return `
-    <header class="header">
+    <header class="header training-header">
       <button class="icon-btn" onclick="goBack()">‹</button>
       <h1>${escapeHtml(t.title)}</h1>
       <div style="width:40px"></div>
