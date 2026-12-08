@@ -52,7 +52,7 @@ function buildExAccordion(label, names, currentExNames, isOpen = false) {
         <span class="ex-acc-name">${escapeHtml(label)}</span>
         <span class="ex-acc-count">${available.length}</span>
         <span class="ex-acc-chevron">›</span>
-      </div>
+      </button>
       <div class="ex-acc-body">${rows}</div>
     </div>`;
 }
