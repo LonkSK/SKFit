@@ -123,7 +123,7 @@ function viewPlan() {
           ${action ? `<button type="button" class="${cls}" onclick="${action}">` : `<div class="${cls}"`}>
           <div class="plan-slot-main">
             <div class="plan-slot-name">${escapeHtml(w.name)}</div>
-            <div class="plan-slot-scheme">${escapeHtml(w.rows.map(r => r.schemes[ph]).join(' · '))}${w.finisherExercise ? ' + кардио' : ''}</div>
+            <div class="plan-slot-scheme">${escapeHtml(w.muscles || w.focus || 'Группы мышц указаны в описании программы')}</div>
           </div>
           ${status}
           ${action ? '</button>' : '</div>'}`;
