@@ -933,13 +933,22 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 }
 
 /* --- ЭКРАН ПЛАНА ПРОГРАММЫ (правка 18) --- */
-/* --- ИНФОПЛАШКА ПЛАНА С КРЕСТИКОМ (правка 6) --- */
+/* --- СВОРАЧИВАЕМАЯ ИНФОПЛАШКА ПЛАНА --- */
 .plan-info { position: relative; }
 .plan-info-close {
   position: absolute; top: 4px; right: 4px;
+  display: flex; align-items: center; justify-content: center;
   background: none; border: none; color: var(--fg-2);
-  font-size: 18px; line-height: 1;
-  min-width: 44px; min-height: 44px; padding: 11px;
+  font-size: 22px; line-height: 1;
+  min-width: 44px; min-height: 44px; padding: 10px;
+  cursor: pointer;
+}
+.plan-info-collapsed {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 36px; margin: 0 0 12px; padding: 7px 12px;
+  border: 1px solid var(--border, #333); border-radius: 18px;
+  background: var(--bg-2); color: var(--fg-2);
+  font: inherit; font-size: 13px; font-weight: 600;
   cursor: pointer;
 }
 
