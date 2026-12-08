@@ -253,7 +253,7 @@ function openAddSet(existing) {
       <div class="set-previous-results">
         <div class="set-previous-title">Предыдущая тренировка · ${formatShortDate(prev.date)}</div>
         <div class="set-previous-list">
-          ${prev.sets.map((set, index) => '<div class="set-previous-item"><div class="set-previous-row"><span>Подход ' + (set.setNumber || index + 1) + '</span>' + (set.notes && String(set.notes).trim() ? '<button type="button" class="set-prev-note-mini" aria-expanded="false" onclick="togglePreviousSetNote(this)">Заметка</button>' : '') + '<strong>' + escapeHtml(setText(set)) + '</strong></div>' + (set.notes && String(set.notes).trim() ? '<div class="set-prev-note-text" hidden>' + escapeHtml(String(set.notes).trim()) + '</div>' : '') + '</div>').join('')}
+          ${prev.sets.map((set, index) => '<div class="set-previous-item"><div class="set-previous-row"><span>Подход ' + (set.setNumber || index + 1) + '</span>' + (set.notes && String(set.notes).trim() ? '<button type="button" class="set-prev-note-mini" aria-expanded="false" onclick="togglePreviousSetNote(this)">Заметка</button>' : '<span class="set-prev-note-placeholder" aria-hidden="true"></span>') + '<strong>' + escapeHtml(setText(set)) + '</strong></div>' + (set.notes && String(set.notes).trim() ? '<div class="set-prev-note-text" hidden>' + escapeHtml(String(set.notes).trim()) + '</div>' : '') + '</div>').join('')}
         </div>
       </div>
     ` : ''}
