@@ -89,7 +89,13 @@ function initGestures() {
       c.classList.remove('drag-rep'); c.classList.remove('drag-del');
     });
 
-    activeSwipeElement = e.target.closest('.swipe-content');
+    // Свайп доступен только строкам с реальными действиями
+    // (например, повторить/удалить тренировку). Карточки упражнений
+    // и подходов в готовой программе — статичные и не должны смещаться.
+    const swipeCandidate = e.target.closest('.swipe-content');
+    activeSwipeElement = swipeCandidate && swipeCandidate.closest('.swipe-container')
+      ? swipeCandidate
+      : null;
     if (activeSwipeElement) {
       document.querySelectorAll('.swipe-content.swiped, .swipe-content.swiped-rep').forEach(el => {
         if (el !== activeSwipeElement) { el.classList.remove('swiped'); el.classList.remove('swiped-rep'); }
