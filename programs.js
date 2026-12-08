@@ -213,6 +213,10 @@ function setProgramPhase(i) {
       : (state.programPhase || 0));
   if (i === currentIndex || progPhaseAnimating) return;
   state.programPhase = i;
+  // Подсветка переключается сразу по нажатию, не дожидаясь смены страницы.
+  document.querySelectorAll('.prog-chip').forEach((chip, index) =>
+    chip.classList.toggle('on', index === i)
+  );
 
   if (Math.abs(i - currentIndex) === 1) {
     // Во время программной прокрутки не даём промежуточным scroll-событиям
@@ -223,9 +227,6 @@ function setProgramPhase(i) {
     progPhaseProgrammaticTimer = setTimeout(() => {
       progPhaseProgrammaticScroll = false;
       progPhaseProgrammaticTimer = null;
-      document.querySelectorAll('.prog-chip').forEach((chip, index) =>
-        chip.classList.toggle('on', index === state.programPhase)
-      );
     }, 600);
     return;
   }
@@ -304,9 +305,6 @@ function animateProgramPhase(fromIndex, toIndex) {
     carousel.style.scrollSnapType = '';
     carousel.scrollLeft = width * toIndex;
     progPhaseAnimating = false;
-    document.querySelectorAll('.prog-chip').forEach((chip, index) =>
-      chip.classList.toggle('on', index === toIndex)
-    );
   }, 320);
 }
 
