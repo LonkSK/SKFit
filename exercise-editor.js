@@ -41,7 +41,7 @@ function buildExAccordion(label, names, currentExNames, isOpen = false) {
   for (const n of available) {
     const idx = exPickerNames.push(n) - 1;
     const hint = exerciseMedia[n] ? '<span class="ex-option-hint">ⓘ</span>' : '';
-    rows += `<div class="ex-option" oncontextmenu="return false"
+    rows += `<button type="button" class="ex-option" oncontextmenu="return false"
       ontouchstart="startExPreview(event, this, ${idx})" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)"
       onmousedown="startExPreview(event, this, ${idx})" onmouseup="endExPreview()" onmouseleave="endExPreview()"
       onclick="exOptionClick(${idx})"><span>${escapeHtml(n)}</span>${hint}</div>`;
