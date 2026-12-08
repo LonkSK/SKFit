@@ -268,9 +268,9 @@ html, body {
 }
 .prog-ex-main { flex: 1; min-width: 0; }
 .prog-ex-name { font-size: 14px; font-weight: 600; }
-.prog-ex-alt { font-size: 12px; color: var(--fg-2); margin-top: 2px; }
+.prog-ex-alt { font-size: 13px; color: var(--fg-2); margin-top: 2px; }
 .prog-ex-scheme { font-size: 13px; font-weight: 700; color: var(--fg); white-space: nowrap; }
-.prog-ex-rest { font-size: 12px; color: var(--fg-2); white-space: nowrap; }
+.prog-ex-rest { font-size: 13px; color: var(--fg-2); white-space: nowrap; }
 /* Отклик нажатия на строку упражнения: подсветка в момент касания,
    снимается при отпускании или отмене жеста (свайп/скролл) */
 .prog-ex-row { transition: background .12s ease; }
@@ -280,7 +280,7 @@ html, body {
 .prog-ex-row.prog-ex-pressed { border-top-color: transparent; }
 .prog-ex-row.prog-ex-pressed + .prog-ex-row { border-top-color: transparent; }
 /* Подсказка о долгом тапе — под заголовком каждой тренировки */
-.prog-hint { font-size: 12px; color: var(--fg-2); margin-top: 3px; }
+.prog-hint { font-size: 13px; color: var(--fg-2); margin-top: 3px; }
 
 .prog-finisher {
   margin-top: 4px;
@@ -330,7 +330,7 @@ html, body {
   line-height: 1.2;
 }
 .weight-point-value { font-size: 19px; font-weight: 700; color: var(--fg); }
-.weight-point-date { font-size: 12px; color: var(--fg-2); margin-top: 2px; }
+.weight-point-date { font-size: 13px; color: var(--fg-2); margin-top: 2px; }
 .weight-arrow { color: var(--fg-2); font-size: 15px; }
 .weight-empty { font-size: 14px; color: var(--fg-2); }
 .weight-diff { align-self: flex-end; text-align: right; margin-top: 4px; }
@@ -421,7 +421,7 @@ html, body {
 }
 .calendar-workout-choice-main { display: grid; gap: 4px; min-width: 0; }
 .calendar-workout-choice-main strong { overflow-wrap: anywhere; }
-.calendar-workout-choice-main small { color: var(--fg-2); font-size: 12px; }
+.calendar-workout-choice-main small { color: var(--fg-2); font-size: 13px; }
 .heatmap-cell.active {
   color: var(--fg);
   font-weight: 700;
@@ -953,7 +953,7 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 }
 .plan-week-head:active { background: var(--bg-3); }
 .plan-week-title { font-size: 16px; font-weight: 700; flex: 1; }
-.plan-week-meta { font-size: 12px; color: var(--fg-2); white-space: nowrap; }
+.plan-week-meta { font-size: 13px; color: var(--fg-2); white-space: nowrap; }
 .plan-week-chevron { color: var(--fg-2); font-size: 16px; }
 .plan-week-body { padding: 0 10px 10px; }
 .plan-slot {
@@ -968,7 +968,7 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 }
 .plan-slot-main { flex: 1; min-width: 0; }
 .plan-slot-name { font-weight: 600; font-size: 15px; }
-.plan-slot-scheme { font-size: 12px; color: var(--fg-2); margin-top: 2px; }
+.plan-slot-scheme { font-size: 13px; color: var(--fg-2); margin-top: 2px; }
 .plan-slot-check { color: #32d74b; font-weight: 700; font-size: 18px; }
 .plan-slot-go { color: var(--accent); font-weight: 600; font-size: 13px; white-space: nowrap; }
 .plan-slot-lock { font-size: 13px; }
