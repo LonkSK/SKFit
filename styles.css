@@ -1101,6 +1101,8 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
   background: linear-gradient(135deg, rgba(10,132,255,0.40), rgba(10,132,255,0.12));
   border-color: rgba(10,132,255,0.5);
 }
+.plan-slot.active::before,
+.plan-slot.active::after { content: none !important; display: none !important; }
 .plan-slot.locked { opacity: .45; }
 .plan-slot.locked:active { transform: none; }
 .plan-finished {
