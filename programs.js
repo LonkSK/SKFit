@@ -449,7 +449,7 @@ function startProgramWorkout(wIdx, phIdx, planWeek, planSlot) {
   const training = {
     id: uid(),
     createdAt: new Date().toISOString(),
-    title: formatTitle(`${p.title} - ${w.name}`),
+    title: formatTitle(`${p.title} - Неделя ${planWeek || 1} - ${w.name}`),
     date: localIsoDate(),
     bodyWeight: null,
     exercises: [
