@@ -943,6 +943,28 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
   cursor: pointer;
 }
 
+.plan-phases { display: flex; flex-direction: column; gap: 10px; }
+.plan-phase {
+  background: var(--bg-2);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.plan-phase-head {
+  appearance: none; -webkit-appearance: none;
+  border: 0; width: 100%; min-height: 56px;
+  background: transparent; color: inherit; font: inherit; text-align: left;
+  display: flex; align-items: center; gap: 10px;
+  padding: 14px 16px; cursor: pointer;
+  transition: background .15s ease;
+}
+.plan-phase-head:active { background: var(--bg-3); }
+.plan-phase-title { flex: 1; font-size: 16px; font-weight: 700; }
+.plan-phase-meta { color: var(--fg-2); font-size: 13px; white-space: nowrap; }
+.plan-phase-chevron { color: var(--fg-2); font-size: 16px; }
+.plan-phase-body { padding: 0 8px 8px; }
+.plan-phase-body .plan-week { margin-bottom: 8px; }
+.plan-phase-body .plan-week:last-child { margin-bottom: 0; }
+
 .plan-week {
   background: var(--bg-2);
   border-radius: 12px;
