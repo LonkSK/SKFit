@@ -1052,13 +1052,16 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 }
 .plan-week-head {
   appearance: none; -webkit-appearance: none; border: 0; width: 100%; background: transparent; color: inherit; font: inherit; text-align: left;
-  display: flex; align-items: center; gap: 10px;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto 12px; align-items: center; gap: 10px;
   padding: 14px 16px;
   cursor: pointer;
   transition: background .15s ease;
 }
 .plan-week-head:active { background: var(--bg-3); }
-.plan-week-title { font-size: 16px; font-weight: 700; flex: 1; }
+.plan-week-heading { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.plan-week-title { font-size: 16px; font-weight: 700; }
+.plan-week-guidance { font-size: 12px; line-height: 1.4; color: var(--fg-2); white-space: normal; }
+.plan-week-guidance strong { color: var(--accent); font-weight: 600; }
 .plan-week-meta { font-size: 13px; color: var(--fg-2); white-space: nowrap; }
 .plan-week-chevron { color: var(--fg-2); font-size: 16px; }
 .plan-week-body { padding: 0 10px 10px; }

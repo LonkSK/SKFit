@@ -132,7 +132,10 @@ function viewPlan() {
       return `
         <div class="plan-week${open ? ' open' : ''}">
           <button type="button" class="plan-week-head" onclick="togglePlanWeek(${week})" aria-expanded="${open}" aria-controls="plan-week-body-${week}">
-            <div class="plan-week-title">Неделя ${week}</div>
+            <div class="plan-week-heading">
+              <div class="plan-week-title">Неделя ${week}</div>
+              <div class="plan-week-guidance"><strong>${escapeHtml((p.weekGuidance && p.weekGuidance[week - 1] && p.weekGuidance[week - 1].focus) || 'Плановая нагрузка')}</strong><span> · ${escapeHtml((p.weekGuidance && p.weekGuidance[week - 1] && p.weekGuidance[week - 1].tip) || 'Следуй плану и сохраняй правильную технику.')}</span></div>
+            </div>
             <div class="plan-week-meta">${weekDone === 2 ? 'Готово ✓' : `Пройдено ${weekDone} из 2`}</div>
             <div class="plan-week-chevron">${open ? '▾' : '›'}</div>
           </button>
