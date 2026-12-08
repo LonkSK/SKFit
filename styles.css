@@ -381,33 +381,7 @@ html, body {
   font-weight: 500;
   color: var(--fg-2);
 }
-.heatmap-cell {
-  position: relative;
-  flex-direction: column;
-  gap: 2px;
-}
 .calendar-day-number { font-size: 17px; font-weight: 600; line-height: 1; }
-.calendar-dots {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  min-height: 5px;
-  max-width: 100%;
-}
-.calendar-dot {
-  display: block;
-  width: 4px;
-  height: 4px;
-  flex: 0 0 4px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.calendar-dot-more {
-  font-size: 8px;
-  line-height: 1;
-  font-weight: 700;
-}
 .calendar-workout-choices { display: grid; gap: 8px; }
 .calendar-workout-choice {
   display: flex;
@@ -429,12 +403,14 @@ html, body {
 .calendar-workout-choice-main strong { overflow-wrap: anywhere; }
 .calendar-workout-choice-main small { color: var(--fg-2); font-size: 12px; }
 .heatmap-cell.active {
-  background: var(--accent);
-  color: #fff;
-  font-weight: 800;
+  color: var(--fg);
+  font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(10,132,255,0.4);
+  box-shadow: none;
 }
+.heatmap-cell.active.intensity-1 { background: rgba(10,132,255,0.18); }
+.heatmap-cell.active.intensity-2 { background: rgba(10,132,255,0.34); }
+.heatmap-cell.active.intensity-3 { background: rgba(10,132,255,0.56); }
 .heatmap-cell.active:active {
   opacity: 0.7;
   transform: scale(0.95);
