@@ -244,7 +244,14 @@ function openAddSet(existing) {
   const distanceVal = base.distance != null ? base.distance : '';
   openModal(`
     <h2>${existing ? (isPresetEmpty(existing) ? 'Заполнить подход' : 'Изменить подход') : 'Новый подход'}</h2>
-    ${prev ? `<p class="muted">Прошлый раз (${formatShortDate(prev.date)}): ${prev.sets.map(setText).join(', ')}</p>` : ''}
+    ${prev ? `
+      <div class="set-previous-results">
+        <div class="set-previous-title">Предыдущая тренировка · ${formatShortDate(prev.date)}</div>
+        <div class="set-previous-list">
+          ${prev.sets.map((set, index) => `<div class="set-previous-row"><span>Подход ${index + 1}</span><strong>${escapeHtml(setText(set))}</strong></div>`).join('')}
+        </div>
+      </div>
+    ` : ''}
     <form onsubmit="handleSet(event, '${existing ? existing.id : ''}')">
       ${isRunning ? `
         <label>Дистанция (м)</label>
@@ -252,16 +259,29 @@ function openAddSet(existing) {
       ` : `
         <label>Вес (кг)</label>
         <input name="weight" type="number" step="0.25" inputmode="decimal" value="${weightVal}">
-        <div style="display:flex; gap:6px; margin:10px 0 14px;">
-          <button type="button" onclick="bump(this,1.25)" style="flex:1; padding:8px 0; border:none; border-radius:8px; background:var(--bg-3); color:var(--fg); font-size:13px;">+1,25</button>
-          <button type="button" onclick="bump(this,2.5)" style="flex:1; padding:8px 0; border:none; border-radius:8px; background:var(--bg-3); color:var(--fg); font-size:13px;">+2,5</button>
-          <button type="button" onclick="bump(this,5)" style="flex:1; padding:8px 0; border:none; border-radius:8px; background:var(--bg-3); color:var(--fg); font-size:13px;">+5</button>
+        <div class="set-weight-quick">
+          <button type="button" onclick="bump(this,1)">+1</button>
+          <button type="button" onclick="bump(this,1.25)">+1,25</button>
+          <button type="button" onclick="bump(this,2.5)">+2,5</button>
+          <button type="button" onclick="bump(this,5)">+5</button>
+          <button type="button" onclick="bump(this,10)">+10</button>
         </div>
         <label>Повторения</label>
         <input name="reps" type="number" inputmode="numeric" value="${repsVal}">
+        <div class="set-reps-quick">
+          ${[6,8,10,12,15].map(value => `<button type="button" onclick="chooseSetReps(this,${value})">${value}</button>`).join('')}
+        </div>
       `}
-      <label>Заметка</label>
-      <input name="notes" type="text" value="${escapeHtml(s.notes || '')}" placeholder="необязательно">
+      <div class="set-note-block">
+        <button type="button" class="set-note-toggle${s.notes ? ' has-note' : ''}" aria-expanded="${s.notes ? 'true' : 'false'}" onclick="toggleSetNote(this)">
+          <span class="set-note-icon">☁</span>
+          <span>${s.notes ? 'Заметка к подходу' : 'Добавить заметку'}</span>
+          <span class="set-note-chevron">${s.notes ? '⌃' : '⌄'}</span>
+        </button>
+        <div class="set-note-editor"${s.notes ? '' : ' hidden'}>
+          <textarea name="notes" rows="2" placeholder="Например, самочувствие или техника выполнения">${escapeHtml(s.notes || '')}</textarea>
+        </div>
+      </div>
       <div class="modal-actions">
         <button type="button" onclick="closeModal()">Отмена</button>
         <button type="submit" class="primary">Сохранить</button>
@@ -276,6 +296,25 @@ function bump(btn, delta) {
   if (!input) return;
   const v = parseFloat(input.value) || 0;
   input.value = Math.round((v + delta) * 100) / 100;
+}
+
+function chooseSetReps(btn, value) {
+  const input = btn.closest('form')?.querySelector('input[name=reps]');
+  if (!input) return;
+  input.value = value;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  haptic(8);
+}
+
+function toggleSetNote(btn) {
+  const editor = btn.parentElement.querySelector('.set-note-editor');
+  if (!editor) return;
+  const expanded = btn.getAttribute('aria-expanded') === 'true';
+  btn.setAttribute('aria-expanded', String(!expanded));
+  editor.hidden = expanded;
+  const chevron = btn.querySelector('.set-note-chevron');
+  if (chevron) chevron.textContent = expanded ? '⌄' : '⌃';
+  if (!expanded) editor.querySelector('textarea')?.focus();
 }
 
 function handleSet(ev, editId) {
