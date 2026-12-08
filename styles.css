@@ -1291,6 +1291,30 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   gap: 6px;
   margin: 9px 0 14px;
 }
+
+.set-time-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+.set-time-fields > div { position: relative; min-width: 0; }
+.modal-sheet form .set-time-fields input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding-right: 38px;
+  font-variant-numeric: tabular-nums;
+}
+.set-time-fields span {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--fg-2);
+  font-size: 12px;
+  pointer-events: none;
+}
 .set-weight-quick { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .set-reps-quick { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 8px; }
 .set-weight-quick button, .set-reps-quick button {

@@ -180,8 +180,25 @@ function allExerciseNames() {
   for (const t of state.trainings) for (const e of t.exercises) s.add(e.name);
   return [...s].sort();
 }
+function getExerciseSetType(name) {
+  const exerciseName = String(name || '').trim();
+  if (['Бег', 'Беговая дорожка', 'Велотренажёр', 'Эллиптический тренажёр', 'Гребной тренажёр'].includes(exerciseName)) return 'distance_time';
+  if (exerciseName === 'Планка') return 'weight_time';
+  if (exerciseName === 'Скакалка') return 'reps';
+  return 'weight_reps';
+}
+
+function formatDuration(seconds) {
+  const total = Math.max(0, Math.floor(Number(seconds) || 0));
+  const minutes = Math.floor(total / 60);
+  const restSeconds = total % 60;
+  if (minutes && restSeconds) return `${minutes} мин ${restSeconds} сек`;
+  if (minutes) return `${minutes} мин`;
+  return `${restSeconds} сек`;
+}
+
 function getPreviousSetsForExercise(name, excludeTrainingId) {
-  const hasResult = s => s && (s.weight != null || s.reps != null || s.distance != null);
+  const hasResult = s => s && (s.weight != null || s.reps != null || s.distance != null || s.duration != null);
   const list = [...state.trainings]
     .filter(t => t.id !== excludeTrainingId)
     .sort((a, b) => {
@@ -206,11 +223,13 @@ function getPreviousSetsForExercise(name, excludeTrainingId) {
 }
 
 function setText(s) {
-  if (s.distance != null) return `${s.distance} м`;
-  if (s.weight != null && s.reps != null) return `${s.weight} кг × ${s.reps}`;
-  if (s.weight != null) return `${s.weight} кг`;
-  if (s.reps != null) return `${s.reps} раз`;
-  return '—';
+  const parts = [];
+  if (s.distance != null) parts.push(`${s.distance} м`);
+  if (s.weight != null) parts.push(`${s.weight} кг`);
+  if (s.reps != null) parts.push(`${s.reps} раз`);
+  if (s.duration != null) parts.push(formatDuration(s.duration));
+  if (s.distance == null && s.weight != null && s.reps != null) return `${s.weight} кг × ${s.reps} раз`;
+  return parts.length ? parts.join(' · ') : '—';
 }
 function summarySets(sets) {
   const items = sets.slice(0, 3).map(setText);
