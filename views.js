@@ -459,9 +459,9 @@ function viewTraining() {
       </div>
       <h2 class="section-title">Упражнения</h2>
       ${t.exercises.length === 0 ? '<p class="muted">Нет упражнений. Добавь первое!</p>' : t.exercises.map(e => `
-        ${t.planRef ? '' : `<div class="swipe-container" data-exercise-id="${e.id}">
-          <button class="delete-action" onclick="event.stopPropagation(); deleteExercise('${e.id}', this.closest('.swipe-container'))">Удалить</button>`}
-          <button type="button" class="${t.planRef ? 'list-item' : 'swipe-content list-item'}" data-exname="${escapeHtml(e.name)}" aria-label="Открыть упражнение: ${escapeHtml(e.name)}" oncontextmenu="return false"
+        `<div class="${t.planRef ? 'program-static-row' : 'swipe-container'}" data-exercise-id="${e.id}">
+          ${t.planRef ? '' : `<button class="delete-action" onclick="event.stopPropagation(); deleteExercise('${e.id}', this.closest('.swipe-container'))">Удалить</button>`}
+          <button type="button" class="swipe-content list-item" data-exname="${escapeHtml(e.name)}" aria-label="Открыть упражнение: ${escapeHtml(e.name)}" oncontextmenu="return false"
             ontouchstart="startTrainingExPreview(event, this)" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)"
             onmousedown="startTrainingExPreview(event, this)" onmouseup="endExPreview()" onmouseleave="endExPreview()"
             onclick="handleListItemClick(event, 'openExercise', '${e.id}')">
@@ -471,7 +471,7 @@ function viewTraining() {
             </div>
             <div class="chevron">›</div>
           </button>
-        ${t.planRef ? '' : '</div>'}
+        </div>
       `).join('')}
       ${t.planRef ? '' : '<button class="secondary" onclick="openAddExercise()">Добавить упражнение</button>'}
     </main>
@@ -498,16 +498,16 @@ function viewExercise() {
       ` : ''}
       <h2 class="section-title">Подходы</h2>
       ${e.sets.length === 0 ? '<p class="muted">Нет подходов</p>' : e.sets.map((s, i) => `
-        ${t.planRef ? '' : `<div class="swipe-container" data-set-id="${s.id}">
-          <button class="delete-action" onclick="event.stopPropagation(); deleteSet('${s.id}', this.closest('.swipe-container'))">Удалить</button>`}
-          <button type="button" class="${t.planRef ? 'list-item' : 'swipe-content list-item'}" onclick="handleListItemClick(event, 'editSet', '${s.id}')" aria-label="Редактировать подход ${i + 1}">
+        `<div class="${t.planRef ? 'program-static-row' : 'swipe-container'}" data-set-id="${s.id}">
+          ${t.planRef ? '' : `<button class="delete-action" onclick="event.stopPropagation(); deleteSet('${s.id}', this.closest('.swipe-container'))">Удалить</button>`}
+          <button type="button" class="swipe-content list-item" onclick="handleListItemClick(event, 'editSet', '${s.id}')" aria-label="Редактировать подход ${i + 1}">
             <div class="set-index">${i + 1}</div>
             <div class="list-item-main">
               <div class="list-item-title">${setText(s)}</div>
               ${s.notes ? `<div class="list-item-sub">${escapeHtml(s.notes)}</div>` : ''}
             </div>
           </button>
-        ${t.planRef ? '' : '</div>'}${timerSlotAfterSet(s.id)}
+        </div>${timerSlotAfterSet(s.id)}
       `).join('')}${timerSlotAtBottom(e)}
       ${t.planRef ? '' : '<button class="secondary" onclick="openAddSet()">Добавить подход</button>'}
       <!-- Правка 23: облачко «Как делать упражнение» — тап открывает то же превью техники, что и долгий тап в списках -->
