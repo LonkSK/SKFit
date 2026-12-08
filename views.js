@@ -83,49 +83,75 @@ function viewPlan() {
   const active = planActiveSlot(p.title);
   const doneTotal = planDoneCount(p.title);
 
-  // при первом входе сразу раскрыта неделя с активной тренировкой
-  if (state.planOpenWeek === undefined && active) state.planOpenWeek = active.week;
+  // При первом входе открываем фазу и неделю с ближайшей незавершённой тренировкой.
+  if (state.planOpenWeek === undefined) {
+    const currentWeek = active ? active.week : 12;
+    state.planOpenWeek = currentWeek;
+    state.planOpenPhase = Math.min(2, Math.floor((currentWeek - 1) / 4));
+  }
+  if (state.planOpenPhase === undefined) {
+    const currentWeek = active ? active.week : (state.planOpenWeek || 12);
+    state.planOpenPhase = Math.min(2, Math.floor((currentWeek - 1) / 4));
+  }
 
-  const weeksHtml = Array.from({ length: 12 }, (_, i) => i + 1).map(week => {
-    const open = state.planOpenWeek === week;
-    const slots = ['A', 'B'].map(slot => {
-      const info = planSlotInfo(p.title, week, slot);
-      const w = p.workouts[slot === 'A' ? 0 : 1];
-      const ph = Math.min(2, Math.floor((week - 1) / 4));
-      const isActive = active && active.week === week && active.slot === slot;
-      let cls = 'plan-slot', status = '';
-      if (info.done) {
-        cls += ' done';
-        status = '<span class="plan-slot-check">✓</span>';
-      } else if (isActive) {
-        cls += ' active';
-        status = '<span class="plan-slot-go">Начать ›</span>';
-      } else {
-        cls += ' locked';
-        status = '<span class="plan-slot-lock">🔒</span>';
-      }
-      const action = info.done && info.current
-        ? `openTraining('${info.current.id}')`
-        : isActive ? `startPlanSlot(${week}, '${slot}')` : '';
-      return `
-        ${action ? `<button type="button" class="${cls}" onclick="${action}">` : `<div class="${cls}"`}>
+  const phasesHtml = PHASES.map((phaseTitle, phaseIndex) => {
+    const phaseOpen = state.planOpenPhase === phaseIndex;
+    const firstWeek = phaseIndex * 4 + 1;
+    const lastWeek = firstWeek + 3;
+    const weeksHtml = Array.from({ length: 4 }, (_, i) => firstWeek + i).map(week => {
+      const open = state.planOpenWeek === week;
+      const slots = ['A', 'B'].map(slot => {
+        const info = planSlotInfo(p.title, week, slot);
+        const w = p.workouts[slot === 'A' ? 0 : 1];
+        const ph = phaseIndex;
+        const isActive = active && active.week === week && active.slot === slot;
+        let cls = 'plan-slot', status = '';
+        if (info.done) {
+          cls += ' done';
+          status = '<span class="plan-slot-check">✓</span>';
+        } else if (isActive) {
+          cls += ' active';
+          status = '<span class="plan-slot-go">Начать ›</span>';
+        } else {
+          cls += ' locked';
+          status = '<span class="plan-slot-lock">🔒</span>';
+        }
+        const action = info.done && info.current
+          ? `openTraining('${info.current.id}')`
+          : isActive ? `startPlanSlot(${week}, '${slot}')` : '';
+        return `
+          ${action ? `<button type="button" class="${cls}" onclick="${action}">` : `<div class="${cls}"`}>
           <div class="plan-slot-main">
             <div class="plan-slot-name">${escapeHtml(w.name)}</div>
             <div class="plan-slot-scheme">${escapeHtml(w.rows.map(r => r.schemes[ph]).join(' · '))}${w.finisherExercise ? ' + кардио' : ''}</div>
           </div>
           ${status}
-        ${action ? '</button>' : '</div>'}`;
+          ${action ? '</button>' : '</div>'}`;
+      }).join('');
+      const weekDone = ['A', 'B'].filter(slot => planSlotInfo(p.title, week, slot).done).length;
+      return `
+        <div class="plan-week${open ? ' open' : ''}">
+          <button type="button" class="plan-week-head" onclick="togglePlanWeek(${week})" aria-expanded="${open}" aria-controls="plan-week-body-${week}">
+            <div class="plan-week-title">Неделя ${week}</div>
+            <div class="plan-week-meta">${weekDone === 2 ? 'Готово ✓' : `Пройдено ${weekDone} из 2`}</div>
+            <div class="plan-week-chevron">${open ? '▾' : '›'}</div>
+          </button>
+          <div class="plan-week-body" id="plan-week-body-${week}"${open ? '' : ' hidden'}>${slots}</div>
+        </div>`;
     }).join('');
-    const weekDone = ['A', 'B'].filter(s => planSlotInfo(p.title, week, s).done).length;
+    const phaseDone = Array.from({ length: 4 }, (_, i) => firstWeek + i)
+      .reduce((sum, week) => sum + ['A', 'B'].filter(slot => planSlotInfo(p.title, week, slot).done).length, 0);
     return `
-      <div class="plan-week${open ? ' open' : ''}">
-        <button type="button" class="plan-week-head" onclick="togglePlanWeek(${week})" aria-expanded="${open}" aria-controls="plan-week-body-${week}">
-          <div class="plan-week-title">Неделя ${week}</div>
-          <div class="plan-week-meta">${weekDone === 2 ? 'Готово ✓' : `Пройдено ${weekDone} из 2`}</div>
-          <div class="plan-week-chevron">${open ? '▾' : '›'}</div>
+      <section class="plan-phase${phaseOpen ? ' open' : ''}">
+        <button type="button" class="plan-phase-head" onclick="togglePlanPhase(${phaseIndex})" aria-expanded="${phaseOpen}" aria-controls="plan-phase-body-${phaseIndex}">
+          <span class="plan-phase-title">${escapeHtml(phaseTitle)}</span>
+          <span class="plan-phase-meta">${phaseDone} из 8</span>
+          <span class="plan-phase-chevron">${phaseOpen ? '▾' : '›'}</span>
         </button>
-        <div class="plan-week-body" id="plan-week-body-${week}"${open ? '' : ' hidden'}>${slots}</div>
-      </div>`;
+        <div class="plan-phase-body" id="plan-phase-body-${phaseIndex}"${phaseOpen ? '' : ' hidden'}>
+          ${weeksHtml}
+        </div>
+      </section>`;
   }).join('');
 
   return `
@@ -141,7 +167,7 @@ function viewPlan() {
         <div class="prog-badge">12 недель · пройдено ${doneTotal} из 24</div>
         <p class="prog-about">Тренировки открываются по очереди: каждая следующая — после того, как пройдена предыдущая. Удерживайте название упражнения, чтобы посмотреть технику.</p>
       </div>`}
-      ${weeksHtml}
+      <div class="plan-phases">${phasesHtml}</div>
       ${doneTotal === 24 ? '<div class="plan-finished">Программа пройдена целиком — отличная работа!</div>' : ''}
     </main>`;
 }
