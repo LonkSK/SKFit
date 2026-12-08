@@ -37,31 +37,25 @@ function calPanelHtml(year, month, trainingIndex) {
     return { days, active, isNow };
   };
   const prevM = monthInfo(-1), nextM = monthInfo(1);
-  const renderDots = (ids) => {
-    if (!ids || !ids.length) return '';
-    const dots = ids.slice(0, 4).map(() => '<span class="calendar-dot"></span>').join('');
-    const extra = ids.length > 4 ? `<span class="calendar-dot-more">+${ids.length - 4}</span>` : '';
-    return `<span class="calendar-dots">${dots}${extra}</span>`;
-  };
   const dimCell = (day, info, delta) => {
     const ids = info.active[day] || [];
     let cls = 'heatmap-cell dim';
-    if (ids.length) cls += ' active';
+    if (ids.length) cls += ` active intensity-${Math.min(ids.length, 3)}`;
     if (info.isNow && day === todayDay) cls += ' today';
     const date = `${new Date(year, month + delta, 1).getFullYear()}-${String(new Date(year, month + delta, 1).getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
     const onClick = ids.length ? ` onclick="calOpenAdjacent(${delta}, '${date}')"` : '';
-    return `<div class="${cls}"${onClick}><span class="calendar-day-number">${day}</span>${renderDots(ids)}</div>`;
+    return `<div class="${cls}"${onClick}><span class="calendar-day-number">${day}</span></div>`;
   };
   for (let i = 0; i < offset; i++) html += dimCell(prevM.days - offset + 1 + i, prevM, -1);
   for (let day = 1; day <= daysInMonth; day++) {
     const dayTrainings = activeDates[day] || [];
     const isToday = isCurrentMonth && day === todayDay;
     let cls = 'heatmap-cell';
-    if (dayTrainings.length) cls += ' active';
+    if (dayTrainings.length) cls += ` active intensity-${Math.min(dayTrainings.length, 3)}`;
     if (isToday) cls += ' today';
     const date = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
     const onClick = dayTrainings.length ? ` onclick="openCalendarWorkouts('${date}')"` : '';
-    html += `<div class="${cls}"${onClick}><span class="calendar-day-number">${day}</span>${renderDots(dayTrainings)}</div>`;
+    html += `<div class="${cls}"${onClick}><span class="calendar-day-number">${day}</span></div>`;
   }
   // Добивка до полных 42 ячеек (6 недель): все месяцы рендерятся
   // одной высоты, поэтому виджет не прыгает при перелистывании
