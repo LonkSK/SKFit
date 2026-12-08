@@ -198,8 +198,15 @@ function openPlanInfo() {
 
 function setProgramPhase(i) {
   haptic(8);
+  const carousel = document.getElementById('prog-carousel');
+  const currentIndex = carousel && carousel.clientWidth
+    ? Math.round(carousel.scrollLeft / carousel.clientWidth)
+    : (state.programPhase || 0);
   state.programPhase = i;
-  syncProgCarousel(true);
+  // Между соседними фазами оставляем плавное перелистывание.
+  // При переходе через одну или несколько фаз сразу ставим нужную страницу,
+  // чтобы промежуточные фазы не пролетали перед глазами.
+  syncProgCarousel(Math.abs(i - currentIndex) === 1);
 }
 
 // Синхронизация карусели фаз: мгновенно при открытии экрана, плавно по тапу
