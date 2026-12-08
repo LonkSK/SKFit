@@ -19,6 +19,11 @@ button:disabled { opacity: .5; transform: none; filter: none; }
   --accent: #0a84ff;
   --danger: #ff453a;
   --border: #38383a;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -86,8 +91,8 @@ html, body {
 .stats-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-bottom: 16px;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
 }
 .stat-card {
   appearance: none; -webkit-appearance: none; border: 0; width: 100%; color: inherit; font: inherit; text-align: inherit;
@@ -135,16 +140,16 @@ html, body {
   appearance: none; -webkit-appearance: none; border: 0; width: 100%; color: inherit; font: inherit;
   background: var(--bg-2);
   border-radius: 12px;
-  padding: 16px;
-  margin-bottom: 16px;
+  padding: var(--space-4);
+  margin-bottom: var(--space-4);
   cursor: pointer;
   text-align: center;
   transition: background .15s ease, transform .08s ease;
 }
 .active-programs-card:active { background: var(--bg-3); transform: scale(0.98); }
 .apc-title { font-size: 12px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; color: var(--fg-2); }
-.apc-name { font-size: 17px; font-weight: 700; margin-top: 10px; }
-.apc-track { display: flex; gap: 3px; margin-top: 12px; }
+.apc-name { font-size: 17px; font-weight: 700; margin-top: var(--space-2); }
+.apc-track { display: flex; gap: 3px; margin-top: var(--space-3); }
 .apc-seg { flex: 1; height: 4px; border-radius: 2px; background: var(--bg-3); }
 .apc-seg.done { background: var(--accent); }
 .apc-empty { font-size: 14px; color: var(--fg-2); margin-top: 8px; }
@@ -152,7 +157,7 @@ html, body {
 /* --- ЭКРАНЫ ПРОГРАММ --- */
 /* Разделы — гармошкой: тап по шапке раскрывает список программ раздела,
    повторный тап сворачивает */
-.program-sections { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+.program-sections { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-4); }
 .program-section {
   appearance: none; -webkit-appearance: none; display: block; border: 0; width: 100%; padding: 0; color: inherit; font: inherit; text-align: left;
   background: var(--bg-2);
@@ -175,7 +180,7 @@ html, body {
 .prog-acc-chevron { color: var(--fg-2); font-size: 18px; transition: transform .2s ease; }
 .program-section.open .prog-acc-chevron { transform: rotate(90deg); }
 .program-section-body { padding: 0 10px 10px; }
-.program-section-body .program-card { background: var(--bg-3); margin-bottom: 8px; }
+.program-section-body .program-card { background: var(--bg-3); margin-bottom: var(--space-2); }
 .program-section-body .program-card:last-child { margin-bottom: 0; }
 
 /* Карточка программы в списке */
@@ -184,7 +189,7 @@ html, body {
   background: var(--bg-2);
   border-radius: 12px;
   padding: 16px;
-  margin-bottom: 10px;
+  margin-bottom: var(--space-2);
   cursor: pointer;
   transition: background .15s ease, transform .08s ease;
 }
@@ -199,7 +204,7 @@ html, body {
   border: 1px solid rgba(10,132,255,0.35);
   border-radius: 14px;
   padding: 16px;
-  margin-bottom: 16px;
+  margin-bottom: var(--space-4);
 }
 .prog-badge {
   display: inline-block;
@@ -214,7 +219,7 @@ html, body {
   background: var(--bg-2);
   border-radius: 12px;
   padding: 16px;
-  margin-bottom: 12px;
+  margin-bottom: var(--space-4);
 }
 .prog-block-title { font-size: 16px; font-weight: 700; margin-bottom: 12px; }
 
@@ -233,7 +238,7 @@ html, body {
 .prog-struct-dur { font-size: 13px; color: var(--accent); white-space: nowrap; }
 .prog-struct-desc { font-size: 13px; color: var(--fg-2); }
 
-.prog-phase-block { margin-bottom: 12px; }
+.prog-phase-block { margin-bottom: var(--space-4); }
 .prog-phase-chips { display: flex; gap: 6px; }
 
 /* Карусель фаз: страницы стоят бок о бок в горизонтальной ленте,
@@ -269,7 +274,7 @@ html, body {
 }
 .prog-chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 
-.prog-workout-head { margin-bottom: 10px; }
+.prog-workout-head { margin-bottom: var(--space-2); }
 .prog-workout-name { font-size: 17px; font-weight: 700; }
 .prog-workout-focus { font-size: 13px; color: var(--accent); margin-top: 2px; }
 
@@ -357,9 +362,9 @@ html, body {
 /* --- КАЛЕНДАРЬ --- */
 .heatmap-card {
   background: var(--bg-2);
-  padding: 12px;
+  padding: var(--space-3);
   border-radius: 12px;
-  margin-bottom: 24px;
+  margin-bottom: var(--space-6);
 }
 .calendar-header {
   display: flex;
@@ -508,7 +513,7 @@ html, body {
   position: relative;
   overflow: hidden;
   border-radius: 12px;
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
   background: var(--bg);
 }
 /* Статичная строка упражнения/подхода в готовой программе сохраняет
@@ -517,7 +522,7 @@ html, body {
   position: relative;
   overflow: hidden;
   border-radius: 12px;
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
   background: var(--bg);
 }
 /* Заливка действия на всю ширину строки, позади плашки: видимой границей
@@ -627,11 +632,11 @@ html, body {
   font-size: 13px; font-weight: 600; color: var(--fg-2);
   flex-shrink: 0;
 }
-.info-card { background: var(--bg-2); border-radius: 12px; padding: 4px 16px; margin-bottom: 16px; }
+.info-card { background: var(--bg-2); border-radius: 12px; padding: 4px var(--space-4); margin-bottom: var(--space-4); }
 .info-row { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--border); gap: 12px; }
 .info-row:last-child { border-bottom: none; }
 .info-row input { background: none; border: none; color: var(--fg); font-size: 16px; text-align: right; flex: 1; outline: none; min-width: 0; font-family: inherit; }
-.section-title { font-size: 13px; text-transform: uppercase; color: var(--fg-2); margin: 24px 0 8px; font-weight: 600; letter-spacing: 0.5px; }
+.section-title { font-size: 13px; text-transform: uppercase; color: var(--fg-2); margin: var(--space-6) 0 var(--space-2); font-weight: 600; letter-spacing: 0.5px; }
 .primary, .secondary, .fab { font-family: inherit; font-size: 16px; font-weight: 600; border: none; cursor: pointer; padding: 14px 20px; border-radius: 12px; min-height: 48px; }
 .primary { background: var(--accent); color: #fff; width: 100%; margin-top: 16px; }
 .secondary { background: var(--bg-3); color: var(--accent); width: 100%; margin-top: 8px; }
@@ -653,7 +658,7 @@ html, body {
 .modal-sheet form label { display: block; font-size: 13px; color: var(--fg-2); margin: 12px 0 6px; text-transform: uppercase; font-weight: 600; }
 .modal-sheet form input, .modal-sheet form textarea, .modal-sheet form select { width: 100%; background: var(--bg-3); color: var(--fg); border: none; border-radius: 10px; padding: 12px; font-size: 16px; font-family: inherit; }
 .modal-sheet form input:focus, .modal-sheet form textarea:focus, .modal-sheet form select:focus { outline: 2px solid var(--accent); }
-.modal-actions { display: flex; gap: 8px; margin-top: 20px; }
+.modal-actions { display: flex; gap: var(--space-2); margin-top: var(--space-4); }
 .modal-actions button { flex: 1; padding: 14px; border-radius: 10px; border: none; font-size: 16px; font-weight: 600; font-family: inherit; background: var(--bg-3); color: var(--fg); cursor: pointer; }
 .modal-actions button.primary { background: var(--accent); color: #fff; margin: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
@@ -678,7 +683,7 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
    упражнения внутри — плоские строки с тонкими разделителями,
    как в настройках iOS. Открыта не более одной секции за раз;
    шторка растёт до max-height (90vh). */
-.ex-acc { margin-bottom: 10px; border-radius: 12px; background: transparent; transition: background .25s ease; }
+.ex-acc { margin-bottom: var(--space-2); border-radius: 12px; background: transparent; transition: background .25s ease; }
 .ex-acc-header {
   display: flex; align-items: center; gap: 8px;
   padding: 13px 14px;
@@ -769,7 +774,7 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 .ex-desc-sec li { font-size: 13px; color: var(--fg-2); line-height: 1.45; margin-bottom: 4px; }
 .ex-desc-sec li strong, .ex-preview-desc strong { color: var(--fg); font-weight: 600; }
 
-.ex-preview-actions { display: flex; gap: 8px; margin-top: 14px; }
+.ex-preview-actions { display: flex; gap: var(--space-2); margin-top: var(--space-4); }
 .ex-preview-actions button { flex: 1; padding: 12px; border-radius: 10px; border: none; font-size: 15px; font-weight: 600; font-family: inherit; cursor: pointer; }
 .ex-preview-add { background: var(--accent); color: #fff; }
 .ex-preview-cancel { background: var(--bg-2); color: var(--fg); }
@@ -978,7 +983,7 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
   cursor: pointer;
 }
 
-.plan-phases { display: flex; flex-direction: column; gap: 10px; }
+.plan-phases { display: flex; flex-direction: column; gap: var(--space-2); }
 .plan-phase {
   background: var(--bg-2);
   border-radius: 12px;
@@ -997,13 +1002,13 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 .plan-phase-meta { color: var(--fg-2); font-size: 13px; white-space: nowrap; }
 .plan-phase-chevron { color: var(--fg-2); font-size: 16px; }
 .plan-phase-body { padding: 0 8px 8px; }
-.plan-phase-body .plan-week { margin-bottom: 8px; }
+.plan-phase-body .plan-week { margin-bottom: var(--space-2); }
 .plan-phase-body .plan-week:last-child { margin-bottom: 0; }
 
 .plan-week {
   background: var(--bg-2);
   border-radius: 12px;
-  margin-bottom: 10px;
+  margin-bottom: var(--space-2);
   overflow: hidden;
 }
 .plan-week-head {
@@ -1070,7 +1075,7 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
   border: 1px solid rgba(10,132,255,0.35);
   border-radius: 14px;
   padding: 12px;
-  margin-bottom: 10px;
+  margin-bottom: var(--space-2);
   overflow: hidden;
   animation: rest-in .25s ease;
   transition: background .3s ease, border-color .3s ease;
@@ -1138,7 +1143,7 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 .ex-howto-btn {
   display: block;
   width: fit-content;
-  margin: 12px auto 0;
+  margin: var(--space-3) auto 0;
   padding: 12px 18px;
   min-height: 44px;
   background: var(--bg-3);
