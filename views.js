@@ -119,14 +119,21 @@ function viewPlan() {
         const action = info.done && info.current
           ? `openTraining('${info.current.id}')`
           : isActive ? `startPlanSlot(${week}, '${slot}')` : '';
+        const activeCard = isActive && !info.done;
+        const openTag = activeCard
+          ? `<div class="${cls}" role="button" tabindex="0" onclick="${action}" onkeydown="if(event.key === 'Enter' || event.key === ' '){event.preventDefault(); ${action}}">`
+          : action
+            ? `<button type="button" class="${cls}" onclick="${action}">`
+            : `<div class="${cls}">`;
+        const closeTag = activeCard ? '</div>' : action ? '</button>' : '</div>';
         return `
-          ${action ? `<button type="button" class="${cls}" onclick="${action}">` : `<div class="${cls}"`}>
-          <div class="plan-slot-main">
-            <div class="plan-slot-name">Тренировка ${slot === 'A' ? 'А' : 'Б'}</div>
-            <div class="plan-slot-scheme">${escapeHtml(w.muscles || w.focus || 'Группы мышц указаны в описании программы')}</div>
-          </div>
-          ${status}
-          ${action ? '</button>' : '</div>'}`;
+          ${openTag}
+            <div class="plan-slot-main">
+              <div class="plan-slot-name">Тренировка ${slot === 'A' ? 'А' : 'Б'}</div>
+              <div class="plan-slot-scheme">${escapeHtml(w.muscles || w.focus || 'Группы мышц указаны в описании программы')}</div>
+            </div>
+            ${status}
+          ${closeTag}`;
       }).join('');
       const weekDone = ['A', 'B'].filter(slot => planSlotInfo(p.title, week, slot).done).length;
       return `
