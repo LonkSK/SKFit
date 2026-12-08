@@ -136,8 +136,25 @@ function planDoneCount(programTitle) {
 
 function openPlanScreen() {
   haptic(12);
-  state.planOpenWeek = undefined; // undefined — при входе раскроется неделя с активной тренировкой
+  state.planOpenWeek = undefined; // viewPlan определит актуальную неделю
+  state.planOpenPhase = undefined;
   state.view = 'plan';
+  render();
+  requestAnimationFrame(() => window.scrollTo(0, 0));
+}
+
+function togglePlanPhase(phase) {
+  haptic(12);
+  if (state.planOpenPhase === phase) {
+    state.planOpenPhase = null;
+  } else {
+    state.planOpenPhase = phase;
+    const firstWeek = phase * 4 + 1;
+    const lastWeek = firstWeek + 3;
+    if (state.planOpenWeek < firstWeek || state.planOpenWeek > lastWeek) {
+      state.planOpenWeek = firstWeek;
+    }
+  }
   render();
 }
 
