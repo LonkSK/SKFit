@@ -1100,3 +1100,18 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
   appearance: none; -webkit-appearance: none;
   border: 0; width: 100%; color: inherit; font: inherit; text-align: left;
 }
+
+
+/* Сброс нативного оформления для карточек, ставших семантическими кнопками. */
+.ex-option, .ex-acc-header {
+  appearance: none; -webkit-appearance: none;
+  border: 0; width: 100%; color: inherit; font: inherit; text-align: left;
+}
+.ex-option { min-height: 44px; }
+.ex-acc-header { min-height: 48px; }
+.workout-preview-open {
+  appearance: none; -webkit-appearance: none;
+  display: block; width: 100%; padding: 0;
+  border: 0; background: transparent; color: inherit;
+  font: inherit; text-align: left;
+}
