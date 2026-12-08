@@ -18,7 +18,7 @@ function openWorkoutPreview(id) {
         </div>
       </div>
       <p style="text-align:center; color:var(--accent); margin-top:24px; font-weight:600;">Нажмите, чтобы открыть полностью ›</p>
-    </div>
+    </button>
   `;
   openModal(content);
 }
