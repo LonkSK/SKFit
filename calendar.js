@@ -43,9 +43,10 @@ function calPanelHtml(year, month, trainingIndex) {
     if (ids.length) cls += ` active intensity-${Math.min(ids.length, 3)}`;
     if (info.isNow && day === todayDay) cls += ' today';
     const date = `${new Date(year, month + delta, 1).getFullYear()}-${String(new Date(year, month + delta, 1).getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    const onClick = ids.length ? ` onclick="calOpenAdjacent(${delta}, '${date}')"` : '';
-    const marker = ids.length ? `<span class="calendar-training-bar intensity-${Math.min(ids.length, 3)}"></span>` : '';
-    return `<div class="${cls}"${onClick}><span class="calendar-day-number">${day}</span>${marker}</div>`;
+    const marker = ids.length ? `<span class="calendar-training-bar intensity-${Math.min(ids.length, 3)}" aria-hidden="true"></span>` : '';
+    return ids.length
+      ? `<button type="button" class="${cls}" onclick="calOpenAdjacent(${delta}, '${date}')" aria-label="${day} число, тренировок: ${ids.length}"><span class="calendar-day-number">${day}</span>${marker}</button>`
+      : `<div class="${cls}" aria-hidden="true"><span class="calendar-day-number">${day}</span></div>`;
   };
   for (let i = 0; i < offset; i++) html += dimCell(prevM.days - offset + 1 + i, prevM, -1);
   for (let day = 1; day <= daysInMonth; day++) {
@@ -55,9 +56,10 @@ function calPanelHtml(year, month, trainingIndex) {
     if (dayTrainings.length) cls += ` active intensity-${Math.min(dayTrainings.length, 3)}`;
     if (isToday) cls += ' today';
     const date = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    const onClick = dayTrainings.length ? ` onclick="openCalendarWorkouts('${date}')"` : '';
-    const marker = dayTrainings.length ? `<span class="calendar-training-bar intensity-${Math.min(dayTrainings.length, 3)}"></span>` : '';
-    html += `<div class="${cls}"${onClick}><span class="calendar-day-number">${day}</span>${marker}</div>`;
+    const marker = dayTrainings.length ? `<span class="calendar-training-bar intensity-${Math.min(dayTrainings.length, 3)}" aria-hidden="true"></span>` : '';
+    html += dayTrainings.length
+      ? `<button type="button" class="${cls}" onclick="openCalendarWorkouts('${date}')" aria-label="${day} число, тренировок: ${dayTrainings.length}"><span class="calendar-day-number">${day}</span>${marker}</button>`
+      : `<div class="${cls}"${isToday ? ' aria-label="Сегодня"' : ' aria-hidden="true"'}><span class="calendar-day-number">${day}</span></div>`;
   }
   // Добивка до полных 42 ячеек (6 недель): все месяцы рендерятся
   // одной высоты, поэтому виджет не прыгает при перелистывании
