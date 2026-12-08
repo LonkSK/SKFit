@@ -1103,6 +1103,12 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 }
 .plan-slot.active::before,
 .plan-slot.active::after { content: none !important; display: none !important; }
+/* На случай, если карточка отображается как summary в ранее загруженной разметке:
+   убираем встроенный маркер раскрытия браузера слева от названия. */
+.plan-slot { list-style: none; }
+.plan-slot::marker { content: '' !important; }
+.plan-slot::-webkit-details-marker { display: none !important; }
+summary.plan-slot { display: block; }
 .plan-slot.locked { opacity: .45; }
 .plan-slot.locked:active { transform: none; }
 .plan-finished {
