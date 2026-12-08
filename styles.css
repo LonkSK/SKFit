@@ -1045,7 +1045,8 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 .plan-phase-body .plan-week:last-child { margin-bottom: 0; }
 
 .plan-week {
-  background: var(--bg-2);
+  background: var(--bg-3);
+  border: 1px solid var(--border);
   border-radius: 12px;
   margin-bottom: var(--space-2);
   overflow: hidden;
@@ -1057,13 +1058,14 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
   cursor: pointer;
   transition: background .15s ease;
 }
-.plan-week-head:active { background: var(--bg-3); }
-.plan-week-heading { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; width: 100%; }
+.plan-week-head:active { background: rgba(255,255,255,0.04); }
+.plan-week.open .plan-week-head { background: rgba(255,255,255,0.025); }
+.plan-week-heading { display: flex; flex-direction: column; align-items: stretch; gap: 7px; min-width: 0; width: 100%; }
 .plan-week-title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; }
 .plan-week-title { font-size: 16px; font-weight: 700; }
-.plan-week-guidance { font-size: 16px; line-height: 1.3; color: var(--accent); font-weight: 600; text-align: right; }
-.plan-week-tip { width: 100%; font-size: 12px; line-height: 1.4; color: var(--fg-2); white-space: normal; text-align: left; }
-.plan-week-meta { width: 100%; font-size: 13px; color: var(--fg-2); white-space: nowrap; text-align: center; }
+.plan-week-guidance { font-size: 16px; line-height: 1.3; color: var(--accent); font-weight: 400; text-align: right; }
+.plan-week-tip { width: 100%; font-size: 14px; line-height: 1.45; color: var(--fg-2); white-space: normal; text-align: left; }
+.plan-week-meta { width: 100%; font-size: 15px; line-height: 1.35; color: var(--fg-2); white-space: nowrap; text-align: center; }
 .plan-week-chevron { color: var(--fg-2); font-size: 16px; }
 .plan-week-body { padding: 0 10px 10px; }
 .plan-slot {
