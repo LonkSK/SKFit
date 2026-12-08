@@ -234,5 +234,5 @@ function nextSetFromTimer() {
 
 // Заготовленная строка из плана, ещё не заполненная цифрами
 function isPresetEmpty(s) {
-  return s && s.weight == null && s.reps == null && s.distance == null;
+  return s && s.weight == null && s.reps == null && s.distance == null && s.duration == null;
 }

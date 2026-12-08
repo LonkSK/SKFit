@@ -240,13 +240,19 @@ function openAddSet(existing) {
   const previousSet = prev && prev.sets.find(set => set.setNumber === currentSetNumber);
   const previousNote = previousSet && typeof previousSet.notes === 'string' ? previousSet.notes.trim() : '';
   const s = existing || {};
-  const isRunning = e.name === 'Бег';
+  const setType = getExerciseSetType(e.name);
   const firstPrev = prev && prev.sets.length ? prev.sets[0] : null;
   const lastSet = existing ? null : getLastSetOfCurrentExercise();
   const base = existing || lastSet || firstPrev || {};
   const weightVal = base.weight != null ? base.weight : '';
   const repsVal = base.reps != null ? base.reps : '';
   const distanceVal = base.distance != null ? base.distance : '';
+  const durationMinutesVal = base.duration != null ? Math.floor(base.duration / 60) : '';
+  const durationSecondsVal = base.duration != null ? base.duration % 60 : '';
+  const showWeight = setType === 'weight_reps' || setType === 'weight_time';
+  const showReps = setType === 'weight_reps' || setType === 'reps';
+  const showDistance = setType === 'distance_time';
+  const showDuration = setType === 'distance_time' || setType === 'weight_time';
   openModal(`
     <h2>${existing ? (isPresetEmpty(existing) ? 'Заполнить подход' : 'Изменить подход') : 'Новый подход'}</h2>
     ${prev ? `
@@ -258,25 +264,39 @@ function openAddSet(existing) {
       </div>
     ` : ''}
     <form onsubmit="handleSet(event, '${existing ? existing.id : ''}')">
-      ${isRunning ? `
+      ${showDistance ? `
         <label>Дистанция (м)</label>
-        <input name="distance" type="number" step="50" inputmode="numeric" value="${distanceVal}">
-      ` : `
-        <label>Вес (кг)</label>
-        <input name="weight" type="number" step="0.25" inputmode="decimal" value="${weightVal}">
-        <div class="set-weight-quick">
-          <button type="button" onclick="bump(this,1)">+1</button>
-          <button type="button" onclick="bump(this,1.25)">+1,25</button>
-          <button type="button" onclick="bump(this,2.5)">+2,5</button>
-          <button type="button" onclick="bump(this,5)">+5</button>
-          <button type="button" onclick="bump(this,10)">+10</button>
+        <input name="distance" type="number" min="0" step="50" inputmode="numeric" value="${distanceVal}">
+      ` : ''}
+      ${showWeight ? `
+        <label>Вес (кг)${setType === 'weight_time' ? ' · дополнительный' : ''}</label>
+        <input name="weight" type="number" min="0" step="0.25" inputmode="decimal" value="${weightVal}">
+        ${setType === 'weight_reps' ? `
+          <div class="set-weight-quick">
+            <button type="button" onclick="bump(this,1)">+1</button>
+            <button type="button" onclick="bump(this,1.25)">+1,25</button>
+            <button type="button" onclick="bump(this,2.5)">+2,5</button>
+            <button type="button" onclick="bump(this,5)">+5</button>
+            <button type="button" onclick="bump(this,10)">+10</button>
+          </div>
+        ` : ''}
+      ` : ''}
+      ${showReps ? `
+        <label>Повторения (раз)</label>
+        <input name="reps" type="number" min="0" inputmode="numeric" value="${repsVal}">
+        ${setType === 'weight_reps' ? `
+          <div class="set-reps-quick">
+            ${[6,8,10,12,15].map(value => `<button type="button" onclick="chooseSetReps(this,${value})">${value}</button>`).join('')}
+          </div>
+        ` : ''}
+      ` : ''}
+      ${showDuration ? `
+        <label>Время (мин:сек)</label>
+        <div class="set-time-fields">
+          <div><input name="durationMinutes" type="number" min="0" inputmode="numeric" placeholder="Мин" aria-label="Минуты" value="${durationMinutesVal}"><span>мин</span></div>
+          <div><input name="durationSeconds" type="number" min="0" max="59" inputmode="numeric" placeholder="Сек" aria-label="Секунды" value="${durationSecondsVal}"><span>сек</span></div>
         </div>
-        <label>Повторения</label>
-        <input name="reps" type="number" inputmode="numeric" value="${repsVal}">
-        <div class="set-reps-quick">
-          ${[6,8,10,12,15].map(value => `<button type="button" onclick="chooseSetReps(this,${value})">${value}</button>`).join('')}
-        </div>
-      `}
+      ` : ''}
       <div class="set-note-block">
         <button type="button" class="set-note-toggle${s.notes ? ' has-note' : ''}" aria-expanded="${s.notes ? 'true' : 'false'}" onclick="toggleSetNote(this)">
           <span>${s.notes ? 'Заметка к подходу' : 'Добавить заметку'}</span>
@@ -292,7 +312,7 @@ function openAddSet(existing) {
       </div>
     </form>
   `);
-  setTimeout(() => $(isRunning ? 'input[name=distance]' : 'input[name=weight]')?.focus(), 100);
+  setTimeout(() => $(showDistance ? 'input[name=distance]' : showWeight ? 'input[name=weight]' : showReps ? 'input[name=reps]' : 'input[name=durationMinutes]')?.focus(), 100);
 }
 
 function bump(btn, delta) {
@@ -335,15 +355,24 @@ function handleSet(ev, editId) {
   if (!e) { closeModal(); render(); return; } // упражнение исчезло (синхронизация) — выходим без падения
   const t = getCurrentTraining(); // тренировка нужна для правила завершения (правка 22)
   const fd = new FormData(ev.target);
-  const data = { weight: parseFloat(fd.get('weight')) || null, reps: parseInt(fd.get('reps'), 10) || null, distance: parseFloat(fd.get('distance')) || null, notes: (fd.get('notes') || '').trim() || null };
+  const durationMinutes = Math.max(0, parseInt(fd.get('durationMinutes'), 10) || 0);
+  const durationSeconds = Math.min(59, Math.max(0, parseInt(fd.get('durationSeconds'), 10) || 0));
+  const durationTotal = durationMinutes * 60 + durationSeconds;
+  const data = {
+    weight: parseFloat(fd.get('weight')) || null,
+    reps: parseInt(fd.get('reps'), 10) || null,
+    distance: parseFloat(fd.get('distance')) || null,
+    duration: durationTotal || null,
+    notes: (fd.get('notes') || '').trim() || null
+  };
   if (editId) {
     const s = e.sets.find(x => x.id === editId);
     if (!s) { closeModal(); render(); return; } // подход удалён (другим устройством) — не падаем
     // Пустая строка из плана, которую только что заполнили, — это выполненный
     // подход: запускаем отдых и ставим карточку сразу после неё.
     // Правка уже заполненного подхода (цифры, заметка) отдых не перезапускает
-    const wasEmpty = s.weight == null && s.reps == null && s.distance == null;
-    const filled = data.weight != null || data.reps != null || data.distance != null;
+    const wasEmpty = s.weight == null && s.reps == null && s.distance == null && s.duration == null;
+    const filled = data.weight != null || data.reps != null || data.distance != null || data.duration != null;
     Object.assign(s, data);
     // Правка 22: заполнен последний подход последнего упражнения тренировки
     // из плана — тренировка окончена. Отдых не запускаем: экран сразу

@@ -1272,9 +1272,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 .set-previous-title {
   color: var(--fg-2);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
-  margin-bottom: 7px;
+  margin-bottom: 9px;
 }
 .set-previous-list { display: flex; flex-direction: column; gap: 5px; }
 .set-previous-row {
@@ -1290,6 +1290,30 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   display: grid;
   gap: 6px;
   margin: 9px 0 14px;
+}
+
+.set-time-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+.set-time-fields > div { position: relative; min-width: 0; }
+.modal-sheet form .set-time-fields input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding-right: 38px;
+  font-variant-numeric: tabular-nums;
+}
+.set-time-fields span {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--fg-2);
+  font-size: 12px;
+  pointer-events: none;
 }
 .set-weight-quick { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .set-reps-quick { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 8px; }
@@ -1385,9 +1409,72 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .set-previous-row { display:grid; grid-template-columns:max-content minmax(0,1fr) max-content; align-items:center; gap:8px; }
 .set-previous-row > span:first-child { white-space:nowrap; }
 .set-prev-note-placeholder { display:block; width:1px; min-height:1px; }
-.set-prev-note-mini { justify-self:start; min-height:25px; padding:3px 10px; border:1px solid rgba(10,132,255,.35); border-radius:999px; background:rgba(10,132,255,.12); color:var(--accent); font:inherit; font-size:11px; font-weight:600; line-height:1.2; white-space:nowrap; cursor:pointer; }
+.set-prev-note-mini { justify-self:start; min-height:32px; padding:5px 12px; border:1px solid rgba(10,132,255,.35); border-radius:999px; background:rgba(10,132,255,.12); color:var(--accent); font:inherit; font-size:clamp(13px, 3.5vw, 15px); font-weight:600; line-height:1.2; white-space:nowrap; cursor:pointer; }
 .set-prev-note-mini[aria-expanded="true"] { background:rgba(10,132,255,.24); }
 .set-previous-row strong { justify-self:end; white-space:nowrap; text-align:right; }
 .set-previous-item .set-prev-note-text { margin:0 0 3px; padding:8px 10px; border-radius:8px; background:var(--bg-3); color:var(--fg-2); font-size:12px; line-height:1.4; white-space:pre-wrap; overflow-wrap:anywhere; }
 .set-previous-item .set-prev-note-text[hidden] { display:none; }
 @media (max-width:380px) { .set-previous-row { gap:6px; } .set-prev-note-mini { padding:3px 8px; font-size:10px; } }
+
+
+/* One shared three-column grid for every previous set.
+   Column 2 starts after the widest set label; column 3 after the note column. */
+.set-previous-results {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+.set-previous-list {
+  display: grid;
+  grid-template-columns: max-content max-content minmax(0, 1fr);
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  justify-content: start;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 8px;
+}
+.set-previous-item,
+.set-previous-row {
+  display: contents;
+}
+.set-previous-row > span:first-child,
+.set-prev-note-mini,
+.set-prev-note-placeholder,
+.set-previous-row strong {
+  min-width: 0;
+}
+.set-previous-row > span:first-child,
+.set-prev-note-mini,
+.set-prev-note-placeholder,
+.set-previous-row strong {
+  align-self: center;
+}
+ .set-previous-row > span:first-child { white-space: nowrap; font-size:clamp(15px, 4vw, 18px); }
+.set-prev-note-placeholder { display: block; width: 1px; min-height: 1px; }
+.set-previous-row strong {
+  justify-self: start;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  font-size:clamp(15px, 4vw, 18px);
+}
+.set-previous-item .set-prev-note-text {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin: 0 0 3px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-3);
+  color: var(--fg-2);
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.set-previous-item .set-prev-note-text[hidden] { display: none; }
