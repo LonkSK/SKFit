@@ -9,7 +9,7 @@ function openSettings() {
       .ios-switch.on { background:#34c759; }
       .ios-switch.on::after { transform:translateX(20px); }
     </style>
-    <div class="set-row" onclick="toggleHaptic()">
+    <button type="button" class="set-row" onclick="toggleHaptic()">
       <span>Виброотклик</span>
       <span id="haptic-switch" class="ios-switch ${isHapticOn() ? 'on' : ''}"></span>
     </div>
