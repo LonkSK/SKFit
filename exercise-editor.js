@@ -279,7 +279,6 @@ function openAddSet(existing) {
       `}
       <div class="set-note-block">
         <button type="button" class="set-note-toggle${s.notes ? ' has-note' : ''}" aria-expanded="${s.notes ? 'true' : 'false'}" onclick="toggleSetNote(this)">
-          <span class="set-note-icon">☁</span>
           <span>${s.notes ? 'Заметка к подходу' : 'Добавить заметку'}</span>
           <span class="set-note-chevron">${s.notes ? '⌃' : '⌄'}</span>
         </button>

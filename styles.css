@@ -1391,38 +1391,3 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .set-previous-item .set-prev-note-text { margin:0 0 3px; padding:8px 10px; border-radius:8px; background:var(--bg-3); color:var(--fg-2); font-size:12px; line-height:1.4; white-space:pre-wrap; overflow-wrap:anywhere; }
 .set-previous-item .set-prev-note-text[hidden] { display:none; }
 @media (max-width:380px) { .set-previous-row { gap:6px; } .set-prev-note-mini { padding:3px 8px; font-size:10px; } }
-
-
-/* Единая общая сетка для всех строк прошлых подходов. */
-.set-previous-list {
-  display: grid;
-  grid-template-columns: max-content max-content minmax(0, 1fr);
-  column-gap: 9px;
-  row-gap: 7px;
-  align-items: center;
-}
-.set-previous-item,
-.set-previous-row {
-  display: contents;
-}
-.set-previous-row > span:first-child {
-  grid-column: 1;
-  white-space: nowrap;
-}
-.set-previous-row .set-prev-note-mini,
-.set-previous-row .set-prev-note-placeholder {
-  grid-column: 2;
-}
-.set-previous-row strong {
-  grid-column: 3;
-  justify-self: end;
-  text-align: right;
-  white-space: nowrap;
-}
-.set-previous-item .set-prev-note-text {
-  grid-column: 1 / -1;
-  margin: 0 0 2px;
-}
-@media (max-width: 380px) {
-  .set-previous-list { column-gap: 6px; }
-}
