@@ -253,7 +253,7 @@ function openAddSet(existing) {
       <div class="set-previous-results">
         <div class="set-previous-title">Предыдущая тренировка · ${formatShortDate(prev.date)}</div>
         <div class="set-previous-list">
-          ${prev.sets.map((set, index) => `<div class="set-previous-row"><span>Подход ${set.setNumber || index + 1}</span><strong>${escapeHtml(setText(set))}</strong></div>`).join('')}
+          ${prev.sets.map((set, index) => '<div class="set-previous-item"><div class="set-previous-row"><span>Подход ' + (set.setNumber || index + 1) + '</span>' + (set.notes && String(set.notes).trim() ? '<button type="button" class="set-prev-note-mini" aria-expanded="false" onclick="togglePreviousSetNote(this)">Заметка</button>' : '') + '<strong>' + escapeHtml(setText(set)) + '</strong></div>' + (set.notes && String(set.notes).trim() ? '<div class="set-prev-note-text" hidden>' + escapeHtml(String(set.notes).trim()) + '</div>' : '') + '</div>').join('')}
         </div>
       </div>
     ` : ''}
@@ -277,15 +277,6 @@ function openAddSet(existing) {
           ${[6,8,10,12,15].map(value => `<button type="button" onclick="chooseSetReps(this,${value})">${value}</button>`).join('')}
         </div>
       `}
-      ${previousNote ? `
-        <div class="set-prev-note-block">
-          <button type="button" class="set-prev-note-toggle" aria-expanded="false" onclick="togglePreviousSetNote(this)">
-            <span>Заметка</span>
-            <span class="set-prev-note-chevron">⌄</span>
-          </button>
-          <div class="set-prev-note-text" hidden>${escapeHtml(previousNote)}</div>
-        </div>
-      ` : ''}
       <div class="set-note-block">
         <button type="button" class="set-note-toggle${s.notes ? ' has-note' : ''}" aria-expanded="${s.notes ? 'true' : 'false'}" onclick="toggleSetNote(this)">
           <span class="set-note-icon">☁</span>
@@ -321,15 +312,13 @@ function chooseSetReps(btn, value) {
 }
 
 function togglePreviousSetNote(btn) {
-  const note = btn.nextElementSibling;
+  const item = btn.closest('.set-previous-item');
+  const note = item && item.querySelector('.set-prev-note-text');
   if (!note) return;
   const expanded = btn.getAttribute('aria-expanded') === 'true';
   btn.setAttribute('aria-expanded', String(!expanded));
   note.hidden = expanded;
-  const chevron = btn.querySelector('.set-prev-note-chevron');
-  if (chevron) chevron.textContent = expanded ? '⌄' : '⌃';
 }
-
 function toggleSetNote(btn) {
   const editor = btn.parentElement.querySelector('.set-note-editor');
   if (!editor) return;
