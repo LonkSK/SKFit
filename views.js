@@ -147,15 +147,28 @@ function viewPlan() {
 }
 
 function viewPrograms() {
-  const sections = PROGRAM_SECTIONS.map(s => `
-    <button type="button" class="program-section" onclick="openProgramsList('${s.id}')">
-      <div>
-        <div class="program-section-title">${s.title}</div>
-        <div class="program-section-sub">${(PROGRAMS[s.id] || []).map(p => escapeHtml(p.title)).join(' · ')}</div>
-      </div>
-      <div class="chevron">›</div>
-    </button>
-  `).join('');
+  const openGender = state.programsOpenGender || null;
+  const sections = PROGRAM_SECTIONS.map(s => {
+    const open = openGender === s.id;
+    const programs = (PROGRAMS[s.id] || []).map((p, i) => `
+      <button type="button" class="program-card ${p.stub ? 'is-stub' : ''}" onclick="openProgramFromSection('${s.id}', ${i})">
+        <div class="program-card-title">${escapeHtml(p.title)}</div>
+        <div class="program-card-sub">${p.stub ? 'Заглушка — план появится позже' : escapeHtml(p.badge)}</div>
+        ${p.stub ? '' : '<div class="program-card-hint">Открыть ›</div>'}
+      </button>
+    `).join('');
+    return `
+      <section class="program-section${open ? ' open' : ''}">
+        <button type="button" class="program-section-head" onclick="toggleProgramsSection('${s.id}')" aria-expanded="${open}" aria-controls="program-section-body-${s.id}">
+          <span class="program-section-title">${s.title}</span>
+          <span class="prog-acc-chevron">${open ? '▾' : '›'}</span>
+        </button>
+        <div class="program-section-body" id="program-section-body-${s.id}"${open ? '' : ' hidden'}>
+          ${programs}
+        </div>
+      </section>
+    `;
+  }).join('');
   return `
     <header class="header">
       <button class="icon-btn" onclick="goBack()">‹</button>
@@ -163,7 +176,7 @@ function viewPrograms() {
       <div style="width:40px"></div>
     </header>
     <main class="content">
-      <p class="muted">Выбери раздел — дальше будет список программ под твою цель</p>
+      <p class="muted">Выбери категорию, чтобы увидеть список программ</p>
       <div class="program-sections">${sections}</div>
     </main>
   `;
