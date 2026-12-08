@@ -196,17 +196,103 @@ function openPlanInfo() {
   render();
 }
 
+// Во время прямой анимации между несоседними фазами блокируем
+// повторные переключения и обновление индекса от scroll-событий.
+let progPhaseAnimating = false;
+
 function setProgramPhase(i) {
   haptic(8);
   const carousel = document.getElementById('prog-carousel');
   const currentIndex = carousel && carousel.clientWidth
     ? Math.round(carousel.scrollLeft / carousel.clientWidth)
     : (state.programPhase || 0);
+  if (i === currentIndex || progPhaseAnimating) return;
   state.programPhase = i;
-  // Между соседними фазами оставляем плавное перелистывание.
-  // При переходе через одну или несколько фаз сразу ставим нужную страницу,
-  // чтобы промежуточные фазы не пролетали перед глазами.
-  syncProgCarousel(Math.abs(i - currentIndex) === 1);
+
+  if (Math.abs(i - currentIndex) === 1) {
+    // Соседние фазы листаются штатной плавной прокруткой.
+    syncProgCarousel(true);
+    return;
+  }
+
+  // Дальний переход: как в календаре, текущая страница уезжает,
+  // а целевая въезжает с противоположной стороны. Промежуточные
+  // страницы временно скрыты и не пролетают перед глазами.
+  animateProgramPhase(currentIndex, i);
+}
+
+function animateProgramPhase(fromIndex, toIndex) {
+  const carousel = document.getElementById('prog-carousel');
+  if (!carousel) {
+    state.programPhase = toIndex;
+    syncProgCarousel(false);
+    return;
+  }
+
+  const pages = Array.from(carousel.querySelectorAll('.prog-phase-page'));
+  const current = pages[fromIndex];
+  const target = pages[toIndex];
+  if (!current || !target || !carousel.clientWidth) {
+    syncProgCarousel(false);
+    return;
+  }
+
+  progPhaseAnimating = true;
+  const direction = toIndex > fromIndex ? 1 : -1;
+  const width = carousel.clientWidth;
+  const height = current.offsetHeight;
+
+  carousel.style.position = 'relative';
+  carousel.style.overflow = 'hidden';
+  carousel.style.height = height + 'px';
+  carousel.style.scrollSnapType = 'none';
+
+  pages.forEach((page, index) => {
+    const visible = index === fromIndex || index === toIndex;
+    page.style.display = visible ? 'block' : 'none';
+    if (!visible) return;
+    page.style.position = 'absolute';
+    page.style.top = '0';
+    page.style.left = '0';
+    page.style.width = '100%';
+    page.style.minWidth = '0';
+    page.style.transform = index === fromIndex
+      ? 'translateX(0)'
+      : 'translateX(' + (direction * width) + 'px)';
+  });
+
+  // Зафиксировать начальные позиции до запуска CSS-перехода.
+  void target.offsetWidth;
+  const transition = 'transform .3s cubic-bezier(0.32, 0.72, 0, 1)';
+  current.style.transition = transition;
+  target.style.transition = transition;
+
+  requestAnimationFrame(() => {
+    current.style.transform = 'translateX(' + (-direction * width) + 'px)';
+    target.style.transform = 'translateX(0)';
+  });
+
+  setTimeout(() => {
+    pages.forEach(page => {
+      page.style.display = '';
+      page.style.position = '';
+      page.style.top = '';
+      page.style.left = '';
+      page.style.width = '';
+      page.style.minWidth = '';
+      page.style.transform = '';
+      page.style.transition = '';
+    });
+    carousel.style.position = '';
+    carousel.style.overflow = '';
+    carousel.style.height = '';
+    carousel.style.scrollSnapType = '';
+    carousel.scrollLeft = width * toIndex;
+    progPhaseAnimating = false;
+    document.querySelectorAll('.prog-chip').forEach((chip, index) =>
+      chip.classList.toggle('on', index === toIndex)
+    );
+  }, 320);
 }
 
 // Синхронизация карусели фаз: мгновенно при открытии экрана, плавно по тапу
