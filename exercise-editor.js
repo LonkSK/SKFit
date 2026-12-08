@@ -48,12 +48,12 @@ function buildExAccordion(label, names, currentExNames, isOpen = false) {
   }
   return `
     <div class="ex-acc${isOpen ? ' open' : ''}">
-      <button type="button" class="ex-acc-header" onclick="toggleExAccordion(this)" aria-expanded="${isOpen}">
+      <button type="button" class="ex-acc-header" onclick="toggleExAccordion(this)" aria-expanded="${isOpen}" aria-controls="ex-acc-body-${idx}">
         <span class="ex-acc-name">${escapeHtml(label)}</span>
         <span class="ex-acc-count">${available.length}</span>
         <span class="ex-acc-chevron">›</span>
       </button>
-      <div class="ex-acc-body">${rows}</div>
+      <div class="ex-acc-body" id="ex-acc-body-${idx}" aria-hidden="${!isOpen}" ${isOpen ? '' : 'inert'}>${rows}</div>
     </div>`;
 }
 
@@ -367,16 +367,24 @@ function toggleExAccordion(header) {
       const otherHeader = other.querySelector('.ex-acc-header');
       if (otherHeader) otherHeader.setAttribute('aria-expanded', 'false');
       const ob = other.querySelector('.ex-acc-body');
-      if (ob) ob.style.maxHeight = '0px';
+      if (ob) {
+        ob.style.maxHeight = '0px';
+        ob.inert = true;
+        ob.setAttribute('aria-hidden', 'true');
+      }
     });
   }
   if (wasOpen) {
     acc.classList.remove('open');
     header.setAttribute('aria-expanded', 'false');
+    body.inert = true;
+    body.setAttribute('aria-hidden', 'true');
     body.style.maxHeight = '0px';
   } else {
     acc.classList.add('open');
     header.setAttribute('aria-expanded', 'true');
+    body.inert = false;
+    body.setAttribute('aria-hidden', 'false');
     body.style.maxHeight = body.scrollHeight + 'px';
     // Доскролл к открытой секции после завершения анимации
     setTimeout(() => acc.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 330);
