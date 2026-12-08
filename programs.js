@@ -126,12 +126,14 @@ function finishTraining() {
   haptic(20);
   const isProgramWorkout = !!(training.planRef && training.planRef.program);
   openModal(`
-    <h2>Поздравляем! Тренировка завершена.</h2>
-    <div class="modal-actions">
+    <div class="workout-complete-dialog">
+      <h2><span>Поздравляем!</span><span>Тренировка завершена.</span></h2>
+      <div class="modal-actions">
       ${isProgramWorkout
         ? '<button type="button" class="primary" onclick="closeModal(); openPlanScreen()">К другим тренировкам программы</button>'
         : ''}
       <button type="button" class="${isProgramWorkout ? 'secondary' : 'primary'}" onclick="closeModal(); goHome()">На главный экран</button>
+      </div>
     </div>
   `);
 }
