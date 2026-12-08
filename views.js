@@ -144,7 +144,7 @@ function viewPlan() {
     return `
       <section class="plan-phase${phaseOpen ? ' open' : ''}">
         <button type="button" class="plan-phase-head" onclick="togglePlanPhase(${phaseIndex})" aria-expanded="${phaseOpen}" aria-controls="plan-phase-body-${phaseIndex}">
-          <span class="plan-phase-title">${escapeHtml(phaseTitle)}</span>
+          <span class="plan-phase-title">Фаза ${phaseIndex + 1} (Недели ${firstWeek}-${lastWeek})</span>
           <span class="plan-phase-meta">${phaseDone} из 8</span>
           <span class="plan-phase-chevron">${phaseOpen ? '▾' : '›'}</span>
         </button>
