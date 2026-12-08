@@ -289,7 +289,10 @@ html, body {
   background: var(--bg-3);
   border-radius: 10px;
   padding: 12px;
+  transition: filter .12s ease;
 }
+/* Короткая подсветка при касании — такой же отклик, как у строк упражнений */
+.prog-finisher.prog-ex-pressed { filter: brightness(1.2); }
 .prog-finisher-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: var(--accent); margin-bottom: 6px; }
 .prog-finisher-text { font-size: 13px; line-height: 1.5; color: var(--fg); }
 
