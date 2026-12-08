@@ -158,12 +158,13 @@ function viewPlan() {
     <header class="header">
       <button class="icon-btn" onclick="goBack()">‹</button>
       <h1>План: ${escapeHtml(p.title)}</h1>
-      <div style="width:40px"></div>
+      ${isPlanInfoDismissed(p.title)
+        ? `<button type="button" class="plan-info-collapsed plan-info-header-toggle" onclick="openPlanInfo()" aria-label="Развернуть информацию о программе">ⓘ Инфо</button>`
+        : '<div style="width:40px"></div>'}
     </header>
     <main class="content">
-      ${isPlanInfoDismissed(p.title)
-        ? `<button type="button" class="plan-info-collapsed" onclick="openPlanInfo()" aria-label="Развернуть информацию о программе">ⓘ Инфо</button>`
-        : `
+      ${!isPlanInfoDismissed(p.title)
+        ? `
       <div class="prog-hero plan-info">
         <button type="button" class="plan-info-close" onclick="closePlanInfo()" aria-label="Свернуть подсказку">⌄</button>
         <div class="prog-badge">12 недель · пройдено ${doneTotal} из 24</div>
