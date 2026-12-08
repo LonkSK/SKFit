@@ -238,6 +238,7 @@ function viewProgramDetail() {
   const p = getCurrentProgram();
   if (p.stub) { openProgramStub(); return ''; }
   const ph = state.programPhase || 0;
+  const hasStarted = planTrainingsFor(p.title).length > 0;
 
   const structureHtml = p.structure.map(s => `
     <div class="prog-struct-name">${escapeHtml(s.name)}</div>
@@ -318,7 +319,7 @@ function viewProgramDetail() {
 
       <div class="prog-carousel" id="prog-carousel" onscroll="onProgCarouselScroll()">${pagesHtml}</div>
 
-      <button type="button" class="prog-start-btn" onclick="openPlanScreen()">Начать программу тренировок</button>
+      <button type="button" class="prog-start-btn" onclick="openPlanScreen()">${hasStarted ? 'Продолжить программу тренировок' : 'Начать программу тренировок'}</button>
 
       <div class="prog-block">
         <div class="prog-block-title">Ключевые принципы</div>
