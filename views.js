@@ -428,7 +428,7 @@ function viewTraining() {
           </button>
         </div>
       `).join('')}
-      <button class="secondary" onclick="openAddExercise()">+ Добавить упражнение</button>
+      <button class="secondary" onclick="openAddExercise()">Добавить упражнение</button>
     </main>
   `;
 }
