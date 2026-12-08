@@ -169,7 +169,7 @@ function viewPlan() {
         <button type="button" class="plan-info-close" onclick="closePlanInfo()" aria-label="Свернуть подсказку">⌄</button>
         <div class="prog-badge">12 недель · пройдено ${doneTotal} из 24</div>
         <p class="prog-about">Тренировки открываются по очереди: каждая следующая — после того, как пройдена предыдущая. Удерживайте название упражнения, чтобы посмотреть технику.</p>
-      </div>`}
+      </div>` : ''}
       <div class="plan-phases">${phasesHtml}</div>
       ${doneTotal === 24 ? '<div class="plan-finished">Программа пройдена целиком — отличная работа!</div>' : ''}
     </main>`;
