@@ -264,6 +264,21 @@ function startProgramWorkout(wIdx, phIdx, planWeek, planSlot) {
   // Фаза передаётся кнопкой (0 — Недели 1–4)
   const ph = Number.isInteger(phIdx) ? phIdx : (state.programPhase || 0);
   haptic(20);
+
+  // Если слот уже создавался, возвращаемся в эту тренировку вместо дубликата.
+  // Особенно важно для пустой/ещё не заполненной тренировки: она ещё не считается
+  // пройденной, поэтому слот остаётся активным и доступным для повторного нажатия.
+  if (planWeek && (planSlot === 'A' || planSlot === 'B')) {
+    const existing = planSlotInfo(p.title, planWeek, planSlot).current;
+    if (existing) {
+      closeModal();
+      state.currentTrainingId = existing.id;
+      state.view = 'training';
+      render();
+      return;
+    }
+  }
+
   const training = {
     id: uid(),
     createdAt: new Date().toISOString(),
