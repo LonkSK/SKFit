@@ -109,25 +109,49 @@ function animateRemove(container, after) {
 // успевает спокойно отъехать на место. Вид — как у системного алерта iOS.
 function showConfirm(message, { okLabel = 'OK', cancelLabel = 'Отмена', danger = false } = {}) {
   return new Promise(resolve => {
+    const returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const ov = document.createElement('div');
     ov.className = 'ios-confirm-overlay';
     ov.innerHTML = `
-      <div class="ios-confirm" role="alertdialog" aria-live="assertive">
-        <div class="ios-confirm-msg">${escapeHtml(message)}</div>
+      <div class="ios-confirm" role="alertdialog" aria-modal="true" aria-describedby="ios-confirm-message" tabindex="-1">
+        <div class="ios-confirm-msg" id="ios-confirm-message">${escapeHtml(message)}</div>
         <div class="ios-confirm-actions">
           <button type="button" class="ios-confirm-cancel">${escapeHtml(cancelLabel)}</button>
           <button type="button" class="ios-confirm-ok${danger ? ' danger' : ''}">${escapeHtml(okLabel)}</button>
         </div>
       </div>`;
     document.body.appendChild(ov);
-    // Двойной rAF: класс навешивается после вставки в DOM — иначе браузер
-    // может склеить появление и переход, и анимация не проиграется
-    requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add('open')));
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      ov.classList.add('open');
+      ov.querySelector('.ios-confirm-cancel').focus();
+    }));
     const done = v => {
       ov.classList.remove('open');
-      setTimeout(() => ov.remove(), 200);
+      ov.removeEventListener('keydown', onKeydown);
+      setTimeout(() => {
+        ov.remove();
+        if (returnFocus && document.contains(returnFocus)) returnFocus.focus();
+      }, 200);
       resolve(v);
     };
+    const onKeydown = e => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        done(false);
+      } else if (e.key === 'Tab') {
+        const buttons = [...ov.querySelectorAll('button:not([disabled])')];
+        if (!buttons.length) return;
+        const first = buttons[0], last = buttons[buttons.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    ov.addEventListener('keydown', onKeydown);
     ov.querySelector('.ios-confirm-cancel').addEventListener('click', () => done(false));
     ov.querySelector('.ios-confirm-ok').addEventListener('click', () => done(true));
     ov.addEventListener('click', e => { if (e.target === ov) done(false); });
