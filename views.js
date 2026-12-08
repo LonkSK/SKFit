@@ -473,7 +473,7 @@ function viewTraining() {
           </button>
         </div>
       `).join('')}
-      <button class="secondary" onclick="openAddExercise()">Добавить упражнение</button>
+      ${t.planRef ? '' : '<button class="secondary" onclick="openAddExercise()">Добавить упражнение</button>'}
     </main>
   `;
 }
@@ -509,7 +509,7 @@ function viewExercise() {
           </button>
         </div>${timerSlotAfterSet(s.id)}
       `).join('')}${timerSlotAtBottom(e)}
-      <button class="secondary" onclick="openAddSet()">Добавить подход</button>
+      ${t.planRef ? '' : '<button class="secondary" onclick="openAddSet()">Добавить подход</button>'}
       <!-- Правка 23: облачко «Как делать упражнение» — тап открывает то же превью техники, что и долгий тап в списках -->
       <button class="ex-howto-btn" data-exname="${escapeHtml(e.name)}" onclick="showExPreview(this.dataset.exname, true)">Как делать упражнение</button>
     </main>
