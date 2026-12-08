@@ -1417,35 +1417,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 @media (max-width:380px) { .set-previous-row { gap:6px; } .set-prev-note-mini { padding:3px 8px; font-size:10px; } }
 
 
-/* Previous workout rows: keep approach and note together on narrow screens,
-   and move the measurement result to its own aligned line. */
-.set-previous-results,
-.set-previous-list,
-.set-previous-item {
-  min-width: 0;
-  max-width: 100%;
+/* Keep the result column directly after the approach/note columns. */
+.set-previous-row {
+  grid-template-columns: max-content max-content max-content;
+  justify-content: start;
+  column-gap: 8px;
 }
-.set-previous-title {
-  overflow-wrap: anywhere;
-}
-@media (max-width: 640px) {
-  .set-previous-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    column-gap: 10px;
-    row-gap: 5px;
-  }
-  .set-previous-row > span:first-child {
-    min-width: 0;
-  }
-  .set-previous-row .set-prev-note-mini {
-    justify-self: end;
-  }
-  .set-previous-row strong {
-    grid-column: 1 / -1;
-    justify-self: end;
-    max-width: 100%;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
+.set-previous-row strong {
+  justify-self: start;
+  white-space: nowrap;
 }
