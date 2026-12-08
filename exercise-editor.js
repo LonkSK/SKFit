@@ -37,6 +37,9 @@ let exPressX = 0, exPressY = 0;
 function buildExAccordion(label, names, currentExNames, isOpen = false) {
   const available = names.filter(n => !currentExNames.includes(n));
   if (!available.length) return '';
+  // ID панели не связан с индексами упражнений: он уникален для каждой
+  // непустой секции и используется парой aria-controls / id.
+  const bodyId = 'ex-acc-body-' + exPickerNames.length;
   let rows = '';
   for (const n of available) {
     const idx = exPickerNames.push(n) - 1;
@@ -48,12 +51,12 @@ function buildExAccordion(label, names, currentExNames, isOpen = false) {
   }
   return `
     <div class="ex-acc${isOpen ? ' open' : ''}">
-      <button type="button" class="ex-acc-header" onclick="toggleExAccordion(this)" aria-expanded="${isOpen}" aria-controls="ex-acc-body-${idx}">
+      <button type="button" class="ex-acc-header" onclick="toggleExAccordion(this)" aria-expanded="${isOpen}" aria-controls="${bodyId}">
         <span class="ex-acc-name">${escapeHtml(label)}</span>
         <span class="ex-acc-count">${available.length}</span>
         <span class="ex-acc-chevron">›</span>
       </button>
-      <div class="ex-acc-body" id="ex-acc-body-${idx}" aria-hidden="${!isOpen}" ${isOpen ? '' : 'inert'}>${rows}</div>
+      <div class="ex-acc-body" id="${bodyId}" aria-hidden="${!isOpen}" ${isOpen ? '' : 'inert'}>${rows}</div>
     </div>`;
 }
 
