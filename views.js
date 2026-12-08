@@ -119,13 +119,13 @@ function viewPlan() {
     const weekDone = ['A', 'B'].filter(s => planSlotInfo(p.title, week, s).done).length;
     return `
       <div class="plan-week${open ? ' open' : ''}">
-        <div class="plan-week-head" onclick="togglePlanWeek(${week})">
+        <button type="button" class="plan-week-head" onclick="togglePlanWeek(${week})" aria-expanded="${open}" aria-controls="plan-week-body-${week}">
           <div class="plan-week-title">Неделя ${week}</div>
           <div class="plan-week-meta">${weekDone === 2 ? 'Готово ✓' : `Пройдено ${weekDone} из 2`}</div>
           <div class="plan-week-chevron">${open ? '▾' : '›'}</div>
         </div>
-        ${open ? `<div class="plan-week-body">${slots}</div>` : ''}
-      </div>`;
+        ${open ? `<div class="plan-week-body" id="plan-week-body-${week}">${slots}</div>` : ''}
+      </button>`;
   }).join('');
 
   return `
@@ -148,13 +148,13 @@ function viewPlan() {
 
 function viewPrograms() {
   const sections = PROGRAM_SECTIONS.map(s => `
-    <div class="program-section" onclick="openProgramsList('${s.id}')">
+    <button type="button" class="program-section" onclick="openProgramsList('${s.id}')">
       <div>
         <div class="program-section-title">${s.title}</div>
         <div class="program-section-sub">${(PROGRAMS[s.id] || []).map(p => escapeHtml(p.title)).join(' · ')}</div>
       </div>
       <div class="chevron">›</div>
-    </div>
+    </button>
   `).join('');
   return `
     <header class="header">
@@ -181,11 +181,11 @@ function viewProgramsList() {
     </header>
     <main class="content">
       ${(PROGRAMS[g] || []).map((p, i) => `
-        <div class="program-card ${p.stub ? 'is-stub' : ''}" onclick="openProgramDetail(${i})">
+        <button type="button" class="program-card ${p.stub ? 'is-stub' : ''}" onclick="openProgramDetail(${i})">
           <div class="program-card-title">${escapeHtml(p.title)}</div>
           <div class="program-card-sub">${p.stub ? 'Заглушка — план появится позже' : escapeHtml(p.badge)}</div>
           ${p.stub ? '' : '<div class="program-card-hint">Открыть ›</div>'}
-        </div>
+        </button>
       `).join('')}
     </main>
   `;
@@ -288,10 +288,10 @@ function viewProgramDetail() {
 function renderActiveProgramsWidget() {
   const info = getActiveProgramInfo();
   if (!info) {
-    return `<div class="active-programs-card" onclick="openPrograms()">
+    return `<button type="button" class="active-programs-card" onclick="openPrograms()">
       <div class="apc-title">Мои активные программы</div>
       <div class="apc-empty">Нет активных программ</div>
-    </div>`;
+    </button>`;
   }
   const done = planDoneCount(info.title);
   let track = '';
@@ -300,12 +300,12 @@ function renderActiveProgramsWidget() {
       track += `<span class="apc-seg${planSlotInfo(info.title, w, slot).done ? ' done' : ''}"></span>`;
     }
   }
-  return `<div class="active-programs-card" onclick="openPlanFromWidget()">
+  return `<button type="button" class="active-programs-card" onclick="openPlanFromWidget()">
     <div class="apc-title">Мои активные программы</div>
     <div class="apc-name">${escapeHtml(info.title)}</div>
     <div class="apc-track">${track}</div>
     <div class="apc-empty">Пройдено ${done} из 24</div>
-  </div>`;
+  </button>`;
 }
 
 
@@ -341,14 +341,14 @@ function viewHome() {
       
       <!-- ДАШБОРД -->
       <div class="stats-grid">
-        <div class="stat-card stat-card-count" onclick="openAllTrainings()">
+        <button type="button" class="stat-card stat-card-count" onclick="openAllTrainings()">
           <div class="stat-value">${state.trainings.length}</div>
           <div class="stat-label">Тренировок</div>
         </div>
-        <div class="stat-card programs-card" onclick="openPrograms()">
+        <button type="button" class="stat-card programs-card" onclick="openPrograms()">
           <div class="programs-title">Готовые программы тренировок</div>
           <div class="programs-hint">Выбрать ›</div>
-        </div>
+        </button>
 
         <!-- Динамика веса -->
         <div class="stat-card stat-card-full weight-card">
@@ -365,7 +365,7 @@ function viewHome() {
       <!-- ПОСЛЕДНИЕ ТРЕНИРОВКИ -->
       <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:8px;">
          <h2 class="section-title" style="margin:0;">Последние тренировки</h2>
-         <span style="color:var(--accent); font-size:14px; cursor:pointer;" onclick="openAllTrainings()">Все ></span>
+         <button type="button" class="text-action" onclick="openAllTrainings()">Все ></button>
       </div>
       ${sorted.length === 0 ? '<p class="muted">Нет тренировок</p>' : recentHtml}
 
