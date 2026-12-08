@@ -124,7 +124,7 @@ function viewPlan() {
           <div class="plan-week-meta">${weekDone === 2 ? 'Готово ✓' : `Пройдено ${weekDone} из 2`}</div>
           <div class="plan-week-chevron">${open ? '▾' : '›'}</div>
         </button>
-        ${open ? `<div class="plan-week-body" id="plan-week-body-${week}">${slots}</div>` : ''}
+        <div class="plan-week-body" id="plan-week-body-${week}"${open ? '' : ' hidden'}>${slots}</div>
       </div>`;
   }).join('');
 
