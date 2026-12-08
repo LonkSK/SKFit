@@ -1083,6 +1083,7 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 .plan-slot-name { font-weight: 600; font-size: 15px; }
 .plan-slot-scheme { font-size: 13px; color: var(--fg-2); margin-top: 2px; }
 .plan-slot-go { color: var(--accent); font-weight: 600; font-size: 13px; white-space: nowrap; }
+.plan-slot-check { color: #32d74b; font-weight: 700; font-size: 18px; }
 .plan-slot-lock { font-size: 13px; }
 .plan-slot.done { cursor: pointer; }
 .plan-slot.done:active { transform: scale(0.98); }

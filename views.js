@@ -108,9 +108,10 @@ function viewPlan() {
         let cls = 'plan-slot', status = '';
         if (info.done) {
           cls += ' done';
+          status = '<span class="plan-slot-check">✓</span>';
         } else if (isActive) {
           cls += ' active';
-          status = '<span class="plan-slot-go">Начать ›</span>';
+          status = '<span class="plan-slot-go">Начать</span>';
         } else {
           cls += ' locked';
           status = '<span class="plan-slot-lock">🔒</span>';
