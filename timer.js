@@ -163,12 +163,19 @@ function extendRest(seconds) {
   startTimerTicker();
   renderTimer();
 }
-// Правка 22: тренировка из плана считается оконченной, когда заполнено
-// последнее упражнение в списке (все его подходы заполнены)
+// В программе упражнение считается завершённым, когда заполнен
+// последний предусмотренный подход. Предыдущие подходы пользователь
+// может сознательно пропустить — они не должны возвращать его к началу.
+function isPlanExerciseFinished(ex) {
+  if (!ex || !Array.isArray(ex.sets) || !ex.sets.length) return false;
+  return !isPresetEmpty(ex.sets[ex.sets.length - 1]);
+}
+
+// Тренировка из плана заканчивается после последнего подхода последнего упражнения.
 function isWorkoutFinished(t, ex) {
   if (!t || !t.planRef || !ex || !t.exercises.length) return false;
   const last = t.exercises[t.exercises.length - 1];
-  return last.id === ex.id && !ex.sets.some(isPresetEmpty);
+  return last.id === ex.id && isPlanExerciseFinished(ex);
 }
 
 // Переход на план программы: программа берётся из planRef тренировки,
@@ -204,7 +211,7 @@ function nextSetFromTimer() {
   // тренировок, чтобы выбрать следующую. В свободной тренировке правило
   // не действует: там подходы добавляются по одному уже заполненными, и
   // авто-переход сделал бы невозможным добавить второй подход
-  if (t && t.planRef && ex && !nextEmpty) {
+  if (t && t.planRef && ex && isPlanExerciseFinished(ex)) {
     if (isWorkoutFinished(t, ex)) { goToProgramPlan(t); return; }
     state.currentTrainingId = t.id;
     state.currentExerciseId = null;
