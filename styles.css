@@ -60,7 +60,7 @@ html, body {
 .icon-btn {
   background: none; border: none; color: var(--accent);
   font-size: 22px; padding: 8px; cursor: pointer;
-  min-width: 40px; min-height: 40px; border-radius: 8px;
+  min-width: 44px; min-height: 44px; border-radius: 8px;
   font-family: inherit;
   display: flex; align-items: center; justify-content: center;
 }
