@@ -191,14 +191,9 @@ function initGestures() {
       return;
     }
 
-    // Карусель фаз: со второй и третьей страницы горизонтальный жест с края
-    // принадлежит ленте (листает фазу назад), возврат — только с первой фазы
-    let progAtFirstPhase = true;
-    if (state.view === 'program_detail') {
-      const pc = document.getElementById('prog-carousel');
-      if (pc && pc.scrollLeft > pc.clientWidth * 0.3) progAtFirstPhase = false;
-    }
-    if (isEdgeSwipe && deltaX > 60 && deltaY < 60 && progAtFirstPhase) {
+    // Свайп назад с левого края имеет приоритет над каруселью фаз:
+    // возврат на предыдущий экран доступен с любой выбранной фазы.
+    if (isEdgeSwipe && deltaX > 60 && deltaY < 60) {
       handleSwipeBack();
     }
 
