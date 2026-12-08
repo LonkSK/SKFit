@@ -108,7 +108,6 @@ function viewPlan() {
         let cls = 'plan-slot', status = '';
         if (info.done) {
           cls += ' done';
-          status = '<span class="plan-slot-check">✓</span>';
         } else if (isActive) {
           cls += ' active';
           status = '<span class="plan-slot-go">Начать ›</span>';
@@ -122,7 +121,7 @@ function viewPlan() {
         return `
           ${action ? `<button type="button" class="${cls}" onclick="${action}">` : `<div class="${cls}"`}>
           <div class="plan-slot-main">
-            <div class="plan-slot-name">${escapeHtml(w.name)}</div>
+            <div class="plan-slot-name">Тренировка ${slot === 'A' ? 'А' : 'Б'}</div>
             <div class="plan-slot-scheme">${escapeHtml(w.muscles || w.focus || 'Группы мышц указаны в описании программы')}</div>
           </div>
           ${status}
