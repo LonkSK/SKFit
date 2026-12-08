@@ -459,7 +459,7 @@ function viewTraining() {
       </div>
       <h2 class="section-title">Упражнения</h2>
       ${t.exercises.length === 0 ? '<p class="muted">Нет упражнений. Добавь первое!</p>' : t.exercises.map(e => `
-        `<div class="${t.planRef ? 'program-static-row' : 'swipe-container'}" data-exercise-id="${e.id}">
+        <div class="${t.planRef ? 'program-static-row' : 'swipe-container'}" data-exercise-id="${e.id}">
           ${t.planRef ? '' : `<button class="delete-action" onclick="event.stopPropagation(); deleteExercise('${e.id}', this.closest('.swipe-container'))">Удалить</button>`}
           <button type="button" class="swipe-content list-item" data-exname="${escapeHtml(e.name)}" aria-label="Открыть упражнение: ${escapeHtml(e.name)}" oncontextmenu="return false"
             ontouchstart="startTrainingExPreview(event, this)" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)"
@@ -498,7 +498,7 @@ function viewExercise() {
       ` : ''}
       <h2 class="section-title">Подходы</h2>
       ${e.sets.length === 0 ? '<p class="muted">Нет подходов</p>' : e.sets.map((s, i) => `
-        `<div class="${t.planRef ? 'program-static-row' : 'swipe-container'}" data-set-id="${s.id}">
+        <div class="${t.planRef ? 'program-static-row' : 'swipe-container'}" data-set-id="${s.id}">
           ${t.planRef ? '' : `<button class="delete-action" onclick="event.stopPropagation(); deleteSet('${s.id}', this.closest('.swipe-container'))">Удалить</button>`}
           <button type="button" class="swipe-content list-item" onclick="handleListItemClick(event, 'editSet', '${s.id}')" aria-label="Редактировать подход ${i + 1}">
             <div class="set-index">${i + 1}</div>
