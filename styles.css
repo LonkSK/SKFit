@@ -1419,9 +1419,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 /* One shared three-column grid for every previous set.
    Column 2 starts after the widest set label; column 3 after the note column. */
+.set-previous-results {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
 .set-previous-list {
   display: grid;
-  grid-template-columns: max-content max-content max-content;
+  grid-template-columns: max-content max-content minmax(0, 1fr);
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   justify-content: start;
   align-items: center;
   column-gap: 10px;
@@ -1447,7 +1456,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .set-prev-note-placeholder { display: block; width: 1px; min-height: 1px; }
 .set-previous-row strong {
   justify-self: start;
-  white-space: nowrap;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
   text-align: left;
   font-size:clamp(15px, 4vw, 18px);
 }
