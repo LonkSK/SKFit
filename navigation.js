@@ -45,6 +45,15 @@ function openAllTrainings() {
   state.view = 'all'; render();
 }
 function openPrograms() { state.view = 'programs'; render(); }
+function toggleProgramsSection(gender) {
+  haptic(8);
+  state.programsOpenGender = state.programsOpenGender === gender ? null : gender;
+  render();
+}
+function openProgramFromSection(gender, index) {
+  state.programsGender = gender;
+  openProgramDetail(index);
+}
 function openProgramsList(gender) {
   haptic(12);
   state.programsGender = gender;
