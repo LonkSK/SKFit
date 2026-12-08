@@ -386,7 +386,7 @@ html, body {
   flex-direction: column;
   gap: 2px;
 }
-.calendar-day-number { line-height: 1; }
+.calendar-day-number { font-size: 17px; font-weight: 600; line-height: 1; }
 .calendar-dots {
   display: flex;
   align-items: center;
