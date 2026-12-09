@@ -251,7 +251,8 @@ function openAddSet(existing) {
   const programPreset = t.planRef && typeof getProgramSetPreset === 'function'
     ? getProgramSetPreset(t, e, currentSetNumber)
     : null;
-  const previousWeightSet = prevWeight && (prevWeight.sets.find(set => set.setNumber === currentSetNumber) || (t.planRef ? prevWeight.sets[0] : null));
+  // Используем только подход с тем же номером из последней тренировки, где упражнение выполнялось. Если его нет — ниже сработает fallback на предыдущий подход текущей тренировки.
+  const previousWeightSet = prevWeight && prevWeight.sets.find(set => set.setNumber === currentSetNumber);
   const weightSource = existing
     ? existing.weight
     : previousWeightSet && previousWeightSet.weight != null
