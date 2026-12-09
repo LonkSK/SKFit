@@ -1484,7 +1484,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .exercise-sort-row { position:relative; min-width:0; margin-bottom:var(--space-2); }
 .exercise-sort-row > .swipe-container,
 .exercise-sort-row > .program-static-row { min-width:0; margin-bottom:0; }
-.exercise-sort-row.sorting { z-index:20; transform:translateY(var(--sort-drag-y, 0px)) scale(.985); transition:none; opacity:.96; cursor:grabbing; pointer-events:none; }
+.exercise-sort-row.sorting { z-index:20; transform:translateY(var(--sort-drag-y, 0px)); transition:none; opacity:.96; cursor:grabbing; pointer-events:none; }
 .exercise-sort-row.sorting .swipe-content,
-.exercise-sort-row.sorting .program-static-row { box-shadow:0 10px 26px rgba(0,0,0,.32); filter:brightness(1.12); }
+.exercise-sort-row.sorting .program-static-row { transform:scale(.985); box-shadow:0 10px 26px rgba(0,0,0,.32); filter:brightness(1.12); }
 .exercise-sort-row.sorting * { user-select:none; -webkit-user-select:none; }

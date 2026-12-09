@@ -103,8 +103,12 @@ function updateExerciseSort(drag, clientY) {
     if (clientY < rect.top + rect.height / 2) { before = candidate; break; }
   }
   if (before) drag.list.insertBefore(drag.row, before); else drag.list.appendChild(drag.row);
-  const currentTop = drag.row.getBoundingClientRect().top;
-  drag.row.style.setProperty('--sort-drag-y', (clientY - drag.grabOffset - currentTop) + 'px');
+  // getBoundingClientRect включает прежний translateY. Вычитаем его,
+  // чтобы каждый кадр рассчитывался от реальной позиции в потоке, а не
+  // накапливал предыдущий сдвиг и не начинал «прыгать».
+  const previousTranslate = Number.parseFloat(drag.row.style.getPropertyValue('--sort-drag-y')) || 0;
+  const layoutTop = drag.row.getBoundingClientRect().top - previousTranslate;
+  drag.row.style.setProperty('--sort-drag-y', (clientY - drag.grabOffset - layoutTop) + 'px');
 }
 
 function finishExerciseSort(drag, cancelled) {
