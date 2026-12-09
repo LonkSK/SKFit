@@ -474,7 +474,6 @@ function viewTraining() {
       <h2 class="section-title">Упражнения</h2>
       ${t.exercises.length === 0 ? '<p class="muted">Нет упражнений. Добавь первое!</p>' : t.exercises.map(e => `
         <div class="exercise-sort-row" data-exercise-id="${e.id}">
-          <button type="button" class="exercise-drag-handle" aria-label="Переместить ${escapeHtml(e.name)}" title="Перетащить" onkeydown="moveExerciseWithKeyboard(event, this)">⠿</button>
           <div class="${t.planRef ? 'program-static-row' : 'swipe-container'}" data-exercise-id="${e.id}">
             ${t.planRef ? '' : `<button class="delete-action" onclick="event.stopPropagation(); deleteExercise('${e.id}', this.closest('.swipe-container'))">Удалить</button>`}
             <button type="button" class="swipe-content list-item" data-exname="${escapeHtml(e.name)}" aria-label="Открыть упражнение: ${escapeHtml(e.name)}" oncontextmenu="return false"

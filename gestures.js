@@ -67,8 +67,9 @@ function calFlip(x, delta) {
   }, 320);
 }
 
-// Перестановка упражнений: ручка отделена от кнопки открытия упражнения.
+// Перестановка упражнений: карточка поднимается после короткого удержания.
 let exerciseSortPointer = null;
+let exerciseSortHoldTimer = null;
 
 function commitExerciseSort(list) {
   const t = getCurrentTraining();
@@ -85,20 +86,92 @@ function commitExerciseSort(list) {
   render();
 }
 
-function moveExerciseWithKeyboard(ev, handle) {
+function beginExerciseSort(drag) {
+  if (!drag || exerciseSortPointer !== drag || drag.active) return;
+  drag.active = true;
+  drag.row.classList.add('sorting');
+  drag.row.style.setProperty('--sort-drag-y', '0px');
+  haptic(8);
+}
+
+function updateExerciseSort(drag, clientY) {
+  if (!drag || !drag.active) return;
+  const siblings = Array.from(drag.list.querySelectorAll(':scope > .exercise-sort-row')).filter(row => row !== drag.row);
+  let before = null;
+  for (const candidate of siblings) {
+    const rect = candidate.getBoundingClientRect();
+    if (clientY < rect.top + rect.height / 2) { before = candidate; break; }
+  }
+  if (before) drag.list.insertBefore(drag.row, before); else drag.list.appendChild(drag.row);
+  const currentTop = drag.row.getBoundingClientRect().top;
+  drag.row.style.setProperty('--sort-drag-y', (clientY - drag.grabOffset - currentTop) + 'px');
+}
+
+function finishExerciseSort(drag, cancelled) {
+  if (!drag || exerciseSortPointer !== drag) return;
+  clearTimeout(exerciseSortHoldTimer);
+  exerciseSortHoldTimer = null;
+  exerciseSortPointer = null;
+  if (!drag.active) return;
+  drag.row.classList.remove('sorting');
+  drag.row.style.removeProperty('--sort-drag-y');
+  if (cancelled) { drag.list.insertBefore(drag.row, drag.originalNext && drag.originalNext.parentElement === drag.list ? drag.originalNext : null); return; }
+  suppressClickUntil = Date.now() + 450;
+  commitExerciseSort(drag.list);
+}
+
+function startExerciseSort(row, list, y, pointerId, source) {
+  const rect = row.getBoundingClientRect();
+  const drag = { row, list, startY:y, grabOffset:y - rect.top, pointerId, source, active:false, originalNext:row.nextElementSibling };
+  exerciseSortPointer = drag;
+  exerciseSortHoldTimer = setTimeout(() => beginExerciseSort(drag), 180);
+  return drag;
+}
+
+function moveExerciseSort(y, pointerId, source, event) {
+  const drag = exerciseSortPointer;
+  if (!drag || drag.source !== source || (pointerId != null && drag.pointerId !== pointerId)) return;
+  if (!drag.active && Math.abs(y - drag.startY) > 8) { clearTimeout(exerciseSortHoldTimer); exerciseSortPointer = null; return; }
+  if (!drag.active) return;
+  if (event && event.cancelable) event.preventDefault();
+  updateExerciseSort(drag, y);
+}
+
+function moveExerciseWithKeyboard(ev, row) {
   if (!ev.altKey || (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown')) return;
-  const row = handle && handle.closest('.exercise-sort-row');
-  if (!row) return;
   const sibling = ev.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling;
   if (!sibling || !sibling.classList.contains('exercise-sort-row')) return;
   ev.preventDefault();
-  if (ev.key === 'ArrowUp') row.parentElement.insertBefore(row, sibling);
-  else row.parentElement.insertBefore(sibling, row);
+  if (ev.key === 'ArrowUp') row.parentElement.insertBefore(row, sibling); else row.parentElement.insertBefore(sibling, row);
   commitExerciseSort(row.parentElement);
 }
-
 function initGestures() {
   let dragStarted = false, dragBase = 0, canRepeat = false;
+
+  // На компьютере: удержание карточки мышью запускает сортировку.
+  document.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    const row = e.target.closest('.exercise-sort-row');
+    if (!row || state.view !== 'training') return;
+    startExerciseSort(row, row.parentElement, e.clientY, e.pointerId, 'mouse');
+  });
+  document.addEventListener('pointermove', e => moveExerciseSort(e.clientY, e.pointerId, 'mouse', e), { passive:false });
+  document.addEventListener('pointerup', () => { if (exerciseSortPointer && exerciseSortPointer.source === 'mouse') finishExerciseSort(exerciseSortPointer, false); });
+  document.addEventListener('pointercancel', () => { if (exerciseSortPointer && exerciseSortPointer.source === 'mouse') finishExerciseSort(exerciseSortPointer, true); });
+
+  // На телефоне обычная прокрутка сохраняется; сортировка включается после удержания.
+  document.addEventListener('touchstart', e => {
+    const touch = e.changedTouches[0];
+    const row = e.target.closest('.exercise-sort-row');
+    if (!row || state.view !== 'training' || exerciseSortPointer) return;
+    startExerciseSort(row, row.parentElement, touch.clientY, touch.identifier, 'touch');
+  }, { passive:true });
+  document.addEventListener('touchmove', e => {
+    const touch = e.changedTouches[0];
+    moveExerciseSort(touch.clientY, touch.identifier, 'touch', e);
+  }, { passive:false });
+  document.addEventListener('touchend', () => { if (exerciseSortPointer && exerciseSortPointer.source === 'touch') finishExerciseSort(exerciseSortPointer, false); }, { passive:true });
+  document.addEventListener('touchcancel', () => { if (exerciseSortPointer && exerciseSortPointer.source === 'touch') finishExerciseSort(exerciseSortPointer, true); }, { passive:true });
   // Перетаскивание начинается только с отдельной ручки: обычное нажатие
   // по карточке по-прежнему открывает упражнение, а свайпы не конфликтуют.
   document.addEventListener('pointerdown', e => {
