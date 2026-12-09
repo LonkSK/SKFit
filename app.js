@@ -168,8 +168,8 @@ function formatDuration(seconds) {
   return `${restSeconds} сек`;
 }
 
-function getPreviousSetsForExercise(name, excludeTrainingId, freeOnly = false) {
-  const hasResult = s => s && (s.weight != null || s.reps != null || s.distance != null || s.duration != null);
+function getPreviousSetsForExercise(name, excludeTrainingId, freeOnly = false, resultField = null) {
+  const hasResult = s => s && (resultField ? s[resultField] != null : (s.weight != null || s.reps != null || s.distance != null || s.duration != null));
   const list = [...state.trainings]
     .filter(t => t.id !== excludeTrainingId && (!freeOnly || !t.planRef))
     .sort((a, b) => {

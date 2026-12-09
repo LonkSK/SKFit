@@ -235,6 +235,9 @@ function openAddSet(existing) {
   const t = getCurrentTraining();
   if (!e || !t) { closeModal(); return; } // контекст потерян (синхронизация, выход на главную) — окно не открываем
   const prev = getPreviousSetsForExercise(e.name, t.id, !t.planRef);
+  // Вес индивидуален и берётся из последней прошлой тренировки с этим упражнением,
+  // независимо от того, была тренировка свободной или программной.
+  const prevWeight = getPreviousSetsForExercise(e.name, t.id, false, 'weight');
   const currentSetNumber = existing
     ? Math.max(1, e.sets.findIndex(set => set.id === existing.id) + 1)
     : e.sets.length + 1;
@@ -248,7 +251,15 @@ function openAddSet(existing) {
   const programPreset = t.planRef && typeof getProgramSetPreset === 'function'
     ? getProgramSetPreset(t, e, currentSetNumber)
     : null;
-  const weightVal = base.weight != null ? base.weight : '';
+  const previousWeightSet = prevWeight && (prevWeight.sets.find(set => set.setNumber === currentSetNumber) || prevWeight.sets[0]);
+  const weightSource = existing
+    ? existing.weight
+    : previousWeightSet && previousWeightSet.weight != null
+      ? previousWeightSet.weight
+      : lastSet && lastSet.weight != null
+        ? lastSet.weight
+        : '';
+  const weightVal = weightSource != null ? weightSource : '';
   const repsSource = existing && existing.reps != null
     ? existing.reps
     : t.planRef
