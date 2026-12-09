@@ -318,7 +318,6 @@ function viewProgramDetail() {
       <div class="prog-hero">
         <div class="prog-badge">${escapeHtml(p.badge)}</div>
         <p class="prog-about">${escapeHtml(p.about)}</p>
-        ${p.musclePriority ? `<div class="prog-muscle-priority"><strong>Приоритет групп мышц:</strong> ${escapeHtml(p.musclePriority)}</div>` : ''}
       </div>
 
       <div class="prog-block">
@@ -473,18 +472,20 @@ function viewTraining() {
       </div>
       <h2 class="section-title">Упражнения</h2>
       ${t.exercises.length === 0 ? '<p class="muted">Нет упражнений. Добавь первое!</p>' : t.exercises.map(e => `
-        <div class="${t.planRef ? 'program-static-row' : 'swipe-container'}" data-exercise-id="${e.id}">
-          ${t.planRef ? '' : `<button class="delete-action" onclick="event.stopPropagation(); deleteExercise('${e.id}', this.closest('.swipe-container'))">Удалить</button>`}
-          <button type="button" class="swipe-content list-item" data-exname="${escapeHtml(e.name)}" aria-label="Открыть упражнение: ${escapeHtml(e.name)}" oncontextmenu="return false"
-            ontouchstart="startTrainingExPreview(event, this)" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)"
-            onmousedown="startTrainingExPreview(event, this)" onmouseup="endExPreview()" onmouseleave="endExPreview()"
-            onclick="handleListItemClick(event, 'openExercise', '${e.id}')">
-            <div class="list-item-main">
-              <div class="list-item-title">${escapeHtml(e.name)}</div>
-              <div class="list-item-sub">${e.sets.length ? summarySets(e.sets) : 'нет подходов'}</div>
-            </div>
-            <div class="chevron">›</div>
-          </button>
+        <div class="exercise-sort-row" data-exercise-id="${e.id}">
+          <div class="${t.planRef ? 'program-static-row' : 'swipe-container'}" data-exercise-id="${e.id}">
+            ${t.planRef ? '' : `<button class="delete-action" onclick="event.stopPropagation(); deleteExercise('${e.id}', this.closest('.swipe-container'))">Удалить</button>`}
+            <button type="button" class="swipe-content list-item" data-exname="${escapeHtml(e.name)}" aria-label="Открыть упражнение: ${escapeHtml(e.name)}" oncontextmenu="return false"
+              ontouchstart="startTrainingExPreview(event, this)" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)"
+              onmousedown="startTrainingExPreview(event, this)" onmouseup="endExPreview()" onmouseleave="endExPreview()"
+              onclick="handleListItemClick(event, 'openExercise', '${e.id}')">
+              <div class="list-item-main">
+                <div class="list-item-title">${escapeHtml(e.name)}</div>
+                <div class="list-item-sub">${e.sets.length ? summarySets(e.sets) : 'нет подходов'}</div>
+              </div>
+              <div class="chevron">›</div>
+            </button>
+          </div>
         </div>
       `).join('')}
       ${t.planRef ? '' : '<button class="secondary" onclick="openAddExercise()">Добавить упражнение</button>'}

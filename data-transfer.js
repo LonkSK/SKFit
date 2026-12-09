@@ -4,15 +4,7 @@ function openSettings() {
     <style>
       .set-row { appearance:none; -webkit-appearance:none; display:flex; align-items:center; justify-content:space-between; width:100%; padding:14px 2px; border:0; background:transparent; color:var(--fg); text-align:left; font:inherit; border-bottom:1px solid var(--border); cursor:pointer; font-size:16px; }
       .set-row:active { opacity:.6; }
-      .ios-switch { position:relative; width:51px; height:31px; border-radius:16px; background:#39393d; transition:background .2s ease; flex-shrink:0; }
-      .ios-switch::after { content:''; position:absolute; top:2px; left:2px; width:27px; height:27px; border-radius:50%; background:#fff; transition:transform .2s ease; box-shadow:0 2px 4px rgba(0,0,0,.4); }
-      .ios-switch.on { background:#34c759; }
-      .ios-switch.on::after { transform:translateX(20px); }
     </style>
-    <button type="button" class="set-row" onclick="toggleHaptic()">
-      <span>Виброотклик</span>
-      <span id="haptic-switch" class="ios-switch ${isHapticOn() ? 'on' : ''}"></span>
-    </button>
     <button class="secondary" onclick="openImportFromText()">Импорт из текста (дневник)</button>
     <button class="secondary" onclick="exportData()">Экспорт в JSON</button>
     <button class="secondary" onclick="document.getElementById('imp-file').click()">Импорт из JSON</button>
@@ -123,7 +115,6 @@ function clearAll() {
     if (!ok) return;
     if (!state.tombstones) state.tombstones = [];
     for (const t of state.trainings) addTombstone(t.id);
-    haptic([20, 60, 20]);
     state.trainings = []; persist(); closeModal(); goHome();
   });
 }

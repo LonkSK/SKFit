@@ -109,10 +109,13 @@ function startTrainingExPreview(ev, row) {
   preloadExImage(name);
   const t = ev.touches ? ev.touches[0] : ev;
   exPressX = t.clientX; exPressY = t.clientY;
+  // Сначала даём жесту перейти в режим перестановки (карточка утопится
+  // примерно через 180 мс). Если пользователь продолжает удерживать её,
+  // но не двигает, позже показываем превью.
   exPressTimer = setTimeout(() => {
     exPressTimer = null;
     showExPreview(name, true);
-  }, 500);
+  }, 650);
 }
 
 function exOptionClick(idx) {
@@ -132,7 +135,6 @@ function showExPreview(name, noAdd) {
   closeExPreview();
   exPreviewOpen = true;
   suppressClickUntil = Date.now() + 400; // клик от отпускания пальца после долгого тапа не открывает строку под превью
-  haptic(12); // короткий тик, как у iOS-поповера
 
   const addIdx = noAdd ? -1 : exPickerNames.indexOf(name);
 
@@ -216,7 +218,6 @@ function deleteExercise(id, el) {
   closeSwipeRow(el);
   showConfirm('Удалить упражнение?', { danger: true }).then(ok => {
     if (!ok) return;
-    haptic(20);
     animateRemove(el, () => {
       const t = getCurrentTraining(); if (t) t.exercises = t.exercises.filter(e => e.id !== id);
       persist(); backToTraining();
@@ -233,7 +234,10 @@ function openAddSet(existing) {
   const e = getCurrentExercise();
   const t = getCurrentTraining();
   if (!e || !t) { closeModal(); return; } // контекст потерян (синхронизация, выход на главную) — окно не открываем
-  const prev = getPreviousSetsForExercise(e.name, t.id);
+  const prev = getPreviousSetsForExercise(e.name, t.id, !t.planRef);
+  // Вес индивидуален и берётся из последней прошлой тренировки с этим упражнением,
+  // независимо от того, была тренировка свободной или программной.
+  const prevWeight = getPreviousSetsForExercise(e.name, t.id, false, 'weight');
   const currentSetNumber = existing
     ? Math.max(1, e.sets.findIndex(set => set.id === existing.id) + 1)
     : e.sets.length + 1;
@@ -243,23 +247,50 @@ function openAddSet(existing) {
   const setType = getExerciseSetType(e.name);
   const firstPrev = prev && prev.sets.length ? prev.sets[0] : null;
   const lastSet = existing ? null : getLastSetOfCurrentExercise();
+  // Предыдущий подход ищем по позиции, а не по последнему элементу массива:
+  // в программах все плановые подходы заранее созданы пустыми.
+  const previousCurrentSet = currentSetNumber > 1 ? e.sets[currentSetNumber - 2] : null;
   const base = existing || lastSet || firstPrev || {};
-  const weightVal = base.weight != null ? base.weight : '';
-  const repsVal = base.reps != null ? base.reps : '';
+  const programPreset = t.planRef && typeof getProgramSetPreset === 'function'
+    ? getProgramSetPreset(t, e, currentSetNumber)
+    : null;
+  // Сначала сохраняем уже введённый вес; пустая заготовка программы не блокирует подстановку из истории.
+  const previousWeightSet = prevWeight && prevWeight.sets.find(set => set.setNumber === currentSetNumber);
+  const weightSource = existing && existing.weight != null
+    ? existing.weight
+    : previousWeightSet && previousWeightSet.weight != null
+      ? previousWeightSet.weight
+      : previousCurrentSet && previousCurrentSet.weight != null
+        ? previousCurrentSet.weight
+        : '';
+  const weightVal = weightSource != null ? weightSource : '';
+  const repsSource = existing && existing.reps != null
+    ? existing.reps
+    : t.planRef
+      ? (programPreset && programPreset.reps != null ? programPreset.reps : base.reps)
+      : (previousSet && previousSet.reps != null
+          ? previousSet.reps
+          : lastSet && lastSet.reps != null
+            ? lastSet.reps
+            : '');
+  const repsVal = repsSource != null ? repsSource : '';
   const distanceVal = base.distance != null ? base.distance : '';
-  const durationMinutesVal = base.duration != null ? Math.floor(base.duration / 60) : '';
-  const durationSecondsVal = base.duration != null ? base.duration % 60 : '';
+  const durationSource = existing && existing.duration != null
+    ? existing.duration
+    : (t.planRef && programPreset && programPreset.duration != null ? programPreset.duration : base.duration);
+  const durationMinutesVal = durationSource != null ? Math.floor(durationSource / 60) : '';
+  const durationSecondsVal = durationSource != null ? durationSource % 60 : '';
   const showWeight = setType === 'weight_reps' || setType === 'weight_time';
   const showReps = setType === 'weight_reps' || setType === 'reps';
   const showDistance = setType === 'distance_time';
   const showDuration = setType === 'distance_time' || setType === 'weight_time';
   openModal(`
-    <h2>${existing ? (isPresetEmpty(existing) ? 'Заполнить подход' : 'Изменить подход') : 'Новый подход'}</h2>
+    ${!existing || isPresetEmpty(existing) ? `<h2 class="set-current-number">Подход ${currentSetNumber}</h2>` : `<h2>Изменить подход</h2>`}
     ${prev ? `
       <div class="set-previous-results">
         <div class="set-previous-title">Предыдущая тренировка · ${formatShortDate(prev.date)}</div>
         <div class="set-previous-list">
-          ${prev.sets.map((set, index) => '<div class="set-previous-item"><div class="set-previous-row"><span>Подход ' + (set.setNumber || index + 1) + '</span>' + (set.notes && String(set.notes).trim() ? '<button type="button" class="set-prev-note-mini" aria-expanded="false" onclick="togglePreviousSetNote(this)">Заметка</button>' : '<span class="set-prev-note-placeholder" aria-hidden="true"></span>') + '<strong>' + escapeHtml(setText(set)) + '</strong></div>' + (set.notes && String(set.notes).trim() ? '<div class="set-prev-note-text" hidden>' + escapeHtml(String(set.notes).trim()) + '</div>' : '') + '</div>').join('')}
+          ${prev.sets.map((set, index) => '<div class="set-previous-item' + ((set.setNumber || index + 1) === currentSetNumber ? ' is-current-match' : '') + '"><div class="set-previous-row"><span>Подход ' + (set.setNumber || index + 1) + '</span>' + (set.notes && String(set.notes).trim() ? '<button type="button" class="set-prev-note-mini" aria-expanded="false" onclick="togglePreviousSetNote(this)">Заметка</button>' : '<span class="set-prev-note-placeholder" aria-hidden="true"></span>') + '<strong>' + escapeHtml(setText(set)) + '</strong></div>' + (set.notes && String(set.notes).trim() ? '<div class="set-prev-note-text" hidden>' + escapeHtml(String(set.notes).trim()) + '</div>' : '') + '</div>').join('')}
         </div>
       </div>
     ` : ''}
@@ -327,7 +358,6 @@ function chooseSetReps(btn, value) {
   if (!input) return;
   input.value = value;
   input.dispatchEvent(new Event('input', { bubbles: true }));
-  haptic(8);
 }
 
 function togglePreviousSetNote(btn) {
@@ -395,7 +425,6 @@ function deleteSet(id, el) {
   closeSwipeRow(el);
   showConfirm('Удалить подход?', { danger: true }).then(ok => {
     if (!ok) return;
-    haptic(20);
     animateRemove(el, () => {
       const e = getCurrentExercise();
       if (e) e.sets = e.sets.filter(s => s.id !== id);

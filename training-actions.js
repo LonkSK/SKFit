@@ -94,7 +94,6 @@ function deleteTraining(id, el) {
   closeSwipeRow(el); // плашка сразу отъезжает, диалог не держит её открытой
   showConfirm('Удалить тренировку?', { danger: true }).then(ok => {
     if (!ok) return;
-    haptic(20);
     animateRemove(el, () => {
       if (!state.tombstones) state.tombstones = [];
       addTombstone(id);
@@ -111,7 +110,6 @@ function repeatTraining(id, el) {
   closeSwipeRow(el);
   showConfirm('Повторить тренировку?').then(ok => {
     if (!ok) return;
-    haptic(15);
     const srcTraining = state.trainings.find(t => t.id === id);
   if (!srcTraining) return;
   const copy = {
