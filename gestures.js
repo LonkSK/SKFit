@@ -102,7 +102,15 @@ function updateExerciseSort(drag, clientY) {
     const rect = candidate.getBoundingClientRect();
     if (clientY < rect.top + rect.height / 2) { before = candidate; break; }
   }
-  if (before) drag.list.insertBefore(drag.row, before); else drag.list.appendChild(drag.row);
+  if (before) {
+    drag.list.insertBefore(drag.row, before);
+  } else {
+    // Карточку ставим сразу после последнего упражнения, но не в конец
+    // общего контейнера: ниже находятся кнопки добавления/завершения.
+    const exerciseRows = Array.from(drag.list.querySelectorAll(':scope > .exercise-sort-row'));
+    const lastRow = exerciseRows[exerciseRows.length - 1];
+    if (lastRow && lastRow !== drag.row) drag.list.insertBefore(drag.row, lastRow.nextElementSibling);
+  }
   // getBoundingClientRect включает прежний translateY. Вычитаем его,
   // чтобы каждый кадр рассчитывался от реальной позиции в потоке, а не
   // накапливал предыдущий сдвиг и не начинал «прыгать».
