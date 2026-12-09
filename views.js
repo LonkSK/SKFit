@@ -318,7 +318,6 @@ function viewProgramDetail() {
       <div class="prog-hero">
         <div class="prog-badge">${escapeHtml(p.badge)}</div>
         <p class="prog-about">${escapeHtml(p.about)}</p>
-        ${p.musclePriority ? `<div class="prog-muscle-priority"><strong>Приоритет групп мышц:</strong> ${escapeHtml(p.musclePriority)}</div>` : ''}
       </div>
 
       <div class="prog-block">
