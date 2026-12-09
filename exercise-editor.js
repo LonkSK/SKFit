@@ -109,10 +109,13 @@ function startTrainingExPreview(ev, row) {
   preloadExImage(name);
   const t = ev.touches ? ev.touches[0] : ev;
   exPressX = t.clientX; exPressY = t.clientY;
+  // Сначала даём жесту перейти в режим перестановки (карточка утопится
+  // примерно через 180 мс). Если пользователь продолжает удерживать её,
+  // но не двигает, позже показываем превью.
   exPressTimer = setTimeout(() => {
     exPressTimer = null;
     showExPreview(name, true);
-  }, 500);
+  }, 650);
 }
 
 function exOptionClick(idx) {
