@@ -1497,12 +1497,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 /* Один и тот же эффект с первого касания до начала перетаскивания.
    Повышенная специфичность перебивает общий scale(.97) для list-item. */
 .exercise-sort-row .swipe-content.list-item:not(.swiped):not(.swiped-rep):not(.dragging):active,
-.exercise-sort-row:not(.sorting) .program-static-row:active,
+.exercise-sort-row:not(.sorting) .program-static-row:active {
+  transform:none !important;
+  filter:brightness(.88) !important;
+  box-shadow:inset 0 2px 9px rgba(0,0,0,.24) !important;
+  transition:filter .24s ease, box-shadow .24s ease !important;
+}
 .exercise-sort-row.sorting .swipe-content.list-item,
 .exercise-sort-row.sorting .program-static-row {
   transform:none !important;
   filter:brightness(.88) !important;
-  box-shadow:inset 0 2px 9px rgba(0,0,0,.24) !important;
+  box-shadow:inset 0 2px 9px rgba(0,0,0,.24), 0 10px 26px rgba(0,0,0,.32) !important;
   transition:filter .24s ease, box-shadow .24s ease !important;
 }
 .exercise-sort-row.sorting * { user-select:none; -webkit-user-select:none; }
