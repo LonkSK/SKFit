@@ -92,7 +92,6 @@ function openAllTrainings() {
 }
 function openPrograms() { state.view = 'programs'; render(); }
 function toggleProgramsSection(gender) {
-  haptic(8);
   state.programsOpenGender = state.programsOpenGender === gender ? null : gender;
   render();
 }
@@ -101,7 +100,6 @@ function openProgramFromSection(gender, index) {
   openProgramDetail(index);
 }
 function openProgramsList(gender) {
-  haptic(12);
   state.programsGender = gender;
   state.view = 'programs_list';
   render();

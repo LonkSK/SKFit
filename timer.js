@@ -64,7 +64,6 @@ function startTimerTicker() {
       clearInterval(state.timer.intervalId);
       state.timer.intervalId = null;
       playBeep();
-      haptic([120, 80, 120]); // тройной тик: отдых закончен
       renderTimer();
     } else {
       renderTimer();
@@ -157,8 +156,6 @@ function extendRest(seconds) {
   state.timer.deadline = Math.max(state.timer.deadline, now) + seconds * 1000;
   state.timer.total = Math.max(state.timer.total || 0, Math.round((state.timer.deadline - now) / 1000));
   saveTimerState();
-  haptic(10);
-  // После нуля тикер остановлен — запускаем отсчёт заново:
   // без этого «+30 сек» в зелёном состоянии не тикал бы
   startTimerTicker();
   renderTimer();
@@ -190,7 +187,6 @@ function goToProgramPlan(t) {
   state.currentTrainingId = null;
   state.currentExerciseId = null;
   stopTimer(); // отдых от последнего подхода больше не нужен
-  haptic(15);
   openPlanScreen();
 }
 function nextSetFromTimer() {

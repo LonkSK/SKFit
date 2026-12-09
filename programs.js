@@ -1,5 +1,5 @@
 // Данные готовых программ, управление фазами и логика 12-недельного плана.
-// Зависимости от state, render(), persist(), haptic() и модальных окон
+// Зависимости от state, render(), persist() и модальных окон
 // разрешаются во время вызова функций после загрузки app.js.
 
 // ============ ГОТОВЫЕ ПРОГРАММЫ ТРЕНИРОВОК ============
@@ -140,7 +140,6 @@ function finishTraining() {
     training.finishedAt = new Date().toISOString();
     persist();
   }
-  haptic(20);
   const isProgramWorkout = !!(training.planRef && training.planRef.program);
   openModal(`
     <div class="workout-complete-dialog">
@@ -176,7 +175,6 @@ function planDoneCount(programTitle) {
 }
 
 function openPlanScreen() {
-  haptic(12);
   const currentView = state.view;
   if (currentView === 'program_detail' || currentView === 'home') {
     rememberNavReturn('plan', navSnapshot());
@@ -203,7 +201,6 @@ function openPlanScreen() {
 }
 
 function togglePlanPhase(phase) {
-  haptic(12);
   if (state.planOpenPhase === phase) {
     state.planOpenPhase = null;
   } else {
@@ -218,7 +215,6 @@ function togglePlanPhase(phase) {
 }
 
 function togglePlanWeek(week) {
-  haptic(12);
   state.planOpenWeek = state.planOpenWeek === week ? null : week;
   render();
 }
@@ -238,7 +234,6 @@ function isPlanInfoDismissed(title) {
   try { return localStorage.getItem(planInfoKey(title)) === '1'; } catch (e) { return false; }
 }
 function closePlanInfo() {
-  haptic(12);
   try {
     const p = getCurrentProgram();
     if (p) localStorage.setItem(planInfoKey(p.title), '1');
@@ -247,7 +242,6 @@ function closePlanInfo() {
 }
 
 function openPlanInfo() {
-  haptic(12);
   try {
     const p = getCurrentProgram();
     if (p) localStorage.removeItem(planInfoKey(p.title));
@@ -263,7 +257,6 @@ let progPhaseProgrammaticScroll = false;
 let progPhaseProgrammaticTimer = null;
 
 function setProgramPhase(i) {
-  haptic(8);
   const carousel = document.getElementById('prog-carousel');
   const currentIndex = progPhaseProgrammaticScroll
     ? (state.programPhase || 0)
@@ -388,13 +381,11 @@ function onProgCarouselScroll() {
   const i = Math.round(c.scrollLeft / c.clientWidth);
   if (i !== state.programPhase && i >= 0 && i < PHASES.length) {
     state.programPhase = i;
-    haptic(8);
     document.querySelectorAll('.prog-chip').forEach((ch, k) => ch.classList.toggle('on', k === i));
   }
 }
 
 function openProgramDetail(i) {
-  haptic(12);
   rememberNavReturn('program_detail', navSnapshot());
   state.programIndex = i;
   state.programPhase = 0;
@@ -411,7 +402,6 @@ function backToProgramsList() {
 }
 
 function openProgramStub() {
-  haptic(12);
   openModal(`
     <h2>${escapeHtml(getCurrentProgram().title)}</h2>
     <p class="muted">План тренировок пока в разработке — скоро здесь появятся упражнения, подходы и расписание.</p>
@@ -432,9 +422,6 @@ function startProgramWorkout(wIdx, phIdx, planWeek, planSlot) {
   if (!w) return;
   // Фаза передаётся кнопкой (0 — Недели 1–4)
   const ph = Number.isInteger(phIdx) ? phIdx : (state.programPhase || 0);
-  haptic(20);
-
-  // Если слот уже создавался, возвращаемся в эту тренировку вместо дубликата.
   // Особенно важно для пустой/ещё не заполненной тренировки: она ещё не считается
   // пройденной, поэтому слот остаётся активным и доступным для повторного нажатия.
   if (planWeek && (planSlot === 'A' || planSlot === 'B')) {
@@ -501,7 +488,6 @@ function getActiveProgramInfo() {
 }
 
 function openPlanFromWidget() {
-  haptic(12);
   const info = getActiveProgramInfo();
   if (!info) { openPrograms(); return; }
   const found = findProgramByTitle(info.title);

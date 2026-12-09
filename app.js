@@ -9,35 +9,6 @@ const STORAGE_KEY = 'skfit_v1';
 const $ = (sel, root = document) => root.querySelector(sel);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
-// ============ ВИБРООТКЛИК ============
-// Виброотклик в духе таптиков iOS. На Android работает нативная Vibration API;
-// на iPhone Safari её нет (Apple не открывает вибрацию веб-страницам) —
-// там функция тихо ничего не делает, приложение продолжает работать.
-// Переключатель — в настройках: ключ '0' означает «выключено»
-const HAPTIC_KEY = 'skfit_haptic_v1';
-function isHapticOn() {
-  try { return localStorage.getItem(HAPTIC_KEY) !== '0'; } catch (e) { return true; }
-}
-function setHapticOn(v) {
-  try {
-    if (v) localStorage.removeItem(HAPTIC_KEY); // по умолчанию включена — ключ не храним
-    else localStorage.setItem(HAPTIC_KEY, '0');
-  } catch (e) {}
-}
-function toggleHaptic() {
-  const next = !isHapticOn();
-  setHapticOn(next);
-  const sw = document.getElementById('haptic-switch');
-  if (sw) sw.classList.toggle('on', next);
-  if (next) haptic(20); // тик-подтверждение: сразу понятно, что вибрация включилась
-}
-const haptic = (pattern = 10) => {
-  try {
-    if (!isHapticOn()) return;
-    if (navigator.vibrate) navigator.vibrate(pattern);
-  } catch (e) {}
-};
-
 const MONTHS_RU = ['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
 
 // Локальная дата в формате ISO (YYYY-MM-DD). toISOString() даёт UTC:

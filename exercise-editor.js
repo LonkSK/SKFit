@@ -135,7 +135,6 @@ function showExPreview(name, noAdd) {
   closeExPreview();
   exPreviewOpen = true;
   suppressClickUntil = Date.now() + 400; // клик от отпускания пальца после долгого тапа не открывает строку под превью
-  haptic(12); // короткий тик, как у iOS-поповера
 
   const addIdx = noAdd ? -1 : exPickerNames.indexOf(name);
 
@@ -219,7 +218,6 @@ function deleteExercise(id, el) {
   closeSwipeRow(el);
   showConfirm('Удалить упражнение?', { danger: true }).then(ok => {
     if (!ok) return;
-    haptic(20);
     animateRemove(el, () => {
       const t = getCurrentTraining(); if (t) t.exercises = t.exercises.filter(e => e.id !== id);
       persist(); backToTraining();
@@ -330,7 +328,6 @@ function chooseSetReps(btn, value) {
   if (!input) return;
   input.value = value;
   input.dispatchEvent(new Event('input', { bubbles: true }));
-  haptic(8);
 }
 
 function togglePreviousSetNote(btn) {
@@ -398,7 +395,6 @@ function deleteSet(id, el) {
   closeSwipeRow(el);
   showConfirm('Удалить подход?', { danger: true }).then(ok => {
     if (!ok) return;
-    haptic(20);
     animateRemove(el, () => {
       const e = getCurrentExercise();
       if (e) e.sets = e.sets.filter(s => s.id !== id);

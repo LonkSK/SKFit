@@ -82,7 +82,6 @@ function commitExerciseSort(list) {
   if (reordered.every((ex, index) => ex.id === t.exercises[index].id)) return;
   t.exercises = reordered;
   persist();
-  haptic(12);
   render();
 }
 
@@ -91,7 +90,6 @@ function beginExerciseSort(drag) {
   drag.active = true;
   drag.row.classList.add('sorting');
   drag.row.style.setProperty('--sort-drag-y', '0px');
-  haptic(8);
 }
 
 function updateExerciseSort(drag, clientY) {
@@ -335,9 +333,7 @@ function initGestures() {
         c.classList.toggle('drag-rep', canRepeat && x > 40);
         c.classList.toggle('drag-del', x < -40);
         // короткий тик в момент, когда строка «встала» на зону действия
-        if (!wasDel && x < -40) haptic(8);
-        if (!wasRep && canRepeat && x > 40) haptic(8);
-      }
+        }
     }
   }, { passive: false });
 
@@ -379,24 +375,24 @@ function initGestures() {
       // правый жест всегда возвращает строку на место
       if (tid && totalX > 110) {
         el.classList.remove('swiped'); el.classList.remove('swiped-rep');
-        haptic(15); repeatTraining(tid, cont);
+        repeatTraining(tid, cont);
       } else if (tid && totalX < -110) {
         el.classList.remove('swiped'); el.classList.remove('swiped-rep');
-        haptic(15); deleteTraining(tid, cont);
+        deleteTraining(tid, cont);
       } else if (eid && totalX < -110) {
         el.classList.remove('swiped'); el.classList.remove('swiped-rep');
-        haptic(15); deleteExercise(eid, cont);
+        deleteExercise(eid, cont);
       } else if (sid && totalX < -110) {
         el.classList.remove('swiped'); el.classList.remove('swiped-rep');
-        haptic(15); deleteSet(sid, cont);
-      } else if (totalX < -40) { if (!el.classList.contains('swiped')) haptic(8); el.classList.add('swiped'); el.classList.remove('swiped-rep'); }
-      else if (canRepeat && totalX > 40) { if (!el.classList.contains('swiped-rep')) haptic(8); el.classList.add('swiped-rep'); el.classList.remove('swiped'); }
+        deleteSet(sid, cont);
+      } else if (totalX < -40) { el.classList.add('swiped'); el.classList.remove('swiped-rep'); }
+      else if (canRepeat && totalX > 40) { el.classList.add('swiped-rep'); el.classList.remove('swiped'); }
       else { el.classList.remove('swiped'); el.classList.remove('swiped-rep'); }
     } else if (activeSwipeElement && deltaY < 60) {
       // быстрый флик без перетаскивания — прежнее пороговое поведение
       const total = dragBase + deltaX;
-      if (total < -40) { if (!activeSwipeElement.classList.contains('swiped')) haptic(8); activeSwipeElement.classList.add('swiped'); activeSwipeElement.classList.remove('swiped-rep'); }
-      else if (canRepeat && total > 40) { if (!activeSwipeElement.classList.contains('swiped-rep')) haptic(8); activeSwipeElement.classList.add('swiped-rep'); activeSwipeElement.classList.remove('swiped'); }
+      if (total < -40) { activeSwipeElement.classList.add('swiped'); activeSwipeElement.classList.remove('swiped-rep'); }
+      else if (canRepeat && total > 40) { activeSwipeElement.classList.add('swiped-rep'); activeSwipeElement.classList.remove('swiped'); }
       else if (Math.abs(deltaX) > 40) { activeSwipeElement.classList.remove('swiped'); activeSwipeElement.classList.remove('swiped-rep'); }
     }
 
