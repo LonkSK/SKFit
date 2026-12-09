@@ -117,7 +117,7 @@ function getProgramSetPreset(training, exercise, setNumber) {
   const row = workout && workout.rows.find(item => item.name === exercise.name);
   const scheme = row && row.schemes && row.schemes[phase];
   if (!scheme) return null;
-  const match = String(scheme).match(/^\\s*\\d+\\s*[×xх]\\s*(\\d+(?:[.,]\\d+)?)\\s*(.*)$/i);
+  const match = String(scheme).match(/^\s*\d+\s*[×xх]\s*(\d+(?:[.,]\d+)?)\s*(.*)$/i);
   if (!match) return null;
   const amount = Number(match[1].replace(',', '.'));
   const unit = String(match[2] || '').trim().toLowerCase();

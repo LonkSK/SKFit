@@ -168,10 +168,10 @@ function formatDuration(seconds) {
   return `${restSeconds} сек`;
 }
 
-function getPreviousSetsForExercise(name, excludeTrainingId, freeOnly = false) {
+function getPreviousSetsForExercise(name, excludeTrainingId) {
   const hasResult = s => s && (s.weight != null || s.reps != null || s.distance != null || s.duration != null);
   const list = [...state.trainings]
-    .filter(t => t.id !== excludeTrainingId && (!freeOnly || !t.planRef))
+    .filter(t => t.id !== excludeTrainingId)
     .sort((a, b) => {
       const byDate = new Date(b.date) - new Date(a.date);
       if (byDate) return byDate;
