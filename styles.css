@@ -1487,23 +1487,23 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .exercise-sort-row.sorting { z-index:20; transform:translateY(var(--sort-drag-y, 0px)); transition:none; opacity:1; cursor:grabbing; pointer-events:none; }
 .exercise-sort-row.sorting .swipe-content,
 .exercise-sort-row.sorting .program-static-row {
-  /* Не уменьшаем карточку: иначе по краям просвечивает тёмная подложка. */
-  transform:none;
+  /* Карточка остаётся слегка утопленной и во время перемещения. */
+  transform:scale(.985);
   box-shadow:0 10px 26px rgba(0,0,0,.32);
-  filter:brightness(1.08);
-  transition:box-shadow .22s ease, filter .22s ease;
+  filter:brightness(.88);
+  transition:transform .24s cubic-bezier(.2,.8,.2,1), box-shadow .22s ease, filter .24s ease;
 }
-/* Отклик на нажатие: карточка слегка утапливается плавно.
-   После активации перетаскивания этот эффект сменяется подъёмом. */
+/* Плавное утапливание при удержании. После 180 мс этот же эффект
+   сохраняется на карточке, когда она начинает следовать за пальцем. */
 .exercise-sort-row:not(.sorting) .swipe-content:active,
 .exercise-sort-row:not(.sorting) .program-static-row:active {
   transform:scale(.985);
   filter:brightness(.88);
-  transition:transform .14s ease, filter .14s ease;
+  transition:transform .24s cubic-bezier(.2,.8,.2,1), filter .24s ease;
 }
 .exercise-sort-row.sorting .swipe-content:active,
 .exercise-sort-row.sorting .program-static-row:active {
-  transform:none !important;
-  filter:brightness(1.08) !important;
+  transform:scale(.985) !important;
+  filter:brightness(.88) !important;
 }
 .exercise-sort-row.sorting * { user-select:none; -webkit-user-select:none; }
