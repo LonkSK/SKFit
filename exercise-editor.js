@@ -234,7 +234,7 @@ function openAddSet(existing) {
   const e = getCurrentExercise();
   const t = getCurrentTraining();
   if (!e || !t) { closeModal(); return; } // контекст потерян (синхронизация, выход на главную) — окно не открываем
-  const prev = getPreviousSetsForExercise(e.name, t.id);
+  const prev = getPreviousSetsForExercise(e.name, t.id, !t.planRef);
   const currentSetNumber = existing
     ? Math.max(1, e.sets.findIndex(set => set.id === existing.id) + 1)
     : e.sets.length + 1;
@@ -245,11 +245,22 @@ function openAddSet(existing) {
   const firstPrev = prev && prev.sets.length ? prev.sets[0] : null;
   const lastSet = existing ? null : getLastSetOfCurrentExercise();
   const base = existing || lastSet || firstPrev || {};
+  const programPreset = t.planRef && typeof getProgramSetPreset === 'function'
+    ? getProgramSetPreset(t, e, currentSetNumber)
+    : null;
   const weightVal = base.weight != null ? base.weight : '';
-  const repsVal = base.reps != null ? base.reps : '';
+  const repsSource = existing && existing.reps != null
+    ? existing.reps
+    : t.planRef
+      ? (programPreset && programPreset.reps != null ? programPreset.reps : base.reps)
+      : (previousSet && previousSet.reps != null ? previousSet.reps : '');
+  const repsVal = repsSource != null ? repsSource : '';
   const distanceVal = base.distance != null ? base.distance : '';
-  const durationMinutesVal = base.duration != null ? Math.floor(base.duration / 60) : '';
-  const durationSecondsVal = base.duration != null ? base.duration % 60 : '';
+  const durationSource = existing && existing.duration != null
+    ? existing.duration
+    : (t.planRef && programPreset && programPreset.duration != null ? programPreset.duration : base.duration);
+  const durationMinutesVal = durationSource != null ? Math.floor(durationSource / 60) : '';
+  const durationSecondsVal = durationSource != null ? durationSource % 60 : '';
   const showWeight = setType === 'weight_reps' || setType === 'weight_time';
   const showReps = setType === 'weight_reps' || setType === 'reps';
   const showDistance = setType === 'distance_time';
