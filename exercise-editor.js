@@ -255,7 +255,7 @@ function openAddSet(existing) {
   const showDistance = setType === 'distance_time';
   const showDuration = setType === 'distance_time' || setType === 'weight_time';
   openModal(`
-    ${existing && isPresetEmpty(existing) ? `<h2 class="set-current-number">Подход ${currentSetNumber}</h2>` : `<h2>${existing ? 'Изменить подход' : 'Новый подход'}</h2>`}
+    ${!existing || isPresetEmpty(existing) ? `<h2 class="set-current-number">Подход ${currentSetNumber}</h2>` : `<h2>Изменить подход</h2>`}
     ${prev ? `
       <div class="set-previous-results">
         <div class="set-previous-title">Предыдущая тренировка · ${formatShortDate(prev.date)}</div>
