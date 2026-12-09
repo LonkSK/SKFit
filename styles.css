@@ -1487,23 +1487,22 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .exercise-sort-row.sorting { z-index:20; transform:translateY(var(--sort-drag-y, 0px)); transition:none; opacity:1; cursor:grabbing; pointer-events:none; }
 .exercise-sort-row.sorting .swipe-content,
 .exercise-sort-row.sorting .program-static-row {
-  /* Карточка остаётся слегка утопленной и во время перемещения. */
-  transform:scale(.985);
-  box-shadow:0 10px 26px rgba(0,0,0,.32);
+  /* Во время переноса сохраняем эффект нажатия без уменьшения карточки:
+     края остаются вровень с подложкой, без чёрных просветов. */
+  transform:none !important;
+  box-shadow:inset 0 2px 9px rgba(0,0,0,.24), 0 10px 26px rgba(0,0,0,.32);
   filter:brightness(.88);
-  transition:transform .24s cubic-bezier(.2,.8,.2,1), box-shadow .22s ease, filter .24s ease;
+  transition:filter .24s ease, box-shadow .24s ease !important;
 }
-/* Плавное утапливание при удержании. После 180 мс этот же эффект
-   сохраняется на карточке, когда она начинает следовать за пальцем. */
-.exercise-sort-row:not(.sorting) .swipe-content:active,
-.exercise-sort-row:not(.sorting) .program-static-row:active {
-  transform:scale(.985);
-  filter:brightness(.88);
-  transition:transform .24s cubic-bezier(.2,.8,.2,1), filter .24s ease;
-}
-.exercise-sort-row.sorting .swipe-content:active,
-.exercise-sort-row.sorting .program-static-row:active {
-  transform:scale(.985) !important;
+/* Один и тот же эффект с первого касания до начала перетаскивания.
+   Повышенная специфичность перебивает общий scale(.97) для list-item. */
+.exercise-sort-row .swipe-content.list-item:not(.swiped):not(.swiped-rep):not(.dragging):active,
+.exercise-sort-row:not(.sorting) .program-static-row:active,
+.exercise-sort-row.sorting .swipe-content.list-item,
+.exercise-sort-row.sorting .program-static-row {
+  transform:none !important;
   filter:brightness(.88) !important;
+  box-shadow:inset 0 2px 9px rgba(0,0,0,.24) !important;
+  transition:filter .24s ease, box-shadow .24s ease !important;
 }
 .exercise-sort-row.sorting * { user-select:none; -webkit-user-select:none; }
