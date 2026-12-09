@@ -247,18 +247,21 @@ function openAddSet(existing) {
   const setType = getExerciseSetType(e.name);
   const firstPrev = prev && prev.sets.length ? prev.sets[0] : null;
   const lastSet = existing ? null : getLastSetOfCurrentExercise();
+  // Предыдущий подход ищем по позиции, а не по последнему элементу массива:
+  // в программах все плановые подходы заранее созданы пустыми.
+  const previousCurrentSet = currentSetNumber > 1 ? e.sets[currentSetNumber - 2] : null;
   const base = existing || lastSet || firstPrev || {};
   const programPreset = t.planRef && typeof getProgramSetPreset === 'function'
     ? getProgramSetPreset(t, e, currentSetNumber)
     : null;
-  // Используем только подход с тем же номером из последней тренировки, где упражнение выполнялось. Если его нет — ниже сработает fallback на предыдущий подход текущей тренировки.
+  // Сначала сохраняем уже введённый вес; пустая заготовка программы не блокирует подстановку из истории.
   const previousWeightSet = prevWeight && prevWeight.sets.find(set => set.setNumber === currentSetNumber);
-  const weightSource = existing
+  const weightSource = existing && existing.weight != null
     ? existing.weight
     : previousWeightSet && previousWeightSet.weight != null
       ? previousWeightSet.weight
-      : lastSet && lastSet.weight != null
-        ? lastSet.weight
+      : previousCurrentSet && previousCurrentSet.weight != null
+        ? previousCurrentSet.weight
         : '';
   const weightVal = weightSource != null ? weightSource : '';
   const repsSource = existing && existing.reps != null
