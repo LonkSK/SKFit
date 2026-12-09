@@ -251,7 +251,7 @@ function openAddSet(existing) {
   const programPreset = t.planRef && typeof getProgramSetPreset === 'function'
     ? getProgramSetPreset(t, e, currentSetNumber)
     : null;
-  const previousWeightSet = prevWeight && (prevWeight.sets.find(set => set.setNumber === currentSetNumber) || prevWeight.sets[0]);
+  const previousWeightSet = prevWeight && (prevWeight.sets.find(set => set.setNumber === currentSetNumber) || (t.planRef ? prevWeight.sets[0] : null));
   const weightSource = existing
     ? existing.weight
     : previousWeightSet && previousWeightSet.weight != null
@@ -264,7 +264,11 @@ function openAddSet(existing) {
     ? existing.reps
     : t.planRef
       ? (programPreset && programPreset.reps != null ? programPreset.reps : base.reps)
-      : (previousSet && previousSet.reps != null ? previousSet.reps : '');
+      : (previousSet && previousSet.reps != null
+          ? previousSet.reps
+          : lastSet && lastSet.reps != null
+            ? lastSet.reps
+            : '');
   const repsVal = repsSource != null ? repsSource : '';
   const distanceVal = base.distance != null ? base.distance : '';
   const durationSource = existing && existing.duration != null
