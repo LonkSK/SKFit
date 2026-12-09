@@ -1493,11 +1493,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   filter:brightness(1.08);
   transition:box-shadow .22s ease, filter .22s ease;
 }
-/* Убираем резкое нативное «вдавливание» при pointerdown.
-   При начале сортировки карточка получает один плавный эффект подъёма. */
-.exercise-sort-row .swipe-content:active,
-.exercise-sort-row .program-static-row:active {
+/* Отклик на нажатие: карточка слегка утапливается плавно.
+   После активации перетаскивания этот эффект сменяется подъёмом. */
+.exercise-sort-row:not(.sorting) .swipe-content:active,
+.exercise-sort-row:not(.sorting) .program-static-row:active {
+  transform:scale(.985);
+  filter:brightness(.88);
+  transition:transform .14s ease, filter .14s ease;
+}
+.exercise-sort-row.sorting .swipe-content:active,
+.exercise-sort-row.sorting .program-static-row:active {
   transform:none !important;
-  filter:none !important;
+  filter:brightness(1.08) !important;
 }
 .exercise-sort-row.sorting * { user-select:none; -webkit-user-select:none; }
