@@ -116,7 +116,18 @@ function getProgramSetPreset(training, exercise, setNumber) {
   const workout = workoutIndex >= 0 ? program.workouts[workoutIndex] : null;
   const row = workout && workout.rows.find(item => item.name === exercise.name);
   const scheme = row && row.schemes && row.schemes[phase];
-  if (!scheme) return null;
+  if (!scheme) {
+    // Кардио-финишер хранит длительность в текстовом описании фазы.
+    if (!workout || workout.finisherExercise !== exercise.name) return null;
+    const finisher = workout.finishers && workout.finishers[phase];
+    if (!finisher) return null;
+    const timeMatch = String(finisher).match(/(\d+(?:[.,]\d+)?)\s*(час(?:а|ов)?|ч\.?|мин(?:ут(?:ы|у)?)?)/i);
+    if (!timeMatch) return null;
+    const amount = Number(timeMatch[1].replace(',', '.'));
+    if (!Number.isFinite(amount)) return null;
+    const unit = timeMatch[2].toLowerCase();
+    return { duration: Math.round(amount * (/^ч|час/.test(unit) ? 3600 : 60)) };
+  }
   const match = String(scheme).match(/^\s*\d+\s*[×xх]\s*(\d+(?:[.,]\d+)?)\s*(.*)$/i);
   if (!match) return null;
   const amount = Number(match[1].replace(',', '.'));
