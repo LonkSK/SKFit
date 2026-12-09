@@ -98,6 +98,35 @@ function getCurrentProgram() {
   return list[state.programIndex || 0] || list[0];
 }
 
+ // Возвращает плановое значение для конкретного подхода программы.
+ // Количество повторений или длительность берётся из схемы упражнения
+ // для фазы, соответствующей неделе программы.
+function getProgramSetPreset(training, exercise, setNumber) {
+  const ref = training && training.planRef;
+  if (!ref || !ref.program || !exercise) return null;
+  let program = null;
+  for (const gender of Object.keys(PROGRAMS)) {
+    program = (PROGRAMS[gender] || []).find(item => item.title === ref.program);
+    if (program) break;
+  }
+  if (!program || program.stub) return null;
+  const week = Math.max(1, Number(ref.week) || 1);
+  const phase = Math.min(2, Math.floor((week - 1) / 4));
+  const workoutIndex = ref.slot === 'A' ? 0 : ref.slot === 'B' ? 1 : -1;
+  const workout = workoutIndex >= 0 ? program.workouts[workoutIndex] : null;
+  const row = workout && workout.rows.find(item => item.name === exercise.name);
+  const scheme = row && row.schemes && row.schemes[phase];
+  if (!scheme) return null;
+  const match = String(scheme).match(/^\\s*\\d+\\s*[×xх]\\s*(\\d+(?:[.,]\\d+)?)\\s*(.*)$/i);
+  if (!match) return null;
+  const amount = Number(match[1].replace(',', '.'));
+  const unit = String(match[2] || '').trim().toLowerCase();
+  if (!Number.isFinite(amount)) return null;
+  if (/сек|секунд/.test(unit)) return { duration: Math.round(amount) };
+  if (/мин/.test(unit)) return { duration: Math.round(amount * 60) };
+  return { reps: amount };
+}
+
 
 // ============ ЭКРАН ПЛАНА ПРОГРАММЫ (правка 18) ============
 // Кнопка «Начать программу тренировок» открывает план: 12 недель гармошкой,
