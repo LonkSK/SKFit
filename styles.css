@@ -1533,3 +1533,49 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   transition:transform .08s ease, filter .08s ease, box-shadow .08s ease !important;
 }
 .exercise-sort-row.sorting * { user-select:none; -webkit-user-select:none; }
+
+
+/* --- ANALYTICS / PROGRESS --- */
+.progress-page { padding-top: 10px; }
+.progress-tabs { display:flex; gap:6px; overflow-x:auto; padding:0 0 12px; margin-bottom:8px; scrollbar-width:none; }
+.progress-tabs::-webkit-scrollbar { display:none; }
+.progress-tab { flex:0 0 auto; min-height:38px; padding:8px 13px; border:1px solid var(--border); border-radius:999px; background:var(--bg-2); color:var(--fg-2); font:inherit; font-size:13px; font-weight:600; white-space:nowrap; }
+.progress-tab.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+.progress-period { display:flex; gap:6px; margin:4px 0 14px; padding:3px; border-radius:11px; background:var(--bg-2); }
+.progress-period button { flex:1; min-height:34px; border:0; border-radius:8px; background:transparent; color:var(--fg-2); font:inherit; font-size:12px; font-weight:600; }
+.progress-period button.active { background:var(--bg-3); color:var(--fg); box-shadow:0 1px 4px rgba(0,0,0,.18); }
+.progress-stats-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+.progress-stat-card,.progress-card { min-width:0; padding:14px; border-radius:13px; background:var(--bg-2); }
+.progress-stat-value { font-size:clamp(21px,6vw,27px); line-height:1.15; font-weight:750; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.progress-stat-label { margin-top:5px; color:var(--fg-2); font-size:12px; }
+.progress-stat-sub { margin-top:5px; color:var(--accent); font-size:11px; line-height:1.3; }
+.progress-section { margin-top:20px; }
+.progress-section .section-title { margin-bottom:9px; }
+.progress-card-heading { display:flex; justify-content:space-between; gap:10px; font-size:13px; }
+.progress-card-heading span,.progress-muted { color:var(--fg-2); font-size:12px; }
+.progress-activity-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; margin-top:14px; }
+.progress-activity-day { aspect-ratio:1; border-radius:4px; background:var(--bg-3); }
+.progress-activity-day.level-1,.progress-activity-legend .level-1 { background:rgba(10,132,255,.28); }
+.progress-activity-day.level-2,.progress-activity-legend .level-2 { background:rgba(10,132,255,.48); }
+.progress-activity-day.level-3,.progress-activity-legend .level-3 { background:rgba(10,132,255,.7); }
+.progress-activity-day.level-4,.progress-activity-legend .level-4 { background:#0a84ff; }
+.progress-activity-legend { display:flex; align-items:center; justify-content:flex-end; gap:5px; margin-top:9px; color:var(--fg-2); font-size:10px; }
+.progress-activity-legend i { width:10px; height:10px; border-radius:3px; background:var(--bg-3); }
+.progress-pr-title { font-size:14px; font-weight:650; margin-bottom:5px; }
+.progress-pr-value { font-size:30px; font-weight:750; line-height:1.2; font-variant-numeric:tabular-nums; }
+.progress-empty { padding:18px 12px; text-align:center; color:var(--fg-2); font-size:13px; line-height:1.45; }
+.progress-select-label { display:block; margin:2px 0 7px; color:var(--fg-2); font-size:12px; }
+.progress-exercise-summary { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:12px; }
+.progress-summary-change { color:var(--accent); font-size:12px; font-weight:650; text-align:right; }
+.progress-chart-value { color:var(--fg); font-size:20px; font-weight:700; }
+.progress-chart-dates { display:flex; justify-content:space-between; color:var(--fg-2); font-size:11px; }
+.progress-history-row { padding:12px 3px; border-bottom:1px solid var(--border); }
+.progress-history-row > div { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+.progress-history-row strong { font-size:15px; }
+.progress-history-row span { color:var(--fg-2); font-size:12px; }
+.progress-training-row { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-height:62px; padding:11px 13px; margin-bottom:7px; border:1px solid var(--border); border-radius:11px; background:var(--bg-2); color:var(--fg); text-align:left; font:inherit; }
+.progress-training-main { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.progress-training-main strong { font-size:14px; overflow-wrap:anywhere; }
+.progress-training-main span { color:var(--fg-2); font-size:12px; }
+.progress-training-arrow { color:var(--fg-2); font-size:22px; }
+@media(max-width:360px) { .progress-tabs { gap:4px; } .progress-tab { padding:7px 10px; font-size:12px; } .progress-stat-card { padding:11px; } }
