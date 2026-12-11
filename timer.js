@@ -20,24 +20,6 @@ function getTimerRemaining() {
   return Math.max(0, Math.ceil((state.timer.deadline - Date.now()) / 1000));
 }
 
-// Один AudioContext на всё приложение: создание контекста в обработчике
-// жеста пользователя «будит» его на iOS Safari — в противном случае писк
-// из setInterval (вне жеста) не прозвучит. Контекст больше не копится
-let audioCtx = null;
-function getAudioCtx() {
-  const Ctor = window.AudioContext || window.webkitAudioContext;
-  if (!Ctor) return null;
-  audioCtx = audioCtx || new Ctor();
-  if (audioCtx.state === 'suspended') audioCtx.resume();
-  return audioCtx;
-}
-function playBeep() {
-  try {
-    const ctx = getAudioCtx(); if (!ctx) return;
-    const osc = ctx.createOscillator(); osc.connect(ctx.destination); osc.frequency.value = 880; osc.start(); osc.stop(ctx.currentTime + 0.3);
-  } catch (_) {}
-}
-
 // Отдых по умолчанию — 90 секунд
 const REST_SECONDS_DEFAULT = 90;
 
@@ -45,7 +27,6 @@ function startTimer(seconds, anchorSetId) {
   const duration = Number(seconds);
   if (!Number.isFinite(duration) || duration <= 0 || duration > 24 * 60 * 60) return;
   if (anchorSetId != null && !isSafeRecordId(anchorSetId)) return;
-  getAudioCtx(); // пробуждаем звук из жеста пользователя — иначе на iOS тик не прозвучит
   if (state.timer.intervalId) clearInterval(state.timer.intervalId);
   const ex = getCurrentExercise();
   state.timer = { deadline: Date.now() + duration * 1000, total: duration, intervalId: null,
@@ -63,7 +44,6 @@ function startTimerTicker() {
     if (getTimerRemaining() <= 0) {
       clearInterval(state.timer.intervalId);
       state.timer.intervalId = null;
-      playBeep();
       renderTimer();
     } else {
       renderTimer();
