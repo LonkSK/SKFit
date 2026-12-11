@@ -1149,29 +1149,23 @@ summary.plan-slot { display: block; }
   border-color: rgba(50,215,75,0.4);
 }
 
-/* В завершённом состоянии фиксируем две колонки:
-   надпись занимает левую часть, кнопки стоят друг под другом справа.
-   Grid не зависит от того, как Android масштабирует системный шрифт,
-   поэтому кнопки не переносятся случайно на отдельные строки. */
+/* Завершённый таймер всегда остаётся в одну строку на iOS и Android. */
 .rest-timer.done,
 .rest-timer-window.done {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto auto;
+  display: flex;
+  flex-wrap: nowrap;
   align-items: center;
-  justify-content: stretch;
+  justify-content: space-between;
 }
 .rest-timer.done .rest-timer-time.done,
 .rest-timer-window.done .rest-timer-time.done {
-  grid-column: 1;
-  grid-row: 1 / 3;
+  flex: 1 1 0;
   min-width: 0;
-  white-space: normal;
+  white-space: nowrap;
 }
 .rest-timer.done .rest-timer-btn,
 .rest-timer-window.done .rest-timer-btn {
-  grid-column: 2;
-  justify-self: end;
+  flex: 0 0 auto;
 }
 @keyframes rest-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .rest-timer .rest-timer-time,
