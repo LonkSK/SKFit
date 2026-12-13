@@ -12,7 +12,7 @@ function openSettings() {
     <hr style="border:none;border-top:1px solid var(--border);margin:16px 0">
     <p class="muted">Всего тренировок: ${state.trainings.length}</p>
     <p class="muted">Аккаунт: ${escapeHtml(currentUser ? currentUser.email : '—')}</p>
-    <button class="secondary" onclick="signOut()">Выйти из аккаунта</button>
+    <button type="button" class="secondary" onclick="event.preventDefault(); event.stopPropagation(); signOut(this)">Выйти из аккаунта</button>
     <button class="secondary danger" onclick="clearAll()">Удалить все данные</button>
     <div class="modal-actions"><button onclick="closeModal()">Закрыть</button></div>
   `);
