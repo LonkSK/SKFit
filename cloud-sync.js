@@ -587,7 +587,6 @@ async function signIn(button) {
     cloudSyncReadyGeneration = null;
     localRevision++;
     state.trainings = [];
-    navHistory.length = 0;
     state.view = 'home';
     loadLocal();
     render();
