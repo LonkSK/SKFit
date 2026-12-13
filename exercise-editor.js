@@ -50,10 +50,10 @@ function freezeExOptionThumb(img) {
   } catch (e) {}
 }
 
-function exOptionThumb(name) {
+function exOptionThumb(name, idx) {
   const media = exerciseMedia[name];
   if (!media || !media.img) return '<span class="ex-option-thumb-wrap is-empty" aria-hidden="true"><span class="ex-option-thumb-placeholder">🏋</span></span>';
-  return `<span class="ex-option-thumb-wrap"><img class="ex-option-thumb" src="assets/exercises/${escapeHtml(media.img)}.gif" alt="" loading="lazy" decoding="async" onload="freezeExOptionThumb(this)" onerror="this.parentElement.classList.add('is-empty')"><span class="ex-option-thumb-placeholder" aria-hidden="true">🏋</span></span>`;
+  return `<span class="ex-option-thumb-wrap" onclick="event.stopPropagation(); showExPreview(exPickerNames[${idx}])"><img class="ex-option-thumb" src="assets/exercises/${escapeHtml(media.img)}.gif" alt="" loading="lazy" decoding="async" onload="freezeExOptionThumb(this)" onerror="this.parentElement.classList.add('is-empty')"><span class="ex-option-thumb-placeholder" aria-hidden="true">🏋</span></span>`;
 }
 function buildExAccordion(label, names, currentExNames, isOpen = false) {
   const available = names.filter(n => !currentExNames.includes(n));
@@ -68,7 +68,7 @@ function buildExAccordion(label, names, currentExNames, isOpen = false) {
     rows += `<button type="button" class="ex-option" oncontextmenu="return false"
       ontouchstart="startExPreview(event, this, ${idx})" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)"
       onmousedown="startExPreview(event, this, ${idx})" onmouseup="endExPreview()" onmouseleave="endExPreview()"
-      onclick="exOptionClick(${idx})">${exOptionThumb(n)}<span class="ex-option-name">${escapeHtml(n)}</span>${hint}</button>`;
+      onclick="exOptionClick(${idx})">${exOptionThumb(n, idx)}<span class="ex-option-name">${escapeHtml(n)}</span>${hint}</button>`;
   }
   return `
     <div class="ex-acc${isOpen ? ' open' : ''}">
