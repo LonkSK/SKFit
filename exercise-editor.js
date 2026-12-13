@@ -546,6 +546,53 @@ function refreshFavoritePickerSection() {
   }
 }
 
+function removeFavoriteRowSmooth(section, row) {
+  if (!section || !row || row.dataset.removing === '1') return;
+  row.dataset.removing = '1';
+  row.style.pointerEvents = 'none';
+
+  const height = row.getBoundingClientRect().height;
+  const style = getComputedStyle(row);
+  const animation = row.animate([
+    {
+      height: height + 'px',
+      minHeight: style.minHeight,
+      marginBottom: style.marginBottom,
+      paddingTop: style.paddingTop,
+      paddingBottom: style.paddingBottom,
+      opacity: 1,
+      filter: 'brightness(1) grayscale(0)'
+    },
+    {
+      height: '0px',
+      minHeight: '0px',
+      marginBottom: '0px',
+      paddingTop: '0px',
+      paddingBottom: '0px',
+      opacity: 0,
+      filter: 'brightness(.65) grayscale(1)'
+    }
+  ], { duration: 280, easing: 'ease-in-out', fill: 'forwards' });
+
+  animation.finished.then(() => {
+    if (!row.isConnected) return;
+    row.remove();
+
+    const body = section.querySelector('.ex-acc-body');
+    const remaining = body ? body.querySelectorAll('.ex-option').length : 0;
+    const count = section.querySelector('.ex-acc-count');
+    if (count) count.textContent = String(remaining);
+
+    if (!remaining) {
+      section.remove();
+      return;
+    }
+    if (section.classList.contains('open') && body) {
+      body.style.maxHeight = body.scrollHeight + 'px';
+    }
+  }).catch(() => {});
+}
+
 function toggleFavoriteExercise(idx, button) {
   const name = exPickerNames[idx];
   if (!name) return;
@@ -573,8 +620,7 @@ function toggleFavoriteExercise(idx, button) {
   // Удаление из самой категории «Избранное» сопровождаем анимацией.
   // При изменении флажка в исходной категории список обновится при её сворачивании.
   if (removing && isFavoriteRow && row) {
-    row.classList.add('is-favorite-removing');
-    setTimeout(refreshFavoritePickerSection, 190);
+    removeFavoriteRowSmooth(section, row);
   }
 }
 // Список имён упражнений текущего окна добавления —
