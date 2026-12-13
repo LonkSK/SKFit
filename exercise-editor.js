@@ -74,7 +74,7 @@ function buildExAccordion(label, names, currentExNames, isOpen = false) {
       ${exOptionThumb(n, idx)}<span class="ex-option-name">${escapeHtml(n)}</span>${exFavoriteButton(n, idx)}</div>`;
   }
   return `
-    <div class="ex-acc${isOpen ? ' open' : ''}">
+    <div class="ex-acc${isOpen ? ' open' : ''}${label === 'Избранное' ? ' ex-favorites-section' : ''}">
       <button type="button" class="ex-acc-header" onclick="toggleExAccordion(this)" aria-expanded="${isOpen}" aria-controls="${bodyId}">
         <span class="ex-acc-name">${escapeHtml(label)}</span>
         <span class="ex-acc-count">${available.length}</span>
@@ -85,6 +85,7 @@ function buildExAccordion(label, names, currentExNames, isOpen = false) {
 }
 
 function startExPreview(ev, row, idx) {
+  if (ev.target && ev.target.closest && ev.target.closest('.ex-option-favorite')) return;
   cancelExPress();
   const name = exPickerNames[idx];
   preloadExImage(name);
@@ -512,20 +513,43 @@ function saveFavoriteExercises() {
 function exFavoriteButton(name, idx) {
   const active = getFavoriteExercises().has(name);
   return `<button type="button" class="ex-option-favorite${active ? ' is-favorite' : ''}"
-    aria-label="${active ? 'Убрать из избранного' : 'Добавить в избранное'}" aria-pressed="${active}"
-    onclick="event.stopPropagation(); toggleFavoriteExercise(${idx})"
+    data-favorite-index="${idx}" aria-label="${active ? 'Убрать из избранного' : 'Добавить в избранное'}" aria-pressed="${active}"
+    onclick="event.stopPropagation(); toggleFavoriteExercise(${idx}, this)"
     onkeydown="event.stopPropagation()" ontouchstart="event.stopPropagation()" onmousedown="event.stopPropagation()">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.75h12a1 1 0 0 1 1 1v16l-7-4-7 4v-16a1 1 0 0 1 1-1Z"/></svg>
   </button>`;
 }
-function toggleFavoriteExercise(idx) {
+function toggleFavoriteExercise(idx, button) {
   const name = exPickerNames[idx];
   if (!name) return;
   const favorites = getFavoriteExercises();
-  if (favorites.has(name)) favorites.delete(name);
+  const removing = favorites.has(name);
+  if (removing) favorites.delete(name);
   else favorites.add(name);
   saveFavoriteExercises();
-  openAddExercise();
+
+  // Сразу обновляем все копии флажка — в исходной категории и в избранном.
+  document.querySelectorAll('.ex-option-favorite').forEach(flag => {
+    const flagName = exPickerNames[Number(flag.dataset.favoriteIndex)];
+    if (flagName !== name) return;
+    flag.classList.toggle('is-favorite', !removing);
+    flag.setAttribute('aria-pressed', String(!removing));
+    flag.setAttribute('aria-label', removing ? 'Добавить в избранное' : 'Убрать из избранного');
+  });
+
+  if (removing) {
+    // Не убираем строку мгновенно: даём ей завершить анимацию ухода.
+    const favoriteSection = button && button.closest('.ex-acc');
+    const row = button && button.closest('.ex-option');
+    if (favoriteSection && favoriteSection.querySelector('.ex-acc-name')?.textContent.trim() === 'Избранное' && row) {
+      row.classList.add('is-favorite-removing');
+      setTimeout(() => openAddExercise(), 190);
+    } else {
+      openAddExercise();
+    }
+  } else {
+    openAddExercise();
+  }
 }
 
 // Список имён упражнений текущего окна добавления —
@@ -603,7 +627,6 @@ function openAddExercise() {
 
   const customExercises = getCustomExercisesForTitle(t.title);
   const favoriteNames = [...getFavoriteExercises()].filter(n => !currentExNames.includes(n));
-  const favoriteSet = new Set(favoriteNames);
 
   // В режиме «Другое» показываются секции всех групп — известные упражнения целиком
   const titleGroups = t.title === OTHER_CHIP ? [...MUSCLE_GROUPS] : t.title.split(' - ');
@@ -623,12 +646,12 @@ function openAddExercise() {
     const g = raw.trim();
     const inTitle = titleGroups.some(x => x.trim() === g);
     if (!inTitle && !isOther) continue;
-    if (exercisesByGroup[g]) sectionDefs.push([g, exercisesByGroup[g].filter(n => !favoriteSet.has(n))]);
+    if (exercisesByGroup[g]) sectionDefs.push([g, exercisesByGroup[g]]);
   }
   for (const [g, exercises] of Object.entries(universalExercises)) {
-    sectionDefs.push([g, exercises.filter(n => !favoriteSet.has(n))]);
+    sectionDefs.push([g, exercises]);
   }
-  if (customExercises.length) sectionDefs.push(['Свои', customExercises.filter(n => !favoriteSet.has(n))]);
+  if (customExercises.length) sectionDefs.push(['Свои', customExercises]);
   let firstAvailableLabel = '';
   for (const [label, names] of sectionDefs) {
     if (names.some(n => !currentExNames.includes(n))) { firstAvailableLabel = label; break; }
