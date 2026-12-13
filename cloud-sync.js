@@ -719,7 +719,6 @@ async function signOut(button) {
   localShadow = null;
   state.currentTrainingId = null;
   state.currentExerciseId = null;
-  navHistory.length = 0;
   state.view = 'home';
   loadLocal();
   closeModal();
