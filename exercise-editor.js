@@ -510,16 +510,18 @@ function saveFavoriteExercises() {
   try { localStorage.setItem(getFavoriteExerciseKey(), JSON.stringify([...getFavoriteExercises()])); }
   catch (e) { console.error('favorite exercises save error', e); }
 }
+let favoriteRefreshTimer = null;
 function exFavoriteButton(name, idx) {
   const active = getFavoriteExercises().has(name);
   return `<button type="button" class="ex-option-favorite${active ? ' is-favorite' : ''}"
     data-favorite-index="${idx}" aria-label="${active ? 'Убрать из избранного' : 'Добавить в избранное'}" aria-pressed="${active}"
-    onclick="event.stopPropagation(); toggleFavoriteExercise(${idx}, this)"
-    onkeydown="event.stopPropagation()" ontouchstart="event.stopPropagation()" onmousedown="event.stopPropagation()">
+    onclick="event.stopPropagation(); toggleFavoriteExercise(${idx}, this); return false"
+    onkeydown="event.stopPropagation()" ontouchstart="event.stopPropagation()" onmousedown="event.stopPropagation()" onpointerdown="event.stopPropagation()">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.75h12a1 1 0 0 1 1 1v16l-7-4-7 4v-16a1 1 0 0 1 1-1Z"/></svg>
   </button>`;
 }
 function toggleFavoriteExercise(idx, button) {
+  if (button && button.disabled) return;
   const name = exPickerNames[idx];
   if (!name) return;
   const favorites = getFavoriteExercises();
@@ -528,28 +530,34 @@ function toggleFavoriteExercise(idx, button) {
   else favorites.add(name);
   saveFavoriteExercises();
 
-  // Сразу обновляем все копии флажка — в исходной категории и в избранном.
+  // Мгновенно меняем все флажки, не перестраивая окно под пальцем.
   document.querySelectorAll('.ex-option-favorite').forEach(flag => {
     const flagName = exPickerNames[Number(flag.dataset.favoriteIndex)];
     if (flagName !== name) return;
     flag.classList.toggle('is-favorite', !removing);
     flag.setAttribute('aria-pressed', String(!removing));
     flag.setAttribute('aria-label', removing ? 'Добавить в избранное' : 'Убрать из избранного');
+    // Блокируем повторный синтезированный/быстрый клик до обновления списка.
+    flag.disabled = true;
   });
 
-  if (removing) {
-    // Не убираем строку мгновенно: даём ей завершить анимацию ухода.
-    const favoriteSection = button && button.closest('.ex-acc');
-    const row = button && button.closest('.ex-option');
-    if (favoriteSection && favoriteSection.querySelector('.ex-acc-name')?.textContent.trim() === 'Избранное' && row) {
-      row.classList.add('is-favorite-removing');
-      setTimeout(() => openAddExercise(), 190);
-    } else {
-      openAddExercise();
-    }
-  } else {
-    openAddExercise();
+  const favoriteSection = button && button.closest('.ex-acc');
+  const row = button && button.closest('.ex-option');
+  const isFavoriteRow = !!(favoriteSection &&
+    favoriteSection.querySelector('.ex-acc-name')?.textContent.trim() === 'Избранное');
+
+  if (removing && isFavoriteRow && row) {
+    // Сначала полностью проигрываем уход строки из «Избранного».
+    row.classList.add('is-favorite-removing');
   }
+
+  // Перерисовка только после того, как браузер успел показать новое состояние
+  // флажка; при удалении — после завершения анимации строки.
+  if (favoriteRefreshTimer) clearTimeout(favoriteRefreshTimer);
+  favoriteRefreshTimer = setTimeout(() => {
+    favoriteRefreshTimer = null;
+    if (document.querySelector('.ex-picker')) openAddExercise();
+  }, 230);
 }
 
 // Список имён упражнений текущего окна добавления —
