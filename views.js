@@ -496,6 +496,9 @@ function viewExercise() {
   const t = getCurrentTraining();
   const e = getCurrentExercise();
   if (!t || !e) { state.view = 'home'; return viewHome(); }
+  // Подготавливаем GIF заранее, пока пользователь работает с подходами,
+  // чтобы кнопка «Как делать упражнение» открывала превью уже с готовой анимацией.
+  if (typeof preloadExImage === 'function') preloadExImage(e.name);
   const prev = getPreviousSetsForExercise(e.name, t.id);
   return `
     <header class="header">
