@@ -34,6 +34,27 @@ let exPressX = 0, exPressY = 0;
 // Секция аккордеона: заголовок-категория со счётчиком и свёрнутый список.
 // Индексы exPickerNames назначаются при построении — сворачивание через CSS
 // на них не влияет, долгий тап и тап по строкам работают как раньше
+// Миниатюра в списке выбора: фиксируем первый кадр GIF на canvas,
+// чтобы изображение не проигрывалось прямо в строке упражнения.
+function freezeExOptionThumb(img) {
+  if (!img || !img.parentElement || img.dataset.frozen === '1') return;
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth || 1;
+    canvas.height = img.naturalHeight || 1;
+    canvas.className = img.className;
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    img.dataset.frozen = '1';
+    img.replaceWith(canvas);
+  } catch (e) {}
+}
+
+function exOptionThumb(name) {
+  const media = exerciseMedia[name];
+  if (!media || !media.img) return '<span class="ex-option-thumb-wrap is-empty" aria-hidden="true"><span class="ex-option-thumb-placeholder">🏋</span></span>';
+  return `<span class="ex-option-thumb-wrap"><img class="ex-option-thumb" src="assets/exercises/${escapeHtml(media.img)}.gif" alt="" loading="lazy" decoding="async" onload="freezeExOptionThumb(this)" onerror="this.parentElement.classList.add('is-empty')"><span class="ex-option-thumb-placeholder" aria-hidden="true">🏋</span></span>`;
+}
 function buildExAccordion(label, names, currentExNames, isOpen = false) {
   const available = names.filter(n => !currentExNames.includes(n));
   if (!available.length) return '';
@@ -47,7 +68,7 @@ function buildExAccordion(label, names, currentExNames, isOpen = false) {
     rows += `<button type="button" class="ex-option" oncontextmenu="return false"
       ontouchstart="startExPreview(event, this, ${idx})" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)"
       onmousedown="startExPreview(event, this, ${idx})" onmouseup="endExPreview()" onmouseleave="endExPreview()"
-      onclick="exOptionClick(${idx})"><span>${escapeHtml(n)}</span>${hint}</button>`;
+      onclick="exOptionClick(${idx})">${exOptionThumb(n)}<span class="ex-option-name">${escapeHtml(n)}</span>${hint}</button>`;
   }
   return `
     <div class="ex-acc${isOpen ? ' open' : ''}">
@@ -518,7 +539,7 @@ function buildExGroupRows(label, names, currentExNames) {
     html += `<button type="button" class="ex-option" oncontextmenu="return false"
       ontouchstart="startExPreview(event, this, ${idx})" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)"
       onmousedown="startExPreview(event, this, ${idx})" onmouseup="endExPreview()" onmouseleave="endExPreview()"
-      onclick="exOptionClick(${idx})"><span>${escapeHtml(n)}</span>${hint}</button>`;
+      onclick="exOptionClick(${idx})">${exOptionThumb(n)}<span class="ex-option-name">${escapeHtml(n)}</span>${hint}</button>`;
   }
   return html;
 }
