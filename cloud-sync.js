@@ -592,11 +592,20 @@ async function signOut(button) {
   navHistory.length = 0;
   state.view = 'home';
 
+  // Запускаем запрос Supabase и сразу переключаем интерфейс на экран входа.
+  // Сетевой ответ не должен задерживать визуальный выход из приложения.
+  let signOutRequest;
   try {
-    const { error } = await sb.auth.signOut();
+    signOutRequest = sb.auth.signOut();
+  } catch (e) {
+    signOutRequest = Promise.reject(e);
+  }
+  closeModal();
+  render();
+
+  try {
+    const { error } = await signOutRequest;
     if (error) throw error;
-    closeModal();
-    render();
   } catch (e) {
     console.error('signout error', e);
     // Если сервер не подтвердил выход, возвращаем текущую сессию и её локальные данные.
