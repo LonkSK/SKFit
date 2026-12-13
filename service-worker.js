@@ -3,7 +3,7 @@
 // поэтому офлайн всегда есть полный комплект: HTML, стили, скрипт, иконки.
 // Обновления подхватываются сразу: при каждом онлайн-запросе приоритет у сети.
 
-const CACHE = 'skfit-runtime-v3';
+const CACHE = 'skfit-runtime-v4';
 
 // Критические файлы кэшируются атомарно: новый worker не активируется,
 // если не смог получить полный комплект приложения. Старый worker и его кэш
@@ -43,6 +43,96 @@ const OPTIONAL_PRECACHE = [
 ];
 
 // Точные хосты CDN: includes('jsdelivr') пропускал бы и evil-jsdelivr.com
+const EXERCISE_MEDIA_PRECACHE = [
+  './assets/exercises/arnold-press.gif',
+  './assets/exercises/barbell-curl.gif',
+  './assets/exercises/barbell-pendlay-row.gif',
+  './assets/exercises/barbell-row.gif',
+  './assets/exercises/barbell-shoulder-press.gif',
+  './assets/exercises/barbell-wrist-curl.gif',
+  './assets/exercises/bench-press-flat.gif',
+  './assets/exercises/bench-press-incline.gif',
+  './assets/exercises/bent-over-reverse-fly.gif',
+  './assets/exercises/bulgarian-split-squat.gif',
+  './assets/exercises/cable-crossover.gif',
+  './assets/exercises/cable-curl.gif',
+  './assets/exercises/cable-lateral-raise.gif',
+  './assets/exercises/cable-one-arm-pulldown.gif',
+  './assets/exercises/calf-raise.gif',
+  './assets/exercises/captains-chair-leg-raise.gif',
+  './assets/exercises/chest-dips.gif',
+  './assets/exercises/chest-press-machine.gif',
+  './assets/exercises/chin-up.gif',
+  './assets/exercises/close-grip-bench-press.gif',
+  './assets/exercises/concentration-curl.gif',
+  './assets/exercises/crunches.gif',
+  './assets/exercises/deadlift.gif',
+  './assets/exercises/decline-dumbbell-press.gif',
+  './assets/exercises/dumbbell-bench-press.gif',
+  './assets/exercises/dumbbell-curl.gif',
+  './assets/exercises/dumbbell-fly.gif',
+  './assets/exercises/dumbbell-row.gif',
+  './assets/exercises/dumbbell-shoulder-press.gif',
+  './assets/exercises/elliptical.gif',
+  './assets/exercises/exercise-bike.gif',
+  './assets/exercises/ez-bar-curl-standing.gif',
+  './assets/exercises/face-pull.gif',
+  './assets/exercises/french-press.gif',
+  './assets/exercises/front-raise.gif',
+  './assets/exercises/glute-bridge.gif',
+  './assets/exercises/hammer-curl.gif',
+  './assets/exercises/hanging-leg-raise.gif',
+  './assets/exercises/hyperextension.gif',
+  './assets/exercises/incline-chest-fly-machine.gif',
+  './assets/exercises/incline-chest-press-machine.gif',
+  './assets/exercises/incline-dumbbell-curl.gif',
+  './assets/exercises/incline-dumbbell-fly.gif',
+  './assets/exercises/incline-dumbbell-hammer-row.gif',
+  './assets/exercises/incline-dumbbell-press.gif',
+  './assets/exercises/inverted-row.gif',
+  './assets/exercises/jump-rope.gif',
+  './assets/exercises/kneeling-high-pulley-row.gif',
+  './assets/exercises/lat-pulldown.gif',
+  './assets/exercises/lateral-raise.gif',
+  './assets/exercises/leg-curl.gif',
+  './assets/exercises/leg-extension.gif',
+  './assets/exercises/leg-press.gif',
+  './assets/exercises/lever-high-row.gif',
+  './assets/exercises/lever-pullover.gif',
+  './assets/exercises/low-cable-crossover.gif',
+  './assets/exercises/lunges.gif',
+  './assets/exercises/lying-cable-fly.gif',
+  './assets/exercises/one-arm-cable-pushdown.gif',
+  './assets/exercises/one-arm-cable-row.gif',
+  './assets/exercises/overhead-cable-triceps-extension.gif',
+  './assets/exercises/overhead-triceps-extension.gif',
+  './assets/exercises/pec-deck.gif',
+  './assets/exercises/plank.gif',
+  './assets/exercises/plate-loaded-seated-row.gif',
+  './assets/exercises/preacher-curl.gif',
+  './assets/exercises/pull-ups.gif',
+  './assets/exercises/push-up.gif',
+  './assets/exercises/reverse-curl.gif',
+  './assets/exercises/romanian-deadlift.gif',
+  './assets/exercises/rope-pushdown.gif',
+  './assets/exercises/rowing-machine.gif',
+  './assets/exercises/running.gif',
+  './assets/exercises/seated-cable-row.gif',
+  './assets/exercises/shoulder-press-machine.gif',
+  './assets/exercises/shrugs.gif',
+  './assets/exercises/single-arm-cable-chest-press.gif',
+  './assets/exercises/single-arm-cable-fly.gif',
+  './assets/exercises/smith-machine-bench-press.gif',
+  './assets/exercises/smith-machine-incline-bench-press.gif',
+  './assets/exercises/smith-machine-squat.gif',
+  './assets/exercises/squat.gif',
+  './assets/exercises/straight-arm-pulldown.gif',
+  './assets/exercises/t-bar-row.gif',
+  './assets/exercises/triceps-extension-machine.gif',
+  './assets/exercises/triceps-kickback.gif',
+  './assets/exercises/triceps-pushdown.gif'
+];
+
 const CDN_HOSTS = ['cdn.jsdelivr.net', 'unpkg.com'];
 const CDN_FALLBACKS = {
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2':
@@ -59,7 +149,21 @@ self.addEventListener('install', (event) => {
       try { await cache.add(url); }
       catch (e) { console.warn('optional precache skip:', url, e); }
     }));
-    // Активируем новую версию только после подготовки обязательных ресурсов.
+
+    // Все GIF упражнений загружаются заранее и сохраняются постоянно.
+    // Ограничиваем параллелизм, чтобы не перегружать соединение и CDN.
+    for (let i = 0; i < EXERCISE_MEDIA_PRECACHE.length; i += 4) {
+      const batch = EXERCISE_MEDIA_PRECACHE.slice(i, i + 4);
+      await Promise.all(batch.map(async (url) => {
+        try {
+          const existing = await cache.match(url);
+          if (!existing) await cache.add(url);
+        } catch (e) {
+          console.warn('exercise image precache failed:', url, e);
+        }
+      }));
+    }
+    // Активируем новую версию после попытки подготовить все миниатюры.
     self.skipWaiting();
   })());
 });
@@ -85,6 +189,23 @@ self.addEventListener('fetch', (event) => {
   const isCdn = CDN_HOSTS.includes(url.hostname);
   // запросы к API Supabase НЕ кэшируем — там живые данные и авторизация
   if (!sameOrigin && !isCdn) return;
+
+  // Миниатюры упражнений отдаём прямо из постоянного Cache Storage:
+  // после первой предзагрузки не ждём сеть при повторных открытиях приложения.
+  const isExerciseGif = sameOrigin && url.pathname.includes('/assets/exercises/') && /\.gif$/i.test(url.pathname);
+  if (isExerciseGif) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      const cached = await cache.match(req);
+      if (cached) return cached;
+      const response = await fetch(req);
+      if (response && response.ok) {
+        try { await cache.put(req, response.clone()); } catch (e) {}
+      }
+      return response;
+    })());
+    return;
+  }
 
   event.respondWith((async () => {
     const cachedFallback = async () => {

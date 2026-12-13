@@ -18,7 +18,11 @@ function preloadExImage(name) {
   if (!p) {
     p = new Promise(resolve => {
       const im = new Image();
-      im.onload = () => resolve(im);
+      im.onload = () => {
+        // Не считаем картинку готовой, пока браузер не декодировал первый кадр.
+        const decoded = typeof im.decode === 'function' ? im.decode() : Promise.resolve();
+        decoded.then(() => resolve(im)).catch(() => resolve(im));
+      };
       im.onerror = () => resolve(null);
       im.src = 'assets/exercises/' + media.img + '.gif';
     });
@@ -34,23 +38,43 @@ let exPressX = 0, exPressY = 0;
 // Секция аккордеона: заголовок-категория со счётчиком и свёрнутый список.
 // Индексы exPickerNames назначаются при построении — сворачивание через CSS
 // на них не влияет, долгий тап и тап по строкам работают как раньше
+// Миниатюра в списке выбора: фиксируем первый кадр GIF на canvas,
+// чтобы изображение не проигрывалось прямо в строке упражнения.
+function freezeExOptionThumb(img) {
+  if (!img || !img.parentElement || img.dataset.frozen === '1') return;
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth || 1;
+    canvas.height = img.naturalHeight || 1;
+    canvas.className = img.className;
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    img.dataset.frozen = '1';
+    img.replaceWith(canvas);
+  } catch (e) {}
+}
+
+function exOptionThumb(name, idx) {
+  const media = exerciseMedia[name];
+  if (!media || !media.img) return '<span class="ex-option-thumb-wrap is-empty" aria-hidden="true"><span class="ex-option-thumb-placeholder">🏋</span></span>';
+  const preloadOnLoad = Number.isInteger(idx) ? `; preloadExImage(exPickerNames[${idx}])` : '';
+  return `<span class="ex-option-thumb-wrap" onclick="event.stopPropagation(); showExPreview(exPickerNames[${idx}])"><img class="ex-option-thumb" src="assets/exercises/${escapeHtml(media.img)}.gif" alt="" loading="lazy" decoding="async" onload="freezeExOptionThumb(this)${preloadOnLoad}" onerror="this.parentElement.classList.add('is-empty')"><span class="ex-option-thumb-placeholder" aria-hidden="true">🏋</span></span>`;
+}
 function buildExAccordion(label, names, currentExNames, isOpen = false) {
   const available = names.filter(n => !currentExNames.includes(n));
   if (!available.length) return '';
-  // ID панели не связан с индексами упражнений: он уникален для каждой
-  // непустой секции и используется парой aria-controls / id.
   const bodyId = 'ex-acc-body-' + exPickerNames.length;
   let rows = '';
   for (const n of available) {
     const idx = exPickerNames.push(n) - 1;
-    const hint = exerciseMedia[n] ? '<span class="ex-option-hint">ⓘ</span>' : '';
-    rows += `<button type="button" class="ex-option" oncontextmenu="return false"
+    rows += `<div role="button" tabindex="0" class="ex-option" oncontextmenu="return false"
       ontouchstart="startExPreview(event, this, ${idx})" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)"
       onmousedown="startExPreview(event, this, ${idx})" onmouseup="endExPreview()" onmouseleave="endExPreview()"
-      onclick="exOptionClick(${idx})"><span>${escapeHtml(n)}</span>${hint}</button>`;
+      onclick="exOptionClick(${idx})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();exOptionClick(${idx})}">
+      ${exOptionThumb(n, idx)}<span class="ex-option-name">${escapeHtml(n)}</span>${exFavoriteButton(n, idx)}</div>`;
   }
   return `
-    <div class="ex-acc${isOpen ? ' open' : ''}">
+    <div class="ex-acc${isOpen ? ' open' : ''}${label === 'Избранное' ? ' ex-favorites-section' : ''}">
       <button type="button" class="ex-acc-header" onclick="toggleExAccordion(this)" aria-expanded="${isOpen}" aria-controls="${bodyId}">
         <span class="ex-acc-name">${escapeHtml(label)}</span>
         <span class="ex-acc-count">${available.length}</span>
@@ -61,6 +85,7 @@ function buildExAccordion(label, names, currentExNames, isOpen = false) {
 }
 
 function startExPreview(ev, row, idx) {
+  if (ev.target && ev.target.closest && ev.target.closest('.ex-option-favorite')) return;
   cancelExPress();
   const name = exPickerNames[idx];
   preloadExImage(name);
@@ -463,6 +488,211 @@ function getCustomExercisesForTitle(title) {
   return [...custom].sort();
 }
 
+// Избранное хранится отдельно от тренировок и разделяется по аккаунтам.
+// Вместе с названием сохраняем исходную группу: одно и то же упражнение
+// может встречаться в нескольких группах, но избранное привязано к месту добавления.
+let favoriteExerciseCacheKey = null;
+let favoriteExerciseNames = new Set();
+let favoriteExerciseGroups = new Map();
+function getFavoriteExerciseKey() {
+  const account = typeof currentUser !== 'undefined' && currentUser ? currentUser.id : 'guest';
+  return 'skfit_favorites_v1_' + account;
+}
+function inferFavoriteGroups(name) {
+  const groups = [];
+  for (const [group, names] of Object.entries(exercisesByGroup || {})) {
+    if (names.includes(name)) groups.push(group);
+  }
+  for (const [group, names] of Object.entries(universalExercises || {})) {
+    if (names.includes(name)) groups.push(group);
+  }
+  return groups;
+}
+function getFavoriteExercises() {
+  const key = getFavoriteExerciseKey();
+  if (favoriteExerciseCacheKey !== key) {
+    favoriteExerciseCacheKey = key;
+    favoriteExerciseNames = new Set();
+    favoriteExerciseGroups = new Map();
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) || '[]');
+      if (Array.isArray(saved)) {
+        for (const item of saved) {
+          if (typeof item === 'string') {
+            favoriteExerciseNames.add(item);
+            favoriteExerciseGroups.set(item, inferFavoriteGroups(item));
+          } else if (item && typeof item.name === 'string') {
+            favoriteExerciseNames.add(item.name);
+            const groups = Array.isArray(item.groups) ? item.groups.filter(g => typeof g === 'string') : [];
+            favoriteExerciseGroups.set(item.name, groups.length ? groups : inferFavoriteGroups(item.name));
+          }
+        }
+      }
+    } catch (e) {
+      favoriteExerciseNames = new Set();
+      favoriteExerciseGroups = new Map();
+    }
+  }
+  return favoriteExerciseNames;
+}
+function getFavoriteGroups(name) {
+  getFavoriteExercises();
+  return favoriteExerciseGroups.get(name) || inferFavoriteGroups(name);
+}
+function saveFavoriteExercises() {
+  try {
+    const favorites = getFavoriteExercises();
+    localStorage.setItem(getFavoriteExerciseKey(), JSON.stringify(
+      [...favorites].map(name => ({ name, groups: getFavoriteGroups(name) }))
+    ));
+  } catch (e) { console.error('favorite exercises save error', e); }
+}
+function exFavoriteButton(name, idx) {
+  const active = getFavoriteExercises().has(name);
+  return `<button type="button" class="ex-option-favorite${active ? ' is-favorite' : ''}"
+    data-favorite-index="${idx}" aria-label="${active ? 'Убрать из избранного' : 'Добавить в избранное'}" aria-pressed="${active}"
+    onclick="event.stopPropagation(); toggleFavoriteExercise(${idx}, this); return false"
+    onpointerdown="event.stopPropagation()" ontouchstart="event.stopPropagation()" onmousedown="event.stopPropagation()">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.75h12a1 1 0 0 1 1 1v16l-7-4-7 4v-16a1 1 0 0 1 1-1Z"/></svg>
+  </button>`;
+}
+
+function getFavoriteGroupsForTraining(title) {
+  const isOther = title === OTHER_CHIP;
+  const titleGroups = isOther ? [...MUSCLE_GROUPS, 'Кардио'] : String(title || '').split(' - ').map(x => x.trim());
+  const allowed = new Set(titleGroups);
+  // Кардио — универсальная секция и доступна во всех тренировках.
+  allowed.add('Кардио');
+  const grouped = [];
+  for (const group of [...MUSCLE_GROUPS, 'Кардио']) {
+    if (!allowed.has(group)) continue;
+    const names = [...getFavoriteExercises()].filter(name =>
+      getFavoriteGroups(name).includes(group)
+    );
+    if (names.length) grouped.push([group, names]);
+  }
+  return grouped;
+}
+function buildFavoritesAccordion(title, currentExNames, isOpen = false) {
+  const groups = getFavoriteGroupsForTraining(title)
+    .map(([group, names]) => [group, names.filter(name => !currentExNames.includes(name))])
+    .filter(([, names]) => names.length);
+  const total = groups.reduce((sum, [, names]) => sum + names.length, 0);
+  if (!total) return '';
+  const bodyId = 'ex-acc-body-favorites-' + exPickerNames.length;
+  const rows = groups.map(([group, names]) => buildExGroupRows(group, names, currentExNames)).join('');
+  return `
+    <div class="ex-acc ex-favorites-section${isOpen ? ' open' : ''}">
+      <button type="button" class="ex-acc-header" onclick="toggleExAccordion(this)" aria-expanded="${isOpen}" aria-controls="${bodyId}">
+        <span class="ex-acc-name">Избранное</span>
+        <span class="ex-acc-count">${total}</span>
+        <span class="ex-acc-chevron">›</span>
+      </button>
+      <div class="ex-acc-body" id="${bodyId}" aria-hidden="${!isOpen}" ${isOpen ? '' : 'inert'}>${rows}</div>
+    </div>`;
+}
+function refreshFavoritePickerSection() {
+  const picker = document.querySelector('.ex-picker');
+  if (!picker) return;
+  const oldSection = picker.querySelector('.ex-favorites-section');
+  const wasOpen = !!(oldSection && oldSection.classList.contains('open'));
+  if (oldSection) oldSection.remove();
+
+  const t = getCurrentTraining();
+  const currentExNames = t.exercises.map(e => e.name);
+  const html = buildFavoritesAccordion(t.title, currentExNames, wasOpen);
+  if (!html) return;
+  picker.insertAdjacentHTML('afterbegin', html);
+  if (wasOpen) {
+    const body = picker.querySelector('.ex-favorites-section .ex-acc-body');
+    if (body) requestAnimationFrame(() => { body.style.maxHeight = body.scrollHeight + 'px'; });
+  }
+}
+
+function removeFavoriteRowSmooth(section, row) {
+  if (!section || !row || row.dataset.removing === '1') return;
+  row.dataset.removing = '1';
+  row.style.pointerEvents = 'none';
+
+  const height = row.getBoundingClientRect().height;
+  const style = getComputedStyle(row);
+  const animation = row.animate([
+    {
+      height: height + 'px',
+      minHeight: style.minHeight,
+      marginBottom: style.marginBottom,
+      paddingTop: style.paddingTop,
+      paddingBottom: style.paddingBottom,
+      opacity: 1,
+      filter: 'brightness(1) grayscale(0)'
+    },
+    {
+      height: '0px',
+      minHeight: '0px',
+      marginBottom: '0px',
+      paddingTop: '0px',
+      paddingBottom: '0px',
+      opacity: 0,
+      filter: 'brightness(.65) grayscale(1)'
+    }
+  ], { duration: 280, easing: 'ease-in-out', fill: 'forwards' });
+
+  animation.finished.then(() => {
+    if (!row.isConnected) return;
+    row.remove();
+
+    const body = section.querySelector('.ex-acc-body');
+    const remaining = body ? body.querySelectorAll('.ex-option').length : 0;
+    const count = section.querySelector('.ex-acc-count');
+    if (count) count.textContent = String(remaining);
+
+    if (!remaining) {
+      section.remove();
+      return;
+    }
+    if (section.classList.contains('open') && body) {
+      body.style.maxHeight = body.scrollHeight + 'px';
+    }
+  }).catch(() => {});
+}
+
+function toggleFavoriteExercise(idx, button) {
+  const name = exPickerNames[idx];
+  if (!name) return;
+  const favorites = getFavoriteExercises();
+  const removing = favorites.has(name);
+  if (removing) {
+    favorites.delete(name);
+    favoriteExerciseGroups.delete(name);
+  } else {
+    favorites.add(name);
+    const sourceSection = button && button.closest('.ex-acc:not(.ex-favorites-section)');
+    const sourceGroup = sourceSection && sourceSection.querySelector('.ex-acc-name')?.textContent.trim();
+    favoriteExerciseGroups.set(name, sourceGroup ? [sourceGroup] : getFavoriteGroups(name));
+  }
+  saveFavoriteExercises();
+
+  // Состояние всех копий флажка меняется сразу; кнопку не блокируем
+  // и не перестраиваем список под пальцем.
+  document.querySelectorAll('.ex-option-favorite').forEach(flag => {
+    const flagName = exPickerNames[Number(flag.dataset.favoriteIndex)];
+    if (flagName !== name) return;
+    flag.classList.toggle('is-favorite', !removing);
+    flag.setAttribute('aria-pressed', String(!removing));
+    flag.setAttribute('aria-label', removing ? 'Добавить в избранное' : 'Убрать из избранного');
+  });
+
+  const section = button && button.closest('.ex-acc');
+  const row = button && button.closest('.ex-option');
+  const isFavoriteRow = !!(section &&
+    section.classList.contains('ex-favorites-section'));
+
+  // Удаление из самой категории «Избранное» сопровождаем анимацией.
+  // При изменении флажка в исходной категории список обновится при её сворачивании.
+  if (removing && isFavoriteRow && row) {
+    removeFavoriteRowSmooth(section, row);
+  }
+}
 // Список имён упражнений текущего окна добавления —
 // строки-кнопки обращаются к нему по индексу, чтобы не подставлять
 // названия прямо в атрибуты onclick
@@ -497,12 +727,20 @@ function toggleExAccordion(header) {
     body.inert = true;
     body.setAttribute('aria-hidden', 'true');
     body.style.maxHeight = '0px';
+    // При сворачивании категории синхронизируем отдельную категорию «Избранное».
+    refreshFavoritePickerSection();
   } else {
     acc.classList.add('open');
     header.setAttribute('aria-expanded', 'true');
     body.inert = false;
     body.setAttribute('aria-hidden', 'false');
     body.style.maxHeight = body.scrollHeight + 'px';
+    // Сразу запускаем загрузку всех миниатюр открытой категории,
+    // не дожидаясь, пока пользователь докрутит до каждой строки.
+    body.querySelectorAll('.ex-option-thumb').forEach(img => {
+      img.loading = 'eager';
+      img.fetchPriority = 'high';
+    });
     // Доскролл к открытой секции после завершения анимации
     setTimeout(() => acc.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 330);
   }
@@ -514,11 +752,11 @@ function buildExGroupRows(label, names, currentExNames) {
   let html = `<div class="ex-group-title">${escapeHtml(label)}</div>`;
   for (const n of available) {
     const idx = exPickerNames.push(n) - 1;
-    const hint = exerciseMedia[n] ? '<span class="ex-option-hint">ⓘ</span>' : '';
-    html += `<button type="button" class="ex-option" oncontextmenu="return false"
+    html += `<div role="button" tabindex="0" class="ex-option" oncontextmenu="return false"
       ontouchstart="startExPreview(event, this, ${idx})" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)"
       onmousedown="startExPreview(event, this, ${idx})" onmouseup="endExPreview()" onmouseleave="endExPreview()"
-      onclick="exOptionClick(${idx})"><span>${escapeHtml(n)}</span>${hint}</button>`;
+      onclick="exOptionClick(${idx})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();exOptionClick(${idx})}">
+      ${exOptionThumb(n, idx)}<span class="ex-option-name">${escapeHtml(n)}</span>${exFavoriteButton(n, idx)}</div>`;
   }
   return html;
 }
@@ -555,21 +793,23 @@ function openAddExercise() {
     sectionDefs.push([g, exercises]);
   }
   if (customExercises.length) sectionDefs.push(['Свои', customExercises]);
+  const favoritesHTML = buildFavoritesAccordion(t.title, currentExNames, !isMulti);
+  if (favoritesHTML) recommendedRowsHTML += favoritesHTML;
   let firstAvailableLabel = '';
   for (const [label, names] of sectionDefs) {
     if (names.some(n => !currentExNames.includes(n))) { firstAvailableLabel = label; break; }
   }
   for (const [label, names] of sectionDefs) {
-    recommendedRowsHTML += buildExAccordion(label, names, currentExNames, !isMulti && label === firstAvailableLabel);
+    recommendedRowsHTML += buildExAccordion(label, names, currentExNames, !isMulti && !favoritesHTML && label === firstAvailableLabel);
   }
 
   const allNames = allExerciseNames().filter(n => !currentExNames.includes(n));
   openModal(`
     <h2>Добавить упражнение</h2>
     ${recommendedRowsHTML ? `
-      <div class="ex-group-title">Рекомендованные для «${escapeHtml(t.title)}»</div>
+      <div class="ex-group-title">Упражнения</div>
       <div class="ex-picker">${recommendedRowsHTML}</div>
-      <p class="ex-picker-hint">Тап по категории — свернуть/развернуть · тап — добавить · долгий тап — как делать</p>
+      <p class="ex-picker-hint">Флажок — добавить в избранное · тап — добавить · долгий тап — как делать</p>
     ` : ''}
     <form onsubmit="handleAddExercise(event)">
       <label>Введите вручную:</label>
