@@ -728,9 +728,11 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 .ex-option-thumb-placeholder { display:none; color:var(--fg-2); font-size:21px; line-height:1; }
 .ex-option-thumb-wrap.is-empty .ex-option-thumb { display:none; }
 .ex-option-thumb-wrap.is-empty .ex-option-thumb-placeholder { display:block; }
-.ex-option-hint { flex:0 0 auto; margin-left:auto; }
-
-.ex-option-hint { color: var(--fg-2); font-size: 14px; }
+.ex-option-favorite { flex:0 0 34px; width:34px; height:38px; margin-left:auto; padding:7px; display:flex; align-items:center; justify-content:center; border:0; border-radius:8px; background:transparent; color:var(--fg-2); cursor:pointer; }
+.ex-option-favorite svg { display:block; width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.ex-option-favorite.is-favorite { color:var(--accent); }
+.ex-option-favorite.is-favorite svg { fill:var(--accent); }
+.ex-option-favorite:active { background:var(--bg-2); transform:scale(.92); }
 .ex-picker-hint { text-align: center; color: var(--fg-2); font-size: 12px; margin: 4px 0 16px; }
 
 /* --- АККОРДЕОН КАТЕГОРИЙ (мультигрупповые тренировки) ---
