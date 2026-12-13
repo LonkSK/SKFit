@@ -719,6 +719,8 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 /* --- ВЫБОР УПРАЖНЕНИЯ --- */
 .ex-picker { margin-bottom: 8px; }
 .ex-group-title { font-size: 12px; text-transform: uppercase; color: var(--fg-2); font-weight: 600; letter-spacing: .5px; margin: 14px 0 6px; }
+/* Подкатегории внутри избранного выравниваем по левому краю заголовка секции. */
+.ex-favorites-section .ex-group-title { margin-left: 14px; }
 .ex-option { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 13px 14px; background: var(--bg-3); border-radius: 10px; margin-bottom: 6px; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: transform .08s ease, filter .08s ease; }
 .ex-option:active { transform: scale(0.97); filter: brightness(0.8); }
 .ex-option { justify-content:flex-start; gap:10px; min-height:62px; }
