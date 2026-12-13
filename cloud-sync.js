@@ -565,24 +565,64 @@ async function signIn() {
 }
 
 async function signOut(button) {
-  // Мгновенно подтверждаем нажатие: повторный тап не запускает второй выход.
-  if (button) {
-    button.disabled = true;
-    button.textContent = 'Выходим…';
-  }
   if (!sb) {
-    if (button) { button.disabled = false; button.textContent = 'Выйти из аккаунта'; }
     alert('Сервис авторизации не загрузился. Обнови приложение и попробуй ещё раз.');
     return;
   }
+  if (button && button.disabled) return;
 
-  // Инвалидируем запросы и отделяем данные аккаунта до await:
-  // старые операции не смогут записать данные прежнего пользователя в гостевой кэш.
+  if (button) { button.disabled = true; button.textContent = 'Выходим…'; }
+
   const previousUser = currentUser;
+  // Останавливаем новые синхронизации, не очищая состояние до подтверждения выхода.
   authGeneration++;
   clearTimeout(cloudSyncTimer);
   cloudReplacementReady = false;
   cloudSyncReadyGeneration = null;
+
+  let timeoutId;
+  let signOutError = null;
+  try {
+    // Выходим только на этом устройстве: глобальный выход может ждать сеть.
+    await Promise.race([
+      sb.auth.signOut({ scope: 'local' }).then(({ error }) => { if (error) throw error; }),
+      new Promise((_, reject) => {
+        timeoutId = setTimeout(() => reject(new Error('Превышено время ожидания выхода. Проверь подключение к интернету и попробуй ещё раз.')), 8000);
+      })
+    ]);
+  } catch (e) {
+    signOutError = e;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+
+  if (signOutError) {
+    // Проверяем фактическую сессию: локальный выход мог состояться несмотря на ошибку ответа.
+    try {
+      const { data, error } = await sb.auth.getSession();
+      if (error) throw error;
+      if (data && data.session && data.session.user) {
+        currentUser = data.session.user;
+        loadLocal();
+        if (button) { button.disabled = false; button.textContent = 'Выйти из аккаунта'; }
+        render();
+        syncFromCloud();
+        alert('Не удалось выйти из аккаунта: ' + signOutError.message);
+        return;
+      }
+      // Локальной сессии больше нет — считаем выход состоявшимся.
+    } catch (restoreError) {
+      console.error('session check after signout error', restoreError);
+      currentUser = previousUser;
+      if (currentUser) loadLocal();
+      if (button) { button.disabled = false; button.textContent = 'Выйти из аккаунта'; }
+      render();
+      alert('Не удалось проверить выход из аккаунта. Попробуй ещё раз. ' + (restoreError && restoreError.message ? restoreError.message : ''));
+      return;
+    }
+  }
+
+  // Подтверждённый локальный выход: возвращаем приложение в гостевой режим.
   currentUser = null;
   state.trainings = [];
   state.tombstones = [];
@@ -591,35 +631,7 @@ async function signOut(button) {
   state.currentExerciseId = null;
   navHistory.length = 0;
   state.view = 'home';
-
-  // Запускаем запрос Supabase и сразу переключаем интерфейс на экран входа.
-  // Сетевой ответ не должен задерживать визуальный выход из приложения.
-  let signOutRequest;
-  try {
-    signOutRequest = sb.auth.signOut();
-  } catch (e) {
-    signOutRequest = Promise.reject(e);
-  }
+  loadLocal();
   closeModal();
   render();
-
-  try {
-    const { error } = await signOutRequest;
-    if (error) throw error;
-  } catch (e) {
-    console.error('signout error', e);
-    // Если сервер не подтвердил выход, возвращаем текущую сессию и её локальные данные.
-    try {
-      const { data } = await sb.auth.getSession();
-      currentUser = data && data.session ? data.session.user : previousUser;
-      if (currentUser) loadLocal();
-    } catch (restoreError) {
-      console.error('session restore after signout error', restoreError);
-      currentUser = previousUser;
-      if (currentUser) loadLocal();
-    }
-    if (button) { button.disabled = false; button.textContent = 'Выйти из аккаунта'; }
-    render();
-    alert('Не удалось выйти из аккаунта: ' + (e && e.message ? e.message : 'неизвестная ошибка'));
-  }
 }
