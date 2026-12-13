@@ -524,6 +524,12 @@ function toggleExAccordion(header) {
     body.inert = false;
     body.setAttribute('aria-hidden', 'false');
     body.style.maxHeight = body.scrollHeight + 'px';
+    // Сразу запускаем загрузку всех миниатюр открытой категории,
+    // не дожидаясь, пока пользователь докрутит до каждой строки.
+    body.querySelectorAll('.ex-option-thumb').forEach(img => {
+      img.loading = 'eager';
+      img.fetchPriority = 'high';
+    });
     // Доскролл к открытой секции после завершения анимации
     setTimeout(() => acc.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 330);
   }
