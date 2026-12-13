@@ -573,56 +573,92 @@ async function signOut(button) {
 
   if (button) { button.disabled = true; button.textContent = 'Выходим…'; }
 
-  const previousUser = currentUser;
-  // Останавливаем новые синхронизации, не очищая состояние до подтверждения выхода.
   authGeneration++;
   clearTimeout(cloudSyncTimer);
   cloudReplacementReady = false;
   cloudSyncReadyGeneration = null;
 
-  let timeoutId;
-  let signOutError = null;
+  const restoreButton = () => {
+    if (button) {
+      button.disabled = false;
+      button.textContent = 'Выйти из аккаунта';
+    }
+  };
+  const timeout = (ms, message) => new Promise((_, reject) => {
+    setTimeout(() => reject(new Error(message)), ms);
+  });
+
   try {
-    // Выходим только на этом устройстве: глобальный выход может ждать сеть.
+    // Обычный выход через SDK. Если SDK завис на внутренней блокировке
+    // (например, Web Locks), не запускаем getSession за той же блокировкой.
     await Promise.race([
-      sb.auth.signOut({ scope: 'local' }).then(({ error }) => { if (error) throw error; }),
-      new Promise((_, reject) => {
-        timeoutId = setTimeout(() => reject(new Error('Превышено время ожидания выхода. Проверь подключение к интернету и попробуй ещё раз.')), 8000);
-      })
+      sb.auth.signOut({ scope: 'local' }).then(({ error }) => {
+        if (error) throw error;
+      }),
+      timeout(8000, 'Supabase signOut timeout')
     ]);
   } catch (e) {
-    signOutError = e;
-  } finally {
-    clearTimeout(timeoutId);
-  }
+    console.error('signOut failed or timed out', e);
 
-  if (signOutError) {
-    // Проверяем фактическую сессию: локальный выход мог состояться несмотря на ошибку ответа.
-    try {
-      const { data, error } = await sb.auth.getSession();
-      if (error) throw error;
-      if (data && data.session && data.session.user) {
-        currentUser = data.session.user;
-        loadLocal();
-        if (button) { button.disabled = false; button.textContent = 'Выйти из аккаунта'; }
-        render();
-        syncFromCloud();
-        alert('Не удалось выйти из аккаунта: ' + signOutError.message);
+    // После таймаута SDK может навсегда удерживать auth lock, поэтому
+    // getSession() здесь тоже способен зависнуть. Удаляем только локальный
+    // persisted token текущего проекта и перезапускаем клиентский контекст.
+    if (e && e.message === 'Supabase signOut timeout') {
+      try {
+        const projectRef = new URL(SUPABASE_URL).hostname.split('.')[0];
+        const authStorageKey = `sb-${projectRef}-auth-token`;
+        localStorage.removeItem(authStorageKey);
+        localStorage.removeItem(authStorageKey + '-code-verifier');
+        if (button) button.textContent = 'Перезапускаем…';
+        window.location.reload();
+        return;
+      } catch (fallbackError) {
+        console.error('local signOut fallback failed', fallbackError);
+        restoreButton();
+        alert('Не удалось завершить выход: ' + fallbackError.message);
         return;
       }
-      // Локальной сессии больше нет — считаем выход состоявшимся.
-    } catch (restoreError) {
-      console.error('session check after signout error', restoreError);
-      currentUser = previousUser;
-      if (currentUser) loadLocal();
-      if (button) { button.disabled = false; button.textContent = 'Выйти из аккаунта'; }
-      render();
-      alert('Не удалось проверить выход из аккаунта. Попробуй ещё раз. ' + (restoreError && restoreError.message ? restoreError.message : ''));
+    }
+
+    // Для штатной ошибки проверяем сессию, но и эту проверку ограничиваем
+    // по времени, чтобы интерфейс никогда не оставался заблокированным.
+    try {
+      const result = await Promise.race([
+        sb.auth.getSession(),
+        timeout(4000, 'Session check timeout')
+      ]);
+      if (result.error) throw result.error;
+      if (result.data && result.data.session && result.data.session.user) {
+        currentUser = result.data.session.user;
+        loadLocal();
+        restoreButton();
+        render();
+        syncFromCloud();
+        alert('Не удалось выйти из аккаунта: ' + e.message);
+        return;
+      }
+    } catch (checkError) {
+      console.error('session check after signOut failed', checkError);
+    }
+
+    // Если SDK подтвердил отсутствие сессии, либо проверить её невозможно,
+    // используем тот же безопасный локальный сброс и перезапуск.
+    try {
+      const projectRef = new URL(SUPABASE_URL).hostname.split('.')[0];
+      const authStorageKey = `sb-${projectRef}-auth-token`;
+      localStorage.removeItem(authStorageKey);
+      localStorage.removeItem(authStorageKey + '-code-verifier');
+      if (button) button.textContent = 'Перезапускаем…';
+      window.location.reload();
+      return;
+    } catch (fallbackError) {
+      restoreButton();
+      alert('Не удалось завершить выход: ' + fallbackError.message);
       return;
     }
   }
 
-  // Подтверждённый локальный выход: возвращаем приложение в гостевой режим.
+  // Успешный выход через Supabase SDK.
   currentUser = null;
   state.trainings = [];
   state.tombstones = [];
