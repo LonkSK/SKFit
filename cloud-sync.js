@@ -267,6 +267,12 @@ async function performSyncFromCloud(runGeneration) {
     const { data, error } = await sb.from('user_state')
       .select('data, updated_at').eq('user_id', user.id).maybeSingle();
     if (error) throw error;
+    // Если строка существует, но JSON имеет неожиданную форму, нельзя считать
+    // облако пустым и отправлять туда локальный пустой снимок.
+    if (data && (!data.data || typeof data.data !== 'object' ||
+        !Array.isArray(data.data.trainings))) {
+      throw new Error('В облачной записи user_state отсутствует корректный массив trainings. Запись не изменена.');
+    }
     // Ответ старого запроса нельзя применять к другому аккаунту.
     if (runGeneration !== authGeneration || !currentUser || currentUser.id !== user.id) return;
 
@@ -383,6 +389,16 @@ async function performSyncFromCloud(runGeneration) {
     render();
   } catch (e) {
     console.error('cloud sync error', e);
+    // Ошибка чтения облака не должна оставаться незаметной: сообщаем пользователю
+    // причину и не разрешаем pushToCloud перезаписать неизвестное состояние.
+    cloudSyncReadyGeneration = null;
+    const details = [e && e.message, e && e.code ? 'Код: ' + e.code : '',
+      e && e.details ? 'Детали: ' + e.details : '',
+      e && e.hint ? 'Подсказка: ' + e.hint : ''].filter(Boolean).join('\\n');
+    if (currentUser && currentUser.id === user.id && runGeneration === authGeneration) {
+      alert('Вход выполнен, но тренировки из облака не загрузились. Данные в базе не изменены.\\n\\n' +
+        (details || 'Неизвестная ошибка чтения облака.'));
+    }
     // Ошибка сети не очищает dirty: повторим синхронизацию при online/visibility.
   }
 }
