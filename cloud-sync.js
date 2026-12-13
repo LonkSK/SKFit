@@ -544,26 +544,65 @@ async function signUp() {
   await signIn();
 }
 
-async function signIn() {
+async function signIn(button) {
   if (!sb) return alert('Библиотека Supabase не загрузилась');
-  const email = $('#auth-email').value.trim();
-  const password = $('#auth-password').value;
-  if (!email || !password) return alert('Заполните почту и пароль');
-  const { error } = await sb.auth.signInWithPassword({ email, password });
-  if (error) return alert('Ошибка входа: ' + error.message);
-  const { data } = await sb.auth.getSession();
-  currentUser = data.session.user;
-  authGeneration++;
-  cloudSyncReadyGeneration = null;
-  localRevision++;
-  state.trainings = [];
-  navHistory.length = 0;
-  state.view = 'home';
-  loadLocal();
-  render();
-  syncFromCloud();
-}
 
+  const emailInput = $('#auth-email');
+  const passwordInput = $('#auth-password');
+  const email = emailInput ? emailInput.value.trim() : '';
+  const password = passwordInput ? passwordInput.value : '';
+  if (!email || !password) return alert('Заполните почту и пароль');
+
+  if (button && button.disabled) return;
+  const originalText = button ? button.textContent : '';
+  if (button) {
+    button.disabled = true;
+    button.textContent = 'Входим…';
+  }
+
+  let timeoutId;
+  try {
+    // signInWithPassword уже возвращает session и user.
+    // Не вызываем getSession() следом: он может зависнуть на той же auth-lock.
+    const result = await Promise.race([
+      sb.auth.signInWithPassword({ email, password }),
+      new Promise((_, reject) => {
+        timeoutId = setTimeout(() => reject(new Error('Время ожидания ответа сервера истекло. Проверьте соединение и попробуйте ещё раз.')), 15000);
+      })
+    ]);
+
+    if (result.error) {
+      alert('Ошибка входа: ' + result.error.message);
+      return;
+    }
+
+    const session = result.data && result.data.session;
+    if (!session || !session.user) {
+      alert('Supabase не вернул активную сессию. Попробуйте войти ещё раз.');
+      return;
+    }
+
+    currentUser = session.user;
+    authGeneration++;
+    cloudSyncReadyGeneration = null;
+    localRevision++;
+    state.trainings = [];
+    navHistory.length = 0;
+    state.view = 'home';
+    loadLocal();
+    render();
+    syncFromCloud();
+  } catch (e) {
+    console.error('signIn failed', e);
+    alert('Не удалось выполнить вход: ' + (e && e.message ? e.message : 'неизвестная ошибка'));
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+    if (button) {
+      button.disabled = false;
+      button.textContent = originalText || 'Войти';
+    }
+  }
+}
 async function signOut(button) {
   if (!sb) {
     alert('Сервис авторизации не загрузился. Обнови приложение и попробуй ещё раз.');
