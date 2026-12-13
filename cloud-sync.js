@@ -555,8 +555,20 @@ async function signUp() {
   if (!email || !password) return alert('Заполните почту и пароль');
   if (password.length < 6) return alert('Пароль — минимум 6 символов');
   const { error } = await sb.auth.signUp({ email, password });
-  if (error) return alert('Ошибка регистрации: ' + error.message);
-  // если подтверждение почты выключено, сессия уже создана — входим сразу
+  if (error) {
+    // Пользователь мог нажать «Создать аккаунт», хотя уже регистрировался ранее.
+    // В этом случае используем введённый пароль для обычного входа, а не
+    // показываем ошибку повторной регистрации.
+    const alreadyRegistered = error.code === 'user_already_exists' ||
+      /already registered|already exists/i.test(error.message || '');
+    if (alreadyRegistered) {
+      await signIn();
+      return;
+    }
+    return alert('Ошибка регистрации: ' + error.message);
+  }
+  // Если подтверждение почты выключено, сессия уже создана — входим сразу.
+  // Если включено, signIn сообщит о необходимости подтвердить почту.
   await signIn();
 }
 
