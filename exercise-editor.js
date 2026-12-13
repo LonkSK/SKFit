@@ -529,8 +529,11 @@ function refreshFavoritePickerSection() {
 
   const t = getCurrentTraining();
   const currentExNames = t.exercises.map(e => e.name);
+  // Избранное уже содержит только упражнения, выбранные из библиотеки.
+  // Не фильтруем через allExerciseNames(): этот список может быть уже или
+  // формироваться иначе, чем категории пикера, из-за чего часть избранного пропадала.
   const favoriteNames = [...getFavoriteExercises()].filter(n =>
-    !currentExNames.includes(n) && allExerciseNames().includes(n)
+    !currentExNames.includes(n)
   );
   if (!favoriteNames.length) return;
 
