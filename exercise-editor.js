@@ -18,7 +18,11 @@ function preloadExImage(name) {
   if (!p) {
     p = new Promise(resolve => {
       const im = new Image();
-      im.onload = () => resolve(im);
+      im.onload = () => {
+        // Не считаем картинку готовой, пока браузер не декодировал первый кадр.
+        const decoded = typeof im.decode === 'function' ? im.decode() : Promise.resolve();
+        decoded.then(() => resolve(im)).catch(() => resolve(im));
+      };
       im.onerror = () => resolve(null);
       im.src = 'assets/exercises/' + media.img + '.gif';
     });
@@ -53,7 +57,8 @@ function freezeExOptionThumb(img) {
 function exOptionThumb(name, idx) {
   const media = exerciseMedia[name];
   if (!media || !media.img) return '<span class="ex-option-thumb-wrap is-empty" aria-hidden="true"><span class="ex-option-thumb-placeholder">🏋</span></span>';
-  return `<span class="ex-option-thumb-wrap" onclick="event.stopPropagation(); showExPreview(exPickerNames[${idx}])"><img class="ex-option-thumb" src="assets/exercises/${escapeHtml(media.img)}.gif" alt="" loading="lazy" decoding="async" onload="freezeExOptionThumb(this)" onerror="this.parentElement.classList.add('is-empty')"><span class="ex-option-thumb-placeholder" aria-hidden="true">🏋</span></span>`;
+  const preloadOnLoad = Number.isInteger(idx) ? `; preloadExImage(exPickerNames[${idx}])` : '';
+  return `<span class="ex-option-thumb-wrap" onclick="event.stopPropagation(); showExPreview(exPickerNames[${idx}])"><img class="ex-option-thumb" src="assets/exercises/${escapeHtml(media.img)}.gif" alt="" loading="lazy" decoding="async" onload="freezeExOptionThumb(this)${preloadOnLoad}" onerror="this.parentElement.classList.add('is-empty')"><span class="ex-option-thumb-placeholder" aria-hidden="true">🏋</span></span>`;
 }
 function buildExAccordion(label, names, currentExNames, isOpen = false) {
   const available = names.filter(n => !currentExNames.includes(n));
