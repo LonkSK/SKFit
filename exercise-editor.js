@@ -489,26 +489,63 @@ function getCustomExercisesForTitle(title) {
 }
 
 // Избранное хранится отдельно от тренировок и разделяется по аккаунтам.
+// Вместе с названием сохраняем исходную группу: одно и то же упражнение
+// может встречаться в нескольких группах, но избранное привязано к месту добавления.
 let favoriteExerciseCacheKey = null;
 let favoriteExerciseNames = new Set();
+let favoriteExerciseGroups = new Map();
 function getFavoriteExerciseKey() {
   const account = typeof currentUser !== 'undefined' && currentUser ? currentUser.id : 'guest';
   return 'skfit_favorites_v1_' + account;
+}
+function inferFavoriteGroups(name) {
+  const groups = [];
+  for (const [group, names] of Object.entries(exercisesByGroup || {})) {
+    if (names.includes(name)) groups.push(group);
+  }
+  for (const [group, names] of Object.entries(universalExercises || {})) {
+    if (names.includes(name)) groups.push(group);
+  }
+  return groups;
 }
 function getFavoriteExercises() {
   const key = getFavoriteExerciseKey();
   if (favoriteExerciseCacheKey !== key) {
     favoriteExerciseCacheKey = key;
+    favoriteExerciseNames = new Set();
+    favoriteExerciseGroups = new Map();
     try {
       const saved = JSON.parse(localStorage.getItem(key) || '[]');
-      favoriteExerciseNames = new Set(Array.isArray(saved) ? saved.filter(n => typeof n === 'string') : []);
-    } catch (e) { favoriteExerciseNames = new Set(); }
+      if (Array.isArray(saved)) {
+        for (const item of saved) {
+          if (typeof item === 'string') {
+            favoriteExerciseNames.add(item);
+            favoriteExerciseGroups.set(item, inferFavoriteGroups(item));
+          } else if (item && typeof item.name === 'string') {
+            favoriteExerciseNames.add(item.name);
+            const groups = Array.isArray(item.groups) ? item.groups.filter(g => typeof g === 'string') : [];
+            favoriteExerciseGroups.set(item.name, groups.length ? groups : inferFavoriteGroups(item.name));
+          }
+        }
+      }
+    } catch (e) {
+      favoriteExerciseNames = new Set();
+      favoriteExerciseGroups = new Map();
+    }
   }
   return favoriteExerciseNames;
 }
+function getFavoriteGroups(name) {
+  getFavoriteExercises();
+  return favoriteExerciseGroups.get(name) || inferFavoriteGroups(name);
+}
 function saveFavoriteExercises() {
-  try { localStorage.setItem(getFavoriteExerciseKey(), JSON.stringify([...getFavoriteExercises()])); }
-  catch (e) { console.error('favorite exercises save error', e); }
+  try {
+    const favorites = getFavoriteExercises();
+    localStorage.setItem(getFavoriteExerciseKey(), JSON.stringify(
+      [...favorites].map(name => ({ name, groups: getFavoriteGroups(name) }))
+    ));
+  } catch (e) { console.error('favorite exercises save error', e); }
 }
 function exFavoriteButton(name, idx) {
   const active = getFavoriteExercises().has(name);
@@ -520,6 +557,40 @@ function exFavoriteButton(name, idx) {
   </button>`;
 }
 
+function getFavoriteGroupsForTraining(title) {
+  const isOther = title === OTHER_CHIP;
+  const titleGroups = isOther ? [...MUSCLE_GROUPS, 'Кардио'] : String(title || '').split(' - ').map(x => x.trim());
+  const allowed = new Set(titleGroups);
+  // Кардио — универсальная секция и доступна во всех тренировках.
+  allowed.add('Кардио');
+  const grouped = [];
+  for (const group of [...MUSCLE_GROUPS, 'Кардио']) {
+    if (!allowed.has(group)) continue;
+    const names = [...getFavoriteExercises()].filter(name =>
+      getFavoriteGroups(name).includes(group)
+    );
+    if (names.length) grouped.push([group, names]);
+  }
+  return grouped;
+}
+function buildFavoritesAccordion(title, currentExNames, isOpen = false) {
+  const groups = getFavoriteGroupsForTraining(title)
+    .map(([group, names]) => [group, names.filter(name => !currentExNames.includes(name))])
+    .filter(([, names]) => names.length);
+  const total = groups.reduce((sum, [, names]) => sum + names.length, 0);
+  if (!total) return '';
+  const bodyId = 'ex-acc-body-favorites-' + exPickerNames.length;
+  const rows = groups.map(([group, names]) => buildExGroupRows(group, names, currentExNames)).join('');
+  return `
+    <div class="ex-acc ex-favorites-section${isOpen ? ' open' : ''}">
+      <button type="button" class="ex-acc-header" onclick="toggleExAccordion(this)" aria-expanded="${isOpen}" aria-controls="${bodyId}">
+        <span class="ex-acc-name">Избранное</span>
+        <span class="ex-acc-count">${total}</span>
+        <span class="ex-acc-chevron">›</span>
+      </button>
+      <div class="ex-acc-body" id="${bodyId}" aria-hidden="${!isOpen}" ${isOpen ? '' : 'inert'}>${rows}</div>
+    </div>`;
+}
 function refreshFavoritePickerSection() {
   const picker = document.querySelector('.ex-picker');
   if (!picker) return;
@@ -529,15 +600,7 @@ function refreshFavoritePickerSection() {
 
   const t = getCurrentTraining();
   const currentExNames = t.exercises.map(e => e.name);
-  // Избранное уже содержит только упражнения, выбранные из библиотеки.
-  // Не фильтруем через allExerciseNames(): этот список может быть уже или
-  // формироваться иначе, чем категории пикера, из-за чего часть избранного пропадала.
-  const favoriteNames = [...getFavoriteExercises()].filter(n =>
-    !currentExNames.includes(n)
-  );
-  if (!favoriteNames.length) return;
-
-  const html = buildExAccordion('Избранное', favoriteNames, currentExNames, wasOpen);
+  const html = buildFavoritesAccordion(t.title, currentExNames, wasOpen);
   if (!html) return;
   picker.insertAdjacentHTML('afterbegin', html);
   if (wasOpen) {
@@ -598,8 +661,15 @@ function toggleFavoriteExercise(idx, button) {
   if (!name) return;
   const favorites = getFavoriteExercises();
   const removing = favorites.has(name);
-  if (removing) favorites.delete(name);
-  else favorites.add(name);
+  if (removing) {
+    favorites.delete(name);
+    favoriteExerciseGroups.delete(name);
+  } else {
+    favorites.add(name);
+    const sourceSection = button && button.closest('.ex-acc:not(.ex-favorites-section)');
+    const sourceGroup = sourceSection && sourceSection.querySelector('.ex-acc-name')?.textContent.trim();
+    favoriteExerciseGroups.set(name, sourceGroup ? [sourceGroup] : getFavoriteGroups(name));
+  }
   saveFavoriteExercises();
 
   // Состояние всех копий флажка меняется сразу; кнопку не блокируем
@@ -699,7 +769,6 @@ function openAddExercise() {
   let recommendedRowsHTML = '';
 
   const customExercises = getCustomExercisesForTitle(t.title);
-  const favoriteNames = [...getFavoriteExercises()].filter(n => !currentExNames.includes(n));
 
   // В режиме «Другое» показываются секции всех групп — известные упражнения целиком
   const titleGroups = t.title === OTHER_CHIP ? [...MUSCLE_GROUPS] : t.title.split(' - ');
@@ -713,7 +782,6 @@ function openAddExercise() {
   // Кардио живёт в universalExercises, поэтому из цикла групп она исключена
   // и добавляется один раз перед «Своими».
   const sectionDefs = [];
-  if (favoriteNames.length) sectionDefs.push(['Избранное', favoriteNames]);
   const isOther = t.title === OTHER_CHIP;
   for (const raw of MUSCLE_GROUPS) {
     const g = raw.trim();
@@ -725,12 +793,14 @@ function openAddExercise() {
     sectionDefs.push([g, exercises]);
   }
   if (customExercises.length) sectionDefs.push(['Свои', customExercises]);
+  const favoritesHTML = buildFavoritesAccordion(t.title, currentExNames, !isMulti);
+  if (favoritesHTML) recommendedRowsHTML += favoritesHTML;
   let firstAvailableLabel = '';
   for (const [label, names] of sectionDefs) {
     if (names.some(n => !currentExNames.includes(n))) { firstAvailableLabel = label; break; }
   }
   for (const [label, names] of sectionDefs) {
-    recommendedRowsHTML += buildExAccordion(label, names, currentExNames, !isMulti && label === firstAvailableLabel);
+    recommendedRowsHTML += buildExAccordion(label, names, currentExNames, !isMulti && !favoritesHTML && label === firstAvailableLabel);
   }
 
   const allNames = allExerciseNames().filter(n => !currentExNames.includes(n));
