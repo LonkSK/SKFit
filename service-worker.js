@@ -3,7 +3,7 @@
 // поэтому офлайн всегда есть полный комплект: HTML, стили, скрипт, иконки.
 // Обновления подхватываются сразу: при каждом онлайн-запросе приоритет у сети.
 
-const CACHE = 'skfit-runtime-v15';
+const CACHE = 'skfit-runtime-v16';
 
 // Критические файлы кэшируются атомарно: новый worker не активируется,
 // если не смог получить полный комплект приложения. Старый worker и его кэш
@@ -151,7 +151,27 @@ const EXERCISE_MEDIA_PRECACHE = [
   './assets/exercises/leaning-cable-lateral-raise.gif',
   './assets/exercises/dumbbell-scaption.gif',
   './assets/exercises/dumbbell-seated-bent-over-rear-delt-row.gif',
-  './assets/exercises/bent-arm-lateral-raise.gif'
+  './assets/exercises/bent-arm-lateral-raise.gif',
+  './assets/exercises/seated-zottman-curl.gif',
+  './assets/exercises/cable-single-arm-hammer-curl.gif',
+  './assets/exercises/high-cable-single-arm-bicep-curl.gif',
+  './assets/exercises/prone-incline-biceps-curl.gif',
+  './assets/exercises/cable-preacher-curl.gif',
+  './assets/exercises/cable-kneeling-biceps-curl.gif',
+  './assets/exercises/cable-incline-biceps-curl.gif',
+  './assets/exercises/barbell-drag-curl.gif',
+  './assets/exercises/lever-biceps-curl.gif',
+  './assets/exercises/lying-cable-curl.gif',
+  './assets/exercises/one-arm-lying-triceps-extension.gif',
+  './assets/exercises/dumbbell-incline-two-arm-extension.gif',
+  './assets/exercises/cable-one-arm-overhead-triceps-extension.gif',
+  './assets/exercises/one-arm-reverse-push-down.gif',
+  './assets/exercises/seated-one-arm-dumbbell-triceps-extension.gif',
+  './assets/exercises/dumbbell-skull-crusher.gif',
+  './assets/exercises/v-bar-pushdown.gif',
+  './assets/exercises/lever-triceps-dip.gif',
+  './assets/exercises/close-grip-dumbbell-press.gif',
+  './assets/exercises/cable-crossover-triceps-extension.gif'
 ];
 
 const CDN_HOSTS = ['cdn.jsdelivr.net', 'unpkg.com'];
