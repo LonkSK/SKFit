@@ -3,7 +3,7 @@
 // поэтому офлайн всегда есть полный комплект: HTML, стили, скрипт, иконки.
 // Обновления подхватываются сразу: при каждом онлайн-запросе приоритет у сети.
 
-const CACHE = 'skfit-runtime-v13';
+const CACHE = 'skfit-runtime-v14';
 
 // Критические файлы кэшируются атомарно: новый worker не активируется,
 // если не смог получить полный комплект приложения. Старый worker и его кэш
@@ -80,6 +80,16 @@ const EXERCISE_MEDIA_PRECACHE = [
   './assets/exercises/french-press.gif',
   './assets/exercises/front-raise.gif',
   './assets/exercises/glute-bridge.gif',
+  './assets/exercises/hack-squats-machine.gif',
+  './assets/exercises/hip-abduction-machine.gif',
+  './assets/exercises/hip-adduction-machine.gif',
+  './assets/exercises/horizontal-leg-press.gif',
+  './assets/exercises/leg-press-calf-raise.gif',
+  './assets/exercises/lever-seated-calf-raise.gif',
+  './assets/exercises/pendulum-squat.gif',
+  './assets/exercises/seated-leg-curl.gif',
+  './assets/exercises/single-leg-extension.gif',
+  './assets/exercises/single-leg-press.gif',
   './assets/exercises/hammer-curl.gif',
   './assets/exercises/hanging-leg-raise.gif',
   './assets/exercises/hyperextension.gif',
