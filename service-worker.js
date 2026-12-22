@@ -3,7 +3,7 @@
 // поэтому офлайн всегда есть полный комплект: HTML, стили, скрипт, иконки.
 // Обновления подхватываются сразу: при каждом онлайн-запросе приоритет у сети.
 
-const CACHE = 'skfit-runtime-v14';
+const CACHE = 'skfit-runtime-v15';
 
 // Критические файлы кэшируются атомарно: новый worker не активируется,
 // если не смог получить полный комплект приложения. Старый worker и его кэш
@@ -140,7 +140,18 @@ const EXERCISE_MEDIA_PRECACHE = [
   './assets/exercises/t-bar-row.gif',
   './assets/exercises/triceps-extension-machine.gif',
   './assets/exercises/triceps-kickback.gif',
-  './assets/exercises/triceps-pushdown.gif'
+  './assets/exercises/triceps-pushdown.gif',
+  './assets/exercises/ez-bar-upright-row.gif',
+  './assets/exercises/weighted-round-arm.gif',
+  './assets/exercises/cable-shoulder-press.gif',
+  './assets/exercises/cable-external-shoulder-rotation.gif',
+  './assets/exercises/seated-dumbbell-front-raise.gif',
+  './assets/exercises/lateral-raise-machine.gif',
+  './assets/exercises/two-arm-cable-lateral-raise.gif',
+  './assets/exercises/leaning-cable-lateral-raise.gif',
+  './assets/exercises/dumbbell-scaption.gif',
+  './assets/exercises/dumbbell-seated-bent-over-rear-delt-row.gif',
+  './assets/exercises/bent-arm-lateral-raise.gif'
 ];
 
 const CDN_HOSTS = ['cdn.jsdelivr.net', 'unpkg.com'];
