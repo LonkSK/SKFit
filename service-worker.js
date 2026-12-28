@@ -3,7 +3,7 @@
 // поэтому офлайн всегда есть полный комплект: HTML, стили, скрипт, иконки.
 // Обновления подхватываются сразу: при каждом онлайн-запросе приоритет у сети.
 
-const CACHE = 'skfit-runtime-v16';
+const CACHE = 'skfit-runtime-v17';
 
 // Критические файлы кэшируются атомарно: новый worker не активируется,
 // если не смог получить полный комплект приложения. Старый worker и его кэш
@@ -78,6 +78,7 @@ const EXERCISE_MEDIA_PRECACHE = [
   './assets/exercises/ez-bar-curl-standing.gif',
   './assets/exercises/face-pull.gif',
   './assets/exercises/french-press.gif',
+  './assets/exercises/full-crunch-machine.gif',
   './assets/exercises/front-raise.gif',
   './assets/exercises/glute-bridge.gif',
   './assets/exercises/hack-squats-machine.gif',
