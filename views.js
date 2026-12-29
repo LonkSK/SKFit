@@ -447,6 +447,9 @@ function viewAllTrainings() {
 function viewTraining() {
   const t = getCurrentTraining();
   if (!t) { state.view = 'home'; return viewHome(); }
+  const exerciseCount = t.exercises.length;
+  const setCount = t.exercises.reduce((total, exercise) => total + (exercise.sets || []).length, 0);
+  const bodyWeightLabel = t.bodyWeight ? `${String(t.bodyWeight).replace('.', ',')} кг` : '—';
   return `
     <header class="header training-header">
       <button class="icon-btn" onclick="goBack()">‹</button>
@@ -454,20 +457,40 @@ function viewTraining() {
       <div style="width:40px"></div>
     </header>
     <main class="content">
-      <div class="info-card">
-        <div class="info-row">
-          <span>Дата</span>
-          <input type="date" value="${t.date}" onchange="updateTrainingDate('${t.id}', this.value)">
-        </div>
-        <div class="info-row">
-          <span>Вес тела</span>
-          <input type="number" step="0.1" inputmode="decimal" value="${t.bodyWeight || ''}" placeholder="кг" onchange="updateTrainingWeight('${t.id}', this.value)">
-        </div>
-        <div class="info-row">
-          <span>Название</span>
-          <input type="text" value="${escapeHtml(t.title)}" onchange="updateTrainingTitle('${t.id}', this.value)">
+      <div class="training-overview">
+        <div class="training-overview-date">${formatDate(t.date)}</div>
+        <div class="training-overview-stats">
+          <div class="training-overview-stat">
+            <strong>${exerciseCount}</strong>
+            <span>Упражнений</span>
+          </div>
+          <div class="training-overview-stat">
+            <strong>${setCount}</strong>
+            <span>Подходов</span>
+          </div>
+          <div class="training-overview-stat">
+            <strong>${bodyWeightLabel}</strong>
+            <span>Вес тела</span>
+          </div>
         </div>
       </div>
+      <details class="training-settings">
+        <summary>Параметры тренировки</summary>
+        <div class="info-card">
+          <div class="info-row">
+            <span>Дата</span>
+            <input type="date" value="${t.date}" onchange="updateTrainingDate('${t.id}', this.value)">
+          </div>
+          <div class="info-row">
+            <span>Вес тела</span>
+            <input type="number" step="0.1" inputmode="decimal" value="${t.bodyWeight || ''}" placeholder="кг" onchange="updateTrainingWeight('${t.id}', this.value)">
+          </div>
+          <div class="info-row">
+            <span>Название</span>
+            <input type="text" value="${escapeHtml(t.title)}" onchange="updateTrainingTitle('${t.id}', this.value)">
+          </div>
+        </div>
+      </details>
       <h2 class="section-title">Упражнения</h2>
       ${t.exercises.length === 0 ? '<p class="muted">Нет упражнений. Добавь первое!</p>' : t.exercises.map(e => `
         <div class="exercise-sort-row" data-exercise-id="${e.id}">
@@ -491,7 +514,6 @@ function viewTraining() {
     </main>
   `;
 }
-
 function viewExercise() {
   const t = getCurrentTraining();
   const e = getCurrentExercise();
