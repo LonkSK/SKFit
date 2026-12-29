@@ -153,7 +153,7 @@ function allExerciseNames() {
 }
 function getExerciseSetType(name) {
   const exerciseName = String(name || '').trim();
-  if (['Бег', 'Беговая дорожка', 'Велотренажёр', 'Эллиптический тренажёр', 'Гребной тренажёр'].includes(exerciseName)) return 'distance_time';
+  if (['Беговая дорожка', 'Велотренажёр', 'Эллиптический тренажёр', 'Гребной тренажёр'].includes(exerciseName)) return 'distance_time';
   if (exerciseName === 'Планка') return 'weight_time';
   if (exerciseName === 'Скакалка') return 'reps';
   return 'weight_reps';
