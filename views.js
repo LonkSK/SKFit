@@ -453,12 +453,12 @@ function viewTraining() {
   return `
     <header class="header training-header">
       <button class="icon-btn" onclick="goBack()">‹</button>
-      <h1>${escapeHtml(t.title)}</h1>
+      <h1><button type="button" class="training-title-edit" onclick="openTrainingFieldEditor('${t.id}', 'title')" aria-label="Изменить название тренировки">${escapeHtml(t.title)}</button></h1>
       <div style="width:40px"></div>
     </header>
     <main class="content">
       <div class="training-overview">
-        <div class="training-overview-date">${formatDate(t.date)}</div>
+        <button type="button" class="training-overview-date training-inline-edit" onclick="openTrainingFieldEditor('${t.id}', 'date')" aria-label="Изменить дату тренировки">${formatDate(t.date)}</button>
         <div class="training-overview-stats">
           <div class="training-overview-stat">
             <strong>${exerciseCount}</strong>
@@ -469,28 +469,11 @@ function viewTraining() {
             <span>Подходов</span>
           </div>
           <div class="training-overview-stat">
-            <strong>${bodyWeightLabel}</strong>
+            <button type="button" class="training-overview-value-edit" onclick="openTrainingFieldEditor('${t.id}', 'weight')" aria-label="Изменить вес тела"><strong>${bodyWeightLabel}</strong></button>
             <span>Вес тела</span>
           </div>
         </div>
       </div>
-      <details class="training-settings">
-        <summary>Параметры тренировки</summary>
-        <div class="info-card">
-          <div class="info-row">
-            <span>Дата</span>
-            <input type="date" value="${t.date}" onchange="updateTrainingDate('${t.id}', this.value)">
-          </div>
-          <div class="info-row">
-            <span>Вес тела</span>
-            <input type="number" step="0.1" inputmode="decimal" value="${t.bodyWeight || ''}" placeholder="кг" onchange="updateTrainingWeight('${t.id}', this.value)">
-          </div>
-          <div class="info-row">
-            <span>Название</span>
-            <input type="text" value="${escapeHtml(t.title)}" onchange="updateTrainingTitle('${t.id}', this.value)">
-          </div>
-        </div>
-      </details>
       <h2 class="section-title">Упражнения</h2>
       ${t.exercises.length === 0 ? '<p class="muted">Нет упражнений. Добавь первое!</p>' : t.exercises.map(e => `
         <div class="exercise-sort-row" data-exercise-id="${e.id}">
