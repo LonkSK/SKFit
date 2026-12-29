@@ -284,11 +284,30 @@ function updateExerciseSuggestions(input) {
     const thumb = media && media.img
       ? `<span class="ex-option-thumb-wrap"><img class="ex-option-thumb" src="assets/exercises/${escapeHtml(media.img)}.gif" alt="" loading="lazy" decoding="async" onload="freezeExOptionThumb(this)" onerror="this.parentElement.classList.add('is-empty')"><span class="ex-option-thumb-placeholder" aria-hidden="true">🏋</span></span>`
       : '<span class="ex-option-thumb-wrap is-empty"><span class="ex-option-thumb-placeholder" aria-hidden="true">🏋</span></span>';
-    return `<div class="ex-option ex-suggestion-option" role="button" tabindex="0" onclick="chooseExerciseSuggestion(${index})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();chooseExerciseSuggestion(${index})}">${thumb}<span class="ex-option-name">${escapeHtml(name)}</span><span class="ex-suggestion-select">Выбрать</span></div>`;
+    return `<div class="ex-option ex-suggestion-option" role="button" tabindex="0" oncontextmenu="return false" ontouchstart="startSuggestionExPreview(event, this, ${index})" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)" onmousedown="startSuggestionExPreview(event, this, ${index})" onmouseup="endExPreview()" onmouseleave="endExPreview()" onclick="chooseExerciseSuggestion(${index})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();chooseExerciseSuggestion(${index})}">${thumb}<span class="ex-option-name">${escapeHtml(name)}</span><span class="ex-suggestion-select">Выбрать</span></div>`;
   }).join('');
   panel.innerHTML = '<div class="ex-suggest-title">Похожие упражнения из библиотеки</div>' + rows;
 }
+
+// Долгое нажатие в выпадающих подсказках использует то же превью, что и
+// основной список. Добавляем имя в общий индекс только для кнопки «Добавить»
+// внутри карточки превью; само нажатие «Выбрать» остаётся отдельным действием.
+function startSuggestionExPreview(ev, row, index) {
+  if (ev.target && ev.target.closest && ev.target.closest('.ex-suggestion-select')) return;
+  cancelExPress();
+  const name = exerciseSuggestionNames[index];
+  if (!name) return;
+  preloadExImage(name);
+  const t = ev.touches ? ev.touches[0] : ev;
+  exPressX = t.clientX; exPressY = t.clientY;
+  exPressTimer = setTimeout(() => {
+    exPressTimer = null;
+    if (!exPickerNames.includes(name)) exPickerNames.push(name);
+    showExPreview(name);
+  }, 500);
+}
 function chooseExerciseSuggestion(index) {
+  if (exPreviewOpen || Date.now() < suppressClickUntil) return;
   const name = exerciseSuggestionNames[index];
   if (!name) return;
   closeExerciseSuggestions();
