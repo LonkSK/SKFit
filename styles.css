@@ -1717,6 +1717,29 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   text-align: inherit;
   cursor: pointer;
 }
+.training-inline-input {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-3);
+  color: var(--fg);
+  font: inherit;
+  padding: 4px 6px;
+  outline: none !important;
+  box-shadow: none !important;
+}
+.training-inline-input.is-title {
+  display: block;
+  width: 100%;
+  text-align: center;
+  font-size: inherit;
+  font-weight: inherit;
+}
+.training-inline-input.is-date { width: min(100%, 190px); font-size: 13px; }
+.training-inline-input.is-weight { width: 100%; font-size: clamp(17px, 4.8vw, 21px); font-weight: 700; }
+
 .training-inline-edit {
   display: inline-flex;
   align-items: center;
