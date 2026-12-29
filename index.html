@@ -36,13 +36,24 @@
   <script>
     if ('serviceWorker' in navigator) {
       let reloading = false;
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        // новый service worker вступил в силу — один раз перезагружаем страницу,
-        // чтобы весь код гарантированно был свежим
-        if (reloading) return;
+      let appUpdatePending = false;
+
+      function reloadAfterUpdateWhenSafe() {
+        if (!appUpdatePending || reloading) return;
+        // Не прерываем тренировку или открытый диалог ради обновления.
+        if (typeof state !== 'undefined' && (state.view !== 'home' || state.modal)) return;
         reloading = true;
         location.reload();
+      }
+
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        // Новый worker уже управляет вкладкой. Обновим JS только на безопасном экране.
+        appUpdatePending = true;
+        reloadAfterUpdateWhenSafe();
       });
+
+      // Навигация сообщает, когда пользователь вернулся на главный экран.
+      window.addEventListener('skfit:safe-to-reload', reloadAfterUpdateWhenSafe);
 
       // проверка обновлений: при запуске, каждые 30 минут и при возврате на вкладку
       async function checkForUpdates() {
@@ -53,7 +64,10 @@
       checkForUpdates();
       setInterval(checkForUpdates, 30 * 60 * 1000);
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') checkForUpdates();
+        if (document.visibilityState === 'visible') {
+          reloadAfterUpdateWhenSafe();
+          checkForUpdates();
+        }
       });
     }
   </script>
