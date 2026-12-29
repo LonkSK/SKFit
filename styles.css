@@ -1775,16 +1775,17 @@ textarea:focus-visible,
 /* Название тренировки располагается по центру экрана,
    независимо от ширины кнопки возврата. */
 .header.training-header {
-  position: sticky;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 40px;
+  column-gap: 8px;
 }
 .header.training-header h1 {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: calc(100% - 112px);
-  max-width: calc(100% - 112px);
+  position: static;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   flex: none;
+  transform: none;
   padding: 0;
   text-align: center;
 }
