@@ -743,6 +743,41 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 @keyframes favorite-row-in { from { opacity:0; transform:translateY(-5px); } to { opacity:1; transform:translateY(0); } }
 .ex-picker-hint { text-align: center; color: var(--fg-2); font-size: 12px; margin: 4px 0 16px; }
 
+/* Нижняя панель подсказок похожих упражнений при ручном вводе */
+.ex-suggest-panel {
+  position: sticky;
+  bottom: 0;
+  z-index: 12;
+  max-height: 34vh;
+  overflow-y: auto;
+  margin: 10px -2px 4px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-2);
+  box-shadow: 0 -8px 24px rgba(0,0,0,.18);
+  overscroll-behavior: contain;
+}
+.ex-suggest-title {
+  padding: 2px 4px 8px;
+  color: var(--fg-2);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .2px;
+}
+.ex-suggestion-option {
+  min-height: 54px;
+  margin-bottom: 5px;
+  padding: 7px 9px;
+}
+.ex-suggestion-option:last-child { margin-bottom: 0; }
+.ex-suggestion-select {
+  flex: 0 0 auto;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
 /* --- АККОРДЕОН КАТЕГОРИЙ (мультигрупповые тренировки) ---
    Свёрнутая категория — компактная плашка, как строка упражнения
    (отличия: полужирное название и шеврон «›» вместо «ⓘ»).
