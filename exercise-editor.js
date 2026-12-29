@@ -237,12 +237,12 @@ function quickAddExercise(name) {
 // Поиск локальный: не отправляет введённый текст на сервер и не меняет его без выбора пользователя.
 let exerciseSuggestionNames = [];
 function normalizeExerciseSearch(value) {
-  return String(value || '').toLocaleLowerCase('ru').replace(/ё/g, 'е').replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim();
+  return String(value || '').toLocaleLowerCase('ru').replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 function getSimilarLibraryExercises(query) {
   const q = normalizeExerciseSearch(query);
   if (q.length < 2) return [];
-  const queryTokens = [...new Set(q.split(/\\s+/).filter(token => token.length > 1))];
+  const queryTokens = [...new Set(q.split(/\s+/).filter(token => token.length > 1))];
   if (!queryTokens.length) return [];
   const library = [...new Set([
     ...Object.values(exercisesByGroup || {}).flat(),
@@ -251,7 +251,7 @@ function getSimilarLibraryExercises(query) {
   return library.map(name => {
     const normalized = normalizeExerciseSearch(name);
     if (!normalized || normalized === q) return null;
-    const tokens = [...new Set(normalized.split(/\\s+/).filter(token => token.length > 1))];
+    const tokens = [...new Set(normalized.split(/\s+/).filter(token => token.length > 1))];
     const matched = queryTokens.filter(token => tokens.some(candidate => candidate === token || candidate.startsWith(token) || token.startsWith(candidate)));
     const coverage = matched.length / queryTokens.length;
     const precision = matched.length / Math.max(1, tokens.length);
