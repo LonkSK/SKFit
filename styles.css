@@ -1746,3 +1746,49 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   outline-offset: 4px;
   border-radius: 4px;
 }
+
+
+/* Единый спокойный вид полей: без яркой синей рамки при фокусе. */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible,
+.modal-sheet form input:focus,
+.modal-sheet form textarea:focus,
+.modal-sheet form select:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* Поля модальных окон учитывают padding внутри заданной ширины.
+   Особенно важно для нативного input[type=date] на iOS. */
+.modal-sheet form input,
+.modal-sheet form textarea,
+.modal-sheet form select {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Название тренировки располагается по центру экрана,
+   независимо от ширины кнопки возврата. */
+.header.training-header {
+  position: sticky;
+}
+.header.training-header h1 {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: calc(100% - 112px);
+  max-width: calc(100% - 112px);
+  flex: none;
+  padding: 0;
+  text-align: center;
+}
+.header.training-header .icon-btn {
+  position: relative;
+  z-index: 1;
+}
