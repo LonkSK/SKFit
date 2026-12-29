@@ -285,8 +285,10 @@ function updateExerciseSuggestions(input) {
     panel = document.createElement('div');
     panel.id = 'exercise-suggestions';
     panel.className = 'ex-suggest-panel';
-    const form = input.closest('form');
-    if (form) input.insertAdjacentElement('afterend', panel);
+    // Панель располагается отдельно от формы, у верхнего края экрана,
+    // чтобы не перекрывать поле ввода и экранную клавиатуру.
+    const modalRoot = document.getElementById('modal-root');
+    (modalRoot || document.body).appendChild(panel);
   }
   panel.innerHTML = '<div class="ex-suggest-title">Похожие упражнения из библиотеки</div>' + rows;
 }
