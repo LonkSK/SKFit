@@ -71,7 +71,7 @@ function buildExAccordion(label, names, currentExNames, isOpen = false) {
       ontouchstart="startExPreview(event, this, ${idx})" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)"
       onmousedown="startExPreview(event, this, ${idx})" onmouseup="endExPreview()" onmouseleave="endExPreview()"
       onclick="exOptionClick(${idx})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();exOptionClick(${idx})}">
-      ${exOptionThumb(n, idx)}<span class="ex-option-name">${escapeHtml(n)}</span>${exFavoriteButton(n, idx)}</div>`;
+      ${exOptionThumb(n, idx)}<span class="ex-option-name">${escapeHtml(n)}</span>${exUsageBadge(n)}${exFavoriteButton(n, idx)}</div>`;
   }
   return `
     <div class="ex-acc${isOpen ? ' open' : ''}${label === 'Избранное' ? ' ex-favorites-section' : ''}">
@@ -609,6 +609,34 @@ function saveFavoriteExercises() {
     ));
   } catch (e) { console.error('favorite exercises save error', e); }
 }
+// Счётчик использований упражнения в сохранённой истории.
+// Синий цвет означает, что упражнение было в предыдущей тренировке
+// с таким же названием (например, в предыдущей «Грудь - Бицепс»).
+function exUsageBadge(name) {
+  const current = getCurrentTraining();
+  if (!current) return '<span class="ex-usage-count" aria-hidden="true">0</span>';
+  const history = (state.trainings || []).filter(tr => tr.id !== current.id);
+  let count = 0;
+  for (const tr of history) {
+    for (const ex of (tr.exercises || [])) {
+      if (ex.name === name) count++;
+    }
+  }
+  const previousAnalog = history
+    .filter(tr => formatTitle(tr.title) === formatTitle(current.title))
+    .sort((a, b) => {
+      const byDate = new Date(b.date) - new Date(a.date);
+      if (byDate) return byDate;
+      return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+    })[0];
+  const usedPreviously = !!(previousAnalog &&
+    (previousAnalog.exercises || []).some(ex => ex.name === name));
+  return '<span class="ex-usage-count' + (usedPreviously ? ' is-previous' : '') +
+    '" aria-label="Выполнено раз: ' + count +
+    (usedPreviously ? ', было в предыдущей аналогичной тренировке' : '') +
+    '">' + count + '</span>';
+}
+
 function exFavoriteButton(name, idx) {
   const active = getFavoriteExercises().has(name);
   return `<button type="button" class="ex-option-favorite${active ? ' is-favorite' : ''}"
@@ -818,7 +846,7 @@ function buildExGroupRows(label, names, currentExNames) {
       ontouchstart="startExPreview(event, this, ${idx})" ontouchend="endExPreview()" ontouchcancel="endExPreview()" ontouchmove="moveExPreview(event)"
       onmousedown="startExPreview(event, this, ${idx})" onmouseup="endExPreview()" onmouseleave="endExPreview()"
       onclick="exOptionClick(${idx})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();exOptionClick(${idx})}">
-      ${exOptionThumb(n, idx)}<span class="ex-option-name">${escapeHtml(n)}</span>${exFavoriteButton(n, idx)}</div>`;
+      ${exOptionThumb(n, idx)}<span class="ex-option-name">${escapeHtml(n)}</span>${exUsageBadge(n)}${exFavoriteButton(n, idx)}</div>`;
   }
   return html;
 }
