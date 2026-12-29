@@ -169,7 +169,7 @@ function parseExerciseLine(line) {
   let m = line.match(/^Бег\s+([\d\/]+)/i);
   if (m) {
     const dists = m[1].split('/').map(d => parseInt(d, 10)).filter(d => d);
-    return { id: uid(), name: 'Бег', sets: dists.map(d => ({ id: uid(), weight: null, reps: null, distance: d, notes: null })) };
+    return { id: uid(), name: 'Беговая дорожка', sets: dists.map(d => ({ id: uid(), weight: null, reps: null, distance: d, notes: null })) };
   }
   m = line.match(/^(.+?)\s+([\d,\.\/]+)\*([\d\/]+)(?:\s+(.+))?$/);
   if (m) {
