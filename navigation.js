@@ -86,6 +86,7 @@ function goHome() {
   state.view = 'home'; state.currentTrainingId = null; state.currentExerciseId = null;
   for (const key of Object.keys(navReturnTargets)) delete navReturnTargets[key];
   render();
+  window.dispatchEvent(new Event('skfit:safe-to-reload'));
 }
 function openAllTrainings() {
   state.view = 'all'; render();
