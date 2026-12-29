@@ -233,8 +233,72 @@ function quickAddExercise(name) {
   state.currentExerciseId = newExercise.id; state.view = 'exercise'; render();
   setTimeout(() => openAddSet(), 300);
 }
+// Подсказки похожих упражнений из общей библиотеки.
+// Поиск локальный: не отправляет введённый текст на сервер и не меняет его без выбора пользователя.
+let exerciseSuggestionNames = [];
+function normalizeExerciseSearch(value) {
+  return String(value || '').toLocaleLowerCase('ru').replace(/ё/g, 'е').replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim();
+}
+function getSimilarLibraryExercises(query) {
+  const q = normalizeExerciseSearch(query);
+  if (q.length < 2) return [];
+  const queryTokens = [...new Set(q.split(/\\s+/).filter(token => token.length > 1))];
+  if (!queryTokens.length) return [];
+  const library = [...new Set([
+    ...Object.values(exercisesByGroup || {}).flat(),
+    ...Object.values(universalExercises || {}).flat()
+  ])];
+  return library.map(name => {
+    const normalized = normalizeExerciseSearch(name);
+    if (!normalized || normalized === q) return null;
+    const tokens = [...new Set(normalized.split(/\\s+/).filter(token => token.length > 1))];
+    const matched = queryTokens.filter(token => tokens.some(candidate => candidate === token || candidate.startsWith(token) || token.startsWith(candidate)));
+    const coverage = matched.length / queryTokens.length;
+    const precision = matched.length / Math.max(1, tokens.length);
+    let score = coverage * 0.72 + precision * 0.28;
+    if (normalized.includes(q) || q.includes(normalized)) score = Math.max(score, 0.96);
+    return { name, score };
+  }).filter(item => item && item.score >= 0.30)
+    .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, 'ru'))
+    .slice(0, 5)
+    .map(item => item.name);
+}
+function closeExerciseSuggestions() {
+  const panel = document.getElementById('exercise-suggestions');
+  if (panel) panel.remove();
+  exerciseSuggestionNames = [];
+}
+function updateExerciseSuggestions(input) {
+  const query = input && input.value ? input.value.trim() : '';
+  const names = getSimilarLibraryExercises(query);
+  let panel = document.getElementById('exercise-suggestions');
+  if (!names.length) { closeExerciseSuggestions(); return; }
+  exerciseSuggestionNames = names;
+  const rows = names.map((name, index) => {
+    const media = exerciseMedia[name];
+    const thumb = media && media.img
+      ? `<span class="ex-option-thumb-wrap"><img class="ex-option-thumb" src="assets/exercises/${escapeHtml(media.img)}.gif" alt="" loading="lazy" decoding="async" onload="freezeExOptionThumb(this)" onerror="this.parentElement.classList.add('is-empty')"><span class="ex-option-thumb-placeholder" aria-hidden="true">🏋</span></span>`
+      : '<span class="ex-option-thumb-wrap is-empty"><span class="ex-option-thumb-placeholder" aria-hidden="true">🏋</span></span>';
+    return `<div class="ex-option ex-suggestion-option" role="button" tabindex="0" onclick="chooseExerciseSuggestion(${index})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();chooseExerciseSuggestion(${index})}">${thumb}<span class="ex-option-name">${escapeHtml(name)}</span><span class="ex-suggestion-select">Выбрать</span></div>`;
+  }).join('');
+  if (!panel) {
+    panel = document.createElement('div');
+    panel.id = 'exercise-suggestions';
+    panel.className = 'ex-suggest-panel';
+    const form = input.closest('form');
+    if (form) input.insertAdjacentElement('afterend', panel);
+  }
+  panel.innerHTML = '<div class="ex-suggest-title">Похожие упражнения из библиотеки</div>' + rows;
+}
+function chooseExerciseSuggestion(index) {
+  const name = exerciseSuggestionNames[index];
+  if (!name) return;
+  closeExerciseSuggestions();
+  quickAddExercise(name);
+}
 function handleAddExercise(ev) {
   ev.preventDefault(); const fd = new FormData(ev.target); const name = fd.get('name').trim(); if (!name) return;
+  closeExerciseSuggestions();
   quickAddExercise(name);
 }
 function deleteExercise(id, el) {
@@ -803,7 +867,6 @@ function openAddExercise() {
     recommendedRowsHTML += buildExAccordion(label, names, currentExNames, !isMulti && !favoritesHTML && label === firstAvailableLabel);
   }
 
-  const allNames = allExerciseNames().filter(n => !currentExNames.includes(n));
   openModal(`
     <h2>Добавить упражнение</h2>
     ${recommendedRowsHTML ? `
@@ -813,8 +876,7 @@ function openAddExercise() {
     ` : ''}
     <form onsubmit="handleAddExercise(event)">
       <label>Введите вручную:</label>
-      <input name="name" required placeholder="Название упражнения" list="ex-sugg">
-      <datalist id="ex-sugg">${allNames.map(n => `<option>${escapeHtml(n)}</option>`).join('')}</datalist>
+      <input name="name" required placeholder="Название упражнения" autocomplete="off" oninput="updateExerciseSuggestions(this)">
       <div class="modal-actions">
         <button type="button" onclick="closeModal()">Отмена</button>
         <button type="submit" class="primary">Добавить вручную</button>
