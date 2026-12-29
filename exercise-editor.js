@@ -265,15 +265,20 @@ function getSimilarLibraryExercises(query) {
 }
 function closeExerciseSuggestions() {
   const panel = document.getElementById('exercise-suggestions');
-  if (panel) panel.remove();
+  if (panel) {
+    panel.hidden = true;
+    panel.innerHTML = '';
+  }
   exerciseSuggestionNames = [];
 }
 function updateExerciseSuggestions(input) {
   const query = input && input.value ? input.value.trim() : '';
   const names = getSimilarLibraryExercises(query);
-  let panel = document.getElementById('exercise-suggestions');
+  const panel = document.getElementById('exercise-suggestions');
+  if (!panel) return;
   if (!names.length) { closeExerciseSuggestions(); return; }
   exerciseSuggestionNames = names;
+  panel.hidden = false;
   const rows = names.map((name, index) => {
     const media = exerciseMedia[name];
     const thumb = media && media.img
@@ -281,15 +286,6 @@ function updateExerciseSuggestions(input) {
       : '<span class="ex-option-thumb-wrap is-empty"><span class="ex-option-thumb-placeholder" aria-hidden="true">🏋</span></span>';
     return `<div class="ex-option ex-suggestion-option" role="button" tabindex="0" onclick="chooseExerciseSuggestion(${index})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();chooseExerciseSuggestion(${index})}">${thumb}<span class="ex-option-name">${escapeHtml(name)}</span><span class="ex-suggestion-select">Выбрать</span></div>`;
   }).join('');
-  if (!panel) {
-    panel = document.createElement('div');
-    panel.id = 'exercise-suggestions';
-    panel.className = 'ex-suggest-panel';
-    // Панель располагается отдельно от формы, у верхнего края экрана,
-    // чтобы не перекрывать поле ввода и экранную клавиатуру.
-    const modalRoot = document.getElementById('modal-root');
-    (modalRoot || document.body).appendChild(panel);
-  }
   panel.innerHTML = '<div class="ex-suggest-title">Похожие упражнения из библиотеки</div>' + rows;
 }
 function chooseExerciseSuggestion(index) {
@@ -879,6 +875,7 @@ function openAddExercise() {
     <form onsubmit="handleAddExercise(event)">
       <label>Введите вручную:</label>
       <input name="name" required placeholder="Название упражнения" autocomplete="off" oninput="updateExerciseSuggestions(this)">
+      <div id="exercise-suggestions" class="ex-suggest-panel" hidden></div>
       <div class="modal-actions">
         <button type="button" onclick="closeModal()">Отмена</button>
         <button type="submit" class="primary">Добавить вручную</button>
