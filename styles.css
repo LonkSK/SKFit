@@ -743,20 +743,27 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 @keyframes favorite-row-in { from { opacity:0; transform:translateY(-5px); } to { opacity:1; transform:translateY(0); } }
 .ex-picker-hint { text-align: center; color: var(--fg-2); font-size: 12px; margin: 4px 0 16px; }
 
-/* Нижняя панель подсказок похожих упражнений при ручном вводе */
+/* Панель похожих упражнений появляется сверху и не закрывает поле ввода. */
 .ex-suggest-panel {
-  position: sticky;
-  bottom: 0;
-  z-index: 12;
-  max-height: 34vh;
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  left: 12px;
+  right: 12px;
+  z-index: 220;
+  max-height: min(38vh, 320px);
   overflow-y: auto;
-  margin: 10px -2px 4px;
+  margin: 0;
   padding: 10px;
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--bg-2);
-  box-shadow: 0 -8px 24px rgba(0,0,0,.18);
+  box-shadow: 0 8px 28px rgba(0,0,0,.28);
   overscroll-behavior: contain;
+  animation: ex-suggest-enter .18s ease-out both;
+}
+@keyframes ex-suggest-enter {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 .ex-suggest-title {
   padding: 2px 4px 8px;
@@ -777,7 +784,6 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
   font-size: 12px;
   font-weight: 600;
 }
-
 /* --- АККОРДЕОН КАТЕГОРИЙ (мультигрупповые тренировки) ---
    Свёрнутая категория — компактная плашка, как строка упражнения
    (отличия: полужирное название и шеврон «›» вместо «ⓘ»).
