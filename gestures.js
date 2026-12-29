@@ -3,6 +3,7 @@ let touchStartX = 0;
 let touchStartY = 0;
 let activeSwipeElement = null;
 let isEdgeSwipe = false;
+let edgeSwipeStartedInModal = false;
 let isCalendarSwipe = false;
 let suppressClickUntil = 0;
 let calDrag = null; // активный драг месяца пальцем
@@ -236,6 +237,9 @@ function initGestures() {
       calDrag = null;
     }
     isEdgeSwipe = touch.clientX < 30;
+    // Прокрутка списка внутри модального окна не должна распознаваться
+    // как системный свайп «назад» и закрывать окно выбора.
+    edgeSwipeStartedInModal = !!(e.target.closest && e.target.closest('.modal-sheet'));
 
     // Сброс драг-классов направления с прошлых перетаскиваний
     document.querySelectorAll('.swipe-container.drag-rep, .swipe-container.drag-del').forEach(c => {
@@ -350,9 +354,10 @@ function initGestures() {
 
     // Свайп назад с левого края имеет приоритет над каруселью фаз:
     // возврат на предыдущий экран доступен с любой выбранной фазы.
-    if (isEdgeSwipe && deltaX > 60 && deltaY < 60) {
+    if (isEdgeSwipe && !edgeSwipeStartedInModal && deltaX > 60 && deltaY < 60) {
       handleSwipeBack();
     }
+    edgeSwipeStartedInModal = false;
 
     if (dragStarted && activeSwipeElement) {
       const el = activeSwipeElement;
