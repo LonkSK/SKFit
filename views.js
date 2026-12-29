@@ -453,12 +453,12 @@ function viewTraining() {
   return `
     <header class="header training-header">
       <button class="icon-btn" onclick="goBack()">‹</button>
-      <h1><button type="button" class="training-title-edit" onclick="openTrainingFieldEditor('${t.id}', 'title')" aria-label="Изменить название тренировки">${escapeHtml(t.title)}</button></h1>
+      <h1><button type="button" class="training-title-edit" onclick="startTrainingInlineEdit('${t.id}', 'title', this)" aria-label="Изменить название тренировки">${escapeHtml(t.title)}</button></h1>
       <div style="width:40px"></div>
     </header>
     <main class="content">
       <div class="training-overview">
-        <button type="button" class="training-overview-date training-inline-edit" onclick="openTrainingFieldEditor('${t.id}', 'date')" aria-label="Изменить дату тренировки">${formatDate(t.date)}</button>
+        <button type="button" class="training-overview-date training-inline-edit" onclick="startTrainingInlineEdit('${t.id}', 'date', this)" aria-label="Изменить дату тренировки">${formatDate(t.date)}</button>
         <div class="training-overview-stats">
           <div class="training-overview-stat">
             <strong>${exerciseCount}</strong>
@@ -469,7 +469,7 @@ function viewTraining() {
             <span>Подходов</span>
           </div>
           <div class="training-overview-stat">
-            <button type="button" class="training-overview-value-edit" onclick="openTrainingFieldEditor('${t.id}', 'weight')" aria-label="Изменить вес тела"><strong>${bodyWeightLabel}</strong></button>
+            <button type="button" class="training-overview-value-edit" onclick="startTrainingInlineEdit('${t.id}', 'weight', this)" aria-label="Изменить вес тела"><strong>${bodyWeightLabel}</strong></button>
             <span>Вес тела</span>
           </div>
         </div>
