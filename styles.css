@@ -743,17 +743,25 @@ input, textarea { -webkit-user-select: auto; user-select: auto; }
 @keyframes favorite-row-in { from { opacity:0; transform:translateY(-5px); } to { opacity:1; transform:translateY(0); } }
 .ex-picker-hint { text-align: center; color: var(--fg-2); font-size: 12px; margin: 4px 0 16px; }
 
-/* Подсказки раскрываются непосредственно под полем ввода
-   и участвуют в прокрутке формы вместе с клавиатурой iPhone. */
+/* Список раскрывается вверх от поля ввода, оставаясь привязанным к нему. */
+.ex-suggest-anchor {
+  position: relative;
+  min-width: 0;
+}
 .ex-suggest-panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 7px);
+  z-index: 30;
   max-height: min(28vh, 220px);
   overflow-y: auto;
-  margin: 7px 0 10px;
+  margin: 0;
   padding: 8px;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--bg-2);
-  box-shadow: 0 4px 14px rgba(0,0,0,.16);
+  box-shadow: 0 4px 14px rgba(0,0,0,.2);
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
