@@ -1642,3 +1642,62 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .progress-training-main span { color:var(--fg-2); font-size:12px; }
 .progress-training-arrow { color:var(--fg-2); font-size:22px; }
 @media(max-width:360px) { .progress-tabs { gap:4px; } .progress-tab { padding:7px 10px; font-size:12px; } .progress-stat-card { padding:11px; } }
+
+
+/* Компактная сводка в шапке тренировки. */
+.training-overview {
+  margin-bottom: var(--space-3);
+  padding: 13px 14px;
+  border-radius: 12px;
+  background: var(--bg-2);
+}
+.training-overview-date {
+  color: var(--fg-2);
+  font-size: 13px;
+  margin-bottom: 13px;
+}
+.training-overview-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.training-overview-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.training-overview-stat strong {
+  font-size: clamp(17px, 4.8vw, 21px);
+  line-height: 1.15;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.training-overview-stat span {
+  color: var(--fg-2);
+  font-size: 11px;
+  line-height: 1.2;
+}
+.training-settings { margin: 0 0 var(--space-4); }
+.training-settings summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  padding: 0 3px;
+  color: var(--fg-2);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.training-settings summary::-webkit-details-marker { display: none; }
+.training-settings summary::after {
+  content: '⌄';
+  color: var(--fg-2);
+  font-size: 17px;
+  transition: transform .18s ease;
+}
+.training-settings[open] summary::after { transform: rotate(180deg); }
+.training-settings .info-card { margin: 6px 0 0; }
