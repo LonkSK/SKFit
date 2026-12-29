@@ -1706,7 +1706,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 /* Редактирование параметров тренировки прямо из шапки. */
 .training-title-edit {
   display: block;
+  width: 100%;
   max-width: 100%;
+  text-align: center !important;
   padding: 0;
   border: 0;
   background: transparent;
@@ -1764,22 +1766,42 @@ textarea:focus-visible,
 
 /* Поля модальных окон учитывают padding внутри заданной ширины.
    Особенно важно для нативного input[type=date] на iOS. */
+.modal-sheet,
+.modal-sheet form {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
 .modal-sheet form input,
 .modal-sheet form textarea,
 .modal-sheet form select {
+  display: block;
   box-sizing: border-box;
+  width: 100%;
   min-width: 0;
   max-width: 100%;
+}
+.modal-sheet form input[type="date"] {
+  min-inline-size: 0;
+  width: 100%;
+  max-width: 100%;
+  padding-left: 8px;
+  padding-right: 8px;
+  font-size: 14px;
+  -webkit-appearance: none;
+  appearance: none;
 }
 
 /* Название тренировки располагается по центру экрана,
    независимо от ширины кнопки возврата. */
 .header.training-header {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) 40px;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
   column-gap: 8px;
 }
-.header.training-header h1 {
+.header.training-header > h1 {
+  grid-column: 2;
+  justify-self: stretch;
   position: static;
   width: 100%;
   max-width: 100%;
@@ -1787,8 +1809,11 @@ textarea:focus-visible,
   flex: none;
   transform: none;
   padding: 0;
-  text-align: center;
+  text-align: center !important;
 }
+.header.training-header > .icon-btn { grid-column: 1; grid-row: 1; }
+.header.training-header > h1 { grid-row: 1; }
+.header.training-header > div { grid-column: 3; grid-row: 1; }
 .header.training-header .icon-btn {
   position: relative;
   z-index: 1;
