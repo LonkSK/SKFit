@@ -141,26 +141,46 @@ function updateTrainingTitle(id, v) {
   if (t && formatted) { t.title = formatted; persist(); render(); }
 }
 
-function openTrainingFieldEditor(id, field) {
+function startTrainingInlineEdit(id, field, button) {
   const t = state.trainings.find(item => item.id === id);
-  if (!t) return;
-  const config = {
-    title: { heading: 'Название тренировки', label: 'Название', type: 'text', value: t.title, placeholder: 'Название тренировки' },
-    date: { heading: 'Дата тренировки', label: 'Дата', type: 'date', value: t.date, placeholder: '' },
-    weight: { heading: 'Вес тела', label: 'Вес (кг)', type: 'number', value: t.bodyWeight == null ? '' : t.bodyWeight, placeholder: 'кг', step: '0.1', inputmode: 'decimal' }
-  }[field];
-  if (!config) return;
-  openModal(`
-    <h2>${config.heading}</h2>
-    <form onsubmit="handleTrainingFieldEdit(event, '${id}', '${field}')">
-      <label>${config.label}</label>
-      <input name="value" type="${config.type}" value="${escapeHtml(config.value)}" placeholder="${config.placeholder}" ${config.step ? `step="${config.step}"` : ''} ${config.inputmode ? `inputmode="${config.inputmode}"` : ''} ${field === 'title' ? 'required maxlength="80"' : ''}>
-      <div class="modal-actions">
-        <button type="button" onclick="closeModal()">Отмена</button>
-        <button type="submit" class="primary">Сохранить</button>
-      </div>
-    </form>
-  `);
+  if (!t || !button) return;
+  const type = field === 'date' ? 'date' : field === 'weight' ? 'number' : 'text';
+  const value = field === 'title' ? t.title : field === 'date' ? t.date : (t.bodyWeight == null ? '' : t.bodyWeight);
+  const input = document.createElement('input');
+  input.type = type;
+  input.value = value;
+  input.className = 'training-inline-input' + (field === 'title' ? ' is-title' : field === 'date' ? ' is-date' : ' is-weight');
+  input.setAttribute('aria-label', field === 'title' ? 'Название тренировки' : field === 'date' ? 'Дата тренировки' : 'Вес тела');
+  if (field === 'title') { input.maxLength = 80; input.required = true; }
+  if (field === 'weight') { input.step = '0.1'; input.inputMode = 'decimal'; input.placeholder = 'кг'; }
+  button.replaceWith(input);
+  input.focus();
+  if (type !== 'date') input.select();
+
+  let finished = false;
+  const finish = (save) => {
+    if (finished) return;
+    finished = true;
+    if (save) {
+      if (field === 'title') {
+        const formatted = formatTitle(input.value);
+        if (formatted) t.title = formatted;
+      } else if (field === 'date') {
+        if (/^\\d{4}-\\d{2}-\\d{2}$/.test(input.value)) t.date = input.value;
+      } else {
+        const parsed = parseFloat(input.value.replace(',', '.'));
+        t.bodyWeight = Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+      }
+      persist();
+    }
+    render();
+  };
+  input.addEventListener('keydown', event => {
+    if (event.key === 'Enter') { event.preventDefault(); input.blur(); }
+    if (event.key === 'Escape') { event.preventDefault(); finish(false); }
+  });
+  input.addEventListener('blur', () => finish(true));
+  if (field === 'date') input.addEventListener('change', () => finish(true));
 }
 
 function handleTrainingFieldEdit(event, id, field) {
