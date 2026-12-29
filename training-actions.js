@@ -140,3 +140,34 @@ function updateTrainingTitle(id, v) {
   const formatted = formatTitle(v);
   if (t && formatted) { t.title = formatted; persist(); render(); }
 }
+
+function openTrainingFieldEditor(id, field) {
+  const t = state.trainings.find(item => item.id === id);
+  if (!t) return;
+  const config = {
+    title: { heading: 'Название тренировки', label: 'Название', type: 'text', value: t.title, placeholder: 'Название тренировки' },
+    date: { heading: 'Дата тренировки', label: 'Дата', type: 'date', value: t.date, placeholder: '' },
+    weight: { heading: 'Вес тела', label: 'Вес (кг)', type: 'number', value: t.bodyWeight == null ? '' : t.bodyWeight, placeholder: 'кг', step: '0.1', inputmode: 'decimal' }
+  }[field];
+  if (!config) return;
+  openModal(`
+    <h2>${config.heading}</h2>
+    <form onsubmit="handleTrainingFieldEdit(event, '${id}', '${field}')">
+      <label>${config.label}</label>
+      <input name="value" type="${config.type}" value="${escapeHtml(config.value)}" placeholder="${config.placeholder}" ${config.step ? `step="${config.step}"` : ''} ${config.inputmode ? `inputmode="${config.inputmode}"` : ''} ${field === 'title' ? 'required maxlength="80"' : ''}>
+      <div class="modal-actions">
+        <button type="button" onclick="closeModal()">Отмена</button>
+        <button type="submit" class="primary">Сохранить</button>
+      </div>
+    </form>
+  `);
+}
+
+function handleTrainingFieldEdit(event, id, field) {
+  event.preventDefault();
+  const value = new FormData(event.currentTarget).get('value');
+  if (field === 'title') updateTrainingTitle(id, value);
+  else if (field === 'date') updateTrainingDate(id, value);
+  else if (field === 'weight') updateTrainingWeight(id, value);
+  closeModal();
+}
