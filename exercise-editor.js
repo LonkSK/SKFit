@@ -874,8 +874,10 @@ function openAddExercise() {
     ` : ''}
     <form onsubmit="handleAddExercise(event)">
       <label>Введите вручную:</label>
-      <input name="name" required placeholder="Название упражнения" autocomplete="off" oninput="updateExerciseSuggestions(this)">
-      <div id="exercise-suggestions" class="ex-suggest-panel" hidden></div>
+      <div class="ex-suggest-anchor">
+        <input name="name" required placeholder="Название упражнения" autocomplete="off" oninput="updateExerciseSuggestions(this)">
+        <div id="exercise-suggestions" class="ex-suggest-panel" hidden></div>
+      </div>
       <div class="modal-actions">
         <button type="button" onclick="closeModal()">Отмена</button>
         <button type="submit" class="primary">Добавить вручную</button>
