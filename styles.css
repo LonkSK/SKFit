@@ -1701,3 +1701,48 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 .training-settings[open] summary::after { transform: rotate(180deg); }
 .training-settings .info-card { margin: 6px 0 0; }
+
+
+/* Редактирование параметров тренировки прямо из шапки. */
+.training-title-edit {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+.training-inline-edit {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.training-overview-value-edit {
+  display: inline-flex;
+  align-items: flex-start;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.training-title-edit:focus-visible,
+.training-inline-edit:focus-visible,
+.training-overview-value-edit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
